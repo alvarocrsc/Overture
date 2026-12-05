@@ -67,7 +67,7 @@ export default function DividesCard({
   friendCount,
   ratingSpread,
   onSeeDebate,
-}: Props) {
+}: Props): React.JSX.Element {
   const ratingFormat = useRatingFormat(mediaType);
   const uri = posterUrl(posterPath, 'w500');
   const badWidth = Math.round(BAR_WIDTH * negativePercent);

@@ -2,7 +2,6 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
 import {
   router,
@@ -35,7 +35,7 @@ import {
   TAB_BAR_HEIGHT,
   TAB_BAR_BOTTOM_OFFSET,
 } from '@/src/lib/colors';
-import { timeAgo } from '@/src/lib/timeAgo';
+import { timeAgo } from '@/src/lib/time-ago';
 import { backdropUrl } from '@/src/lib/tmdb';
 import { useOverlayNavigator } from '@/src/context/OverlayNavigatorContext';
 import { useRatingFormat } from '@/src/hooks/use-rating-format';
@@ -130,7 +130,7 @@ export default function ReviewScreen(
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: logEntryKeys.entry(source, entryId ?? -1),
       });
     },
@@ -146,7 +146,7 @@ export default function ReviewScreen(
     onSuccess: () => {
       setCommentDraft('');
       inputRef.current?.blur();
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: logEntryKeys.comments(reviewId ?? -1),
       });
     },
@@ -169,7 +169,7 @@ export default function ReviewScreen(
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: logEntryKeys.comments(reviewId ?? -1),
       });
     },
@@ -310,10 +310,7 @@ export default function ReviewScreen(
       >
         <PinnedHeaderScrollView
           style={styles.flex}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: 24 },
-          ]}
+          contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -582,7 +579,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   scrollContent: {
-    paddingBottom: 200,
+    paddingBottom: 24,
   },
   noBackdrop: {
     height: 60,

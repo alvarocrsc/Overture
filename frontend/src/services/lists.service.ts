@@ -150,7 +150,7 @@ export async function uploadListIcon(
     uri: imageUri,
     name: 'list-icon.jpg',
     type: 'image/jpeg',
-  } as unknown as Blob);
+  });
 
   const res = await api.post<{ data: { icon_url: string }; message: string }>(
     `/lists/${listId}/icon`,
@@ -162,7 +162,7 @@ export async function uploadListIcon(
       // no file and reject the upload. `transformRequest` keeps the FormData
       // untouched so axios does not try to serialize it.
       headers: { 'Content-Type': undefined },
-      transformRequest: (data) => data,
+      transformRequest: (data: FormData) => data,
     },
   );
   return res.data.data.icon_url;

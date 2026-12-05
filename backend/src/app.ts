@@ -17,7 +17,7 @@ import statsRoutes from './routes/stats.routes';
 import importRoutes from './routes/import.routes';
 import episodeRatingsRoutes from './routes/episode-ratings.routes';
 
-import { errorHandler } from './middleware/errorHandler';
+import { errorHandler } from './middleware/error-handler';
 
 const app = express();
 

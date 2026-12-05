@@ -1,24 +1,17 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import type { SignOptions } from 'jsonwebtoken';
 import { query, execute } from '../config/db';
+import {
+  JWT_ACCESS_EXPIRES_IN,
+  JWT_ACCESS_SECRET,
+  JWT_REFRESH_EXPIRES_IN,
+  JWT_REFRESH_SECRET,
+} from '../config/jwt';
 import { AppError } from '../utils/app-error';
 import type { User } from '../models/user.model';
 import type { RegisterInput, LoginInput } from '../validators/auth.validators';
 
 const SALT_ROUNDS = 12;
-
-/**
- * Builds jwt.sign options with an expiresIn value from an env-var string
- * (e.g. '15m', '7d'). These are valid ms-format strings at runtime.
- * The double cast is needed because @types/jsonwebtoken uses the branded
- * ms.StringValue type which plain `string` is not assignable to statically.
- */
-function jwtSignOptions(expiresIn: string): SignOptions {
-  return {
-    expiresIn: expiresIn as unknown as NonNullable<SignOptions['expiresIn']>,
-  };
-}
 
 export interface RegisterResult {
   userId: number;
@@ -99,21 +92,15 @@ export async function loginUser(data: LoginInput): Promise<LoginResult> {
   const passwordMatch = await bcrypt.compare(data.password, user.password_hash);
   if (!passwordMatch) throw new AppError('Invalid credentials', 401);
 
-  // Non-null assertions are safe: JWT env vars are validated at startup in index.ts
-  const accessSecret = process.env['JWT_ACCESS_SECRET']!;
-  const refreshSecret = process.env['JWT_REFRESH_SECRET']!;
-
   const accessToken = jwt.sign(
     { userId: user.id, username: user.username, role: user.role },
-    accessSecret,
-    jwtSignOptions(process.env['JWT_ACCESS_EXPIRES_IN'] ?? '15m'),
+    JWT_ACCESS_SECRET,
+    { expiresIn: JWT_ACCESS_EXPIRES_IN },
   );
 
-  const refreshToken = jwt.sign(
-    { userId: user.id },
-    refreshSecret,
-    jwtSignOptions(process.env['JWT_REFRESH_EXPIRES_IN'] ?? '7d'),
-  );
+  const refreshToken = jwt.sign({ userId: user.id }, JWT_REFRESH_SECRET, {
+    expiresIn: JWT_REFRESH_EXPIRES_IN,
+  });
 
   return {
     accessToken,
@@ -136,11 +123,8 @@ export async function loginUser(data: LoginInput): Promise<LoginResult> {
  * @returns A new access token.
  */
 export async function refreshAccessToken(token: string): Promise<RefreshResult> {
-  // Non-null assertion is safe: JWT env vars are validated at startup in index.ts
-  const refreshSecret = process.env['JWT_REFRESH_SECRET']!;
-
   // jwt.verify throws on invalid/expired tokens → caught by global errorHandler
-  const decoded = jwt.verify(token, refreshSecret) as { userId: number };
+  const decoded = jwt.verify(token, JWT_REFRESH_SECRET) as { userId: number };
 
   const [user] = await query<Pick<User, 'id' | 'username' | 'role'>>(
     'SELECT id, username, role FROM users WHERE id = ?',
@@ -149,12 +133,10 @@ export async function refreshAccessToken(token: string): Promise<RefreshResult> 
 
   if (!user) throw new AppError('User not found', 401);
 
-  const accessSecret = process.env['JWT_ACCESS_SECRET']!;
-
   const accessToken = jwt.sign(
     { userId: user.id, username: user.username, role: user.role },
-    accessSecret,
-    jwtSignOptions(process.env['JWT_ACCESS_EXPIRES_IN'] ?? '15m'),
+    JWT_ACCESS_SECRET,
+    { expiresIn: JWT_ACCESS_EXPIRES_IN },
   );
 
   return { accessToken };

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
 export interface DividesRow {
@@ -27,7 +28,7 @@ interface DividesResponse {
  * Fetches the titles that most divide the viewer's followed users for the
  * requested media type. Powers the Home → Divides Your Friends carousel.
  */
-export function useDivides(type: 'film' | 'series') {
+export function useDivides(type: 'film' | 'series'): UseQueryResult<DividesRow[]> {
   return useQuery({
     queryKey: ['divides', type],
     queryFn: async (): Promise<DividesRow[]> => {

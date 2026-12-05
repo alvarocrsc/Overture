@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import {
   Colors,
   FontFamily,
@@ -13,6 +13,8 @@ interface PasswordHintProps {
 }
 
 type HintState = 'empty' | 'error' | 'success';
+
+const HINT_FADE_IN_MS = 200;
 
 function deriveHint(value: string): { message: string; state: HintState } {
   if (value.length === 0) return { message: '', state: 'empty' };
@@ -31,25 +33,12 @@ function deriveHint(value: string): { message: string; state: HintState } {
  * @param value - The current password string.
  */
 export function PasswordHint({ value }: PasswordHintProps): React.JSX.Element | null {
-  const opacity = useRef(new Animated.Value(0)).current;
   const { message, state } = deriveHint(value);
-
-  useEffect(() => {
-    if (state !== 'empty') {
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }).start();
-    } else {
-      opacity.setValue(0);
-    }
-  }, [state, opacity]);
 
   if (state === 'empty') return null;
 
   return (
-    <Animated.View style={{ opacity }}>
+    <Animated.View entering={FadeIn.duration(HINT_FADE_IN_MS)}>
       <Text
         style={[
           styles.hint,

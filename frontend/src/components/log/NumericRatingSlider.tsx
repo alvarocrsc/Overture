@@ -12,13 +12,13 @@ import Animated, {
   Extrapolation,
   interpolate,
   interpolateColor,
-  runOnJS,
   useAnimatedProps,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 
@@ -116,9 +116,8 @@ export default function NumericRatingSlider({
   // Offset that puts `value` under the pointer. Deliberately mount-only: after
   // that the scroll view owns the position, and re-deriving it from `value`
   // would fight the user's finger.
-  const initialOffset = useMemo(
+  const [initialOffset] = useState(
     () => clampNumber(value, 0, MAX_RATING) * UNIT_SPACING,
-    [],
   );
 
   const scrollX = useSharedValue(initialOffset);
@@ -147,7 +146,7 @@ export default function NumericRatingSlider({
       const step = Math.round(event.contentOffset.x / TICK_SPACING);
       if (step !== lastStep.value) {
         lastStep.value = step;
-        runOnJS(tick)();
+        scheduleOnRN(tick);
       }
     },
   });

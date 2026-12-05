@@ -149,7 +149,12 @@ function mapRow(row: AnyApiRow): SearchResult {
  * Debounced search hook. Fires GET /search?q=&type= 400ms after the
  * user stops typing, only when the query is at least 2 chars.
  */
-export function useSearch(rawQuery: string, filter: FilterType) {
+interface SearchState {
+  data: SearchResult[] | undefined;
+  isPending: boolean;
+}
+
+export function useSearch(rawQuery: string, filter: FilterType): SearchState {
   const [debounced, setDebounced] = useState(rawQuery);
 
   useEffect(() => {
@@ -171,11 +176,11 @@ export function useSearch(rawQuery: string, filter: FilterType) {
       const res = await api.get<TypedResponse | AllResponse>('/search', {
         params: { q: trimmed, type: apiType, limit: 10 },
       });
-      const body = res.data;
-      if (Array.isArray((body as TypedResponse).data)) {
-        return (body as TypedResponse).data.map(mapRow);
+      const { data } = res.data;
+      if (Array.isArray(data)) {
+        return data.map(mapRow);
       }
-      const all = (body as AllResponse).data;
+      const all = data;
       return [
         ...all.films.map(mapFilm),
         ...all.series.map(mapSeries),
@@ -189,9 +194,6 @@ export function useSearch(rawQuery: string, filter: FilterType) {
   const debouncePending = rawEnabled && trimmedRaw !== trimmed;
   const isPending = rawEnabled && (debouncePending || query.isFetching);
 
-  return {
-    ...query,
-    isPending,
-  };
+  return { data: query.data, isPending };
 }
 

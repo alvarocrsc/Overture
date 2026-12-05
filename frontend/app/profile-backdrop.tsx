@@ -16,7 +16,7 @@ import BackdropPickerGrid, {
   backdropOptionKey,
 } from '@/src/components/profile/BackdropPickerGrid';
 import { useBackdropOptions } from '@/src/hooks/use-backdrop-options';
-import { useMyProfile } from '@/src/hooks/useProfile';
+import { useMyProfile } from '@/src/hooks/use-profile';
 import { useUpdateProfileBackdrop } from '@/src/hooks/use-update-profile-backdrop';
 import {
   Colors,

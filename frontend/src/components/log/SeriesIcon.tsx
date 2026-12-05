@@ -6,7 +6,7 @@ interface Props {
   color?: string;
 }
 
-export default function SeriesIcon({ size = 9, color = 'white' }: Props) {
+export default function SeriesIcon({ size = 9, color = 'white' }: Props): React.JSX.Element {
   const height = Math.round((size * 8) / 9);
   return (
     <Svg width={size} height={height} viewBox="0 0 9 8" fill="none">

@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { invalidateInBackground } from '@/src/lib/query-invalidation';
 import type { MediaType } from '@/src/types/lists.types';
 
 /** The title whose logged state changed. */
@@ -21,16 +22,16 @@ export function invalidateLogCaches(
   queryClient: QueryClient,
   target: LogCacheTarget,
 ): void {
-  queryClient.invalidateQueries({
-    queryKey: [target.mediaType === 'film' ? 'film' : 'series', target.tmdbId],
-  });
-  queryClient.invalidateQueries({ queryKey: ['watchlist'] });
-  queryClient.invalidateQueries({ queryKey: ['logged', 'membership'] });
-  queryClient.invalidateQueries({ queryKey: ['stats'] });
-  queryClient.invalidateQueries({ queryKey: ['recent-activity'] });
-  queryClient.invalidateQueries({ queryKey: ['ratings'] });
-  queryClient.invalidateQueries({ queryKey: ['rating-distribution'] });
-  queryClient.invalidateQueries({ queryKey: ['profile'] });
-  queryClient.invalidateQueries({ queryKey: ['friends-activity'] });
-  queryClient.invalidateQueries({ queryKey: ['divides'] });
+  invalidateInBackground(queryClient, [
+    [target.mediaType === 'film' ? 'film' : 'series', target.tmdbId],
+    ['watchlist'],
+    ['logged', 'membership'],
+    ['stats'],
+    ['recent-activity'],
+    ['ratings'],
+    ['rating-distribution'],
+    ['profile'],
+    ['friends-activity'],
+    ['divides'],
+  ]);
 }

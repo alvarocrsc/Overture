@@ -7,7 +7,7 @@ import {
   useFilmDistribution,
   useWantToWatch,
   useWatchedBy,
-} from '@/src/hooks/useFilmDetail';
+} from '@/src/hooks/use-film-detail';
 import type { FilmDetail } from '@/src/types/film.types';
 import FilmDistributionChart from './FilmDistributionChart';
 import FilmLogRow from './FilmLogRow';

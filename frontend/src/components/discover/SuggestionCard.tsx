@@ -8,7 +8,7 @@ interface Props {
   title: string;
   backgroundColor: string;
   titleColor?: string;
-  posterPaths: Array<string | null>;
+  posterPaths: (string | null)[];
   onPress: () => void;
 }
 
@@ -20,7 +20,7 @@ export default function SuggestionCard({
   titleColor = '#FFFFFF',
   posterPaths,
   onPress,
-}: Props) {
+}: Props): React.JSX.Element {
   return (
     <Pressable
       onPress={onPress}

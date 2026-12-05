@@ -1,24 +1,23 @@
 import React, { useCallback, useEffect } from 'react';
 import {
-  ImageBackground,
   Modal,
   Pressable,
   StyleSheet,
   Text,
-  View,
   useWindowDimensions,
+  View,
   type LayoutChangeEvent,
 } from 'react-native';
+import { Image } from 'expo-image';
 import Animated, {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { BlurView } from 'expo-blur';
-import { Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
@@ -140,7 +139,7 @@ export default function BottomDrawer({
       if (shouldClose) {
         translateY.value = withTiming(SCREEN_HEIGHT, { duration: 220 });
         backdropOpacity.value = withTiming(0, { duration: 220 });
-        runOnJS(handleClose)();
+        scheduleOnRN(handleClose);
       } else {
         translateY.value = withSpring(0, { damping: 38, stiffness: 180 });
       }
@@ -171,13 +170,14 @@ export default function BottomDrawer({
       <View style={styles.root}>
         {/* Blurred backdrop image */}
         {backdropImageUri ? (
-          <ImageBackground
-            source={{ uri: backdropImageUri }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-          >
+          <View style={StyleSheet.absoluteFill}>
+            <Image
+              source={{ uri: backdropImageUri }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+            />
             <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
-          </ImageBackground>
+          </View>
         ) : (
           <View style={[StyleSheet.absoluteFill, styles.fallbackBg]} />
         )}
@@ -202,7 +202,7 @@ export default function BottomDrawer({
             <Image
               source={{ uri: logoUri }}
               style={styles.logo}
-              resizeMode="contain"
+              contentFit="contain"
             />
           ) : (
             <Text style={styles.titleFallback} numberOfLines={2}>

@@ -21,7 +21,7 @@ export default function MemberSearchItem({
   onPress,
   onFollowPress,
   onRemove,
-}: Props) {
+}: Props): React.JSX.Element {
   return (
     <Pressable
       onPress={onPress}

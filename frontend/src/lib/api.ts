@@ -3,7 +3,7 @@ import axios, {
   type InternalAxiosRequestConfig,
   isAxiosError,
 } from 'axios';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { clearToken, getToken, setToken } from './token';
 
 declare module 'axios' {
@@ -60,7 +60,7 @@ api.interceptors.response.use(
   (response: AxiosResponse): AxiosResponse => response,
   async (error: unknown): Promise<AxiosResponse> => {
     if (!isAxiosError(error)) {
-      return Promise.reject(error);
+      throw error;
     }
 
     const config = error.config;
@@ -76,7 +76,7 @@ api.interceptors.response.use(
         // user should land on /welcome.
         const existingToken = await getToken();
         if (!existingToken) {
-          return Promise.reject(error);
+          throw error;
         }
 
         refreshPromise = refreshAxios
@@ -88,7 +88,7 @@ api.interceptors.response.use(
           })
           .catch(async (): Promise<null> => {
             await clearToken();
-            router.replace('/(auth)/login' as unknown as Href);
+            router.replace('/(auth)/login');
             return null;
           })
           .finally(() => {
@@ -98,14 +98,14 @@ api.interceptors.response.use(
 
       const newToken = await refreshPromise;
       if (newToken === null) {
-        return Promise.reject(error);
+        throw error;
       }
 
       config.headers['Authorization'] = `Bearer ${newToken}`;
       return api(config);
     }
 
-    return Promise.reject(error);
+    throw error;
   },
 );
 

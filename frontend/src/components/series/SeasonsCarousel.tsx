@@ -12,8 +12,8 @@ import Animated, {
   FadeIn,
   FadeOut,
   LinearTransition,
-  runOnJS,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -256,12 +256,12 @@ function ExpandedSeason({
     .failOffsetY([-15, 15])
     .onEnd((event) => {
       if (event.translationX < -SWIPE_THRESHOLD && nextSeason !== undefined) {
-        runOnJS(onSeasonExpandedChange)(nextSeason);
+        scheduleOnRN(onSeasonExpandedChange, nextSeason);
       } else if (
         event.translationX > SWIPE_THRESHOLD &&
         previousSeason !== undefined
       ) {
-        runOnJS(onSeasonExpandedChange)(previousSeason);
+        scheduleOnRN(onSeasonExpandedChange, previousSeason);
       }
     });
 

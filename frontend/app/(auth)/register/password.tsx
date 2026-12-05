@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import type { Href } from 'expo-router';
 import { InvisibleInput } from '@/src/components/auth/InvisibleInput';
 import { OnboardingScreen } from '@/src/components/auth/OnboardingScreen';
 import { PasswordHint } from '@/src/components/auth/PasswordHint';
@@ -38,7 +37,7 @@ export default function RegisterPasswordScreen(): React.JSX.Element {
   };
 
   const handleContinue = (): void => {
-    router.push('/(auth)/register/username' as unknown as Href);
+    router.push('/(auth)/register/username');
   };
 
   return (

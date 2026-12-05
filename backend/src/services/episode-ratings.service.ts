@@ -1,4 +1,4 @@
-import { query, execute } from '../config/db';
+import { query, execute, assignIfSent } from '../config/db';
 import { AppError } from '../utils/app-error';
 import {
   ensureSeasonEpisodesCached,
@@ -369,27 +369,20 @@ export async function updateEpisodeRating(
 ): Promise<{ episodeRatingId: number; episodeReviewId: number | null }> {
   await assertOwnsEpisodeRating(episodeRatingId, userId);
 
-  const setClauses: string[] = [];
-  const params: (string | number | boolean | null)[] = [];
-
-  if (data.value !== undefined) {
-    setClauses.push('value = ?');
-    params.push(data.value);
-  }
-  if (data.watched_on !== undefined) {
-    setClauses.push('watched_on = ?');
-    params.push(data.watched_on);
-  }
-  if (data.is_rewatch !== undefined) {
-    setClauses.push('is_rewatch = ?');
-    params.push(data.is_rewatch);
-  }
-
-  if (setClauses.length > 0) {
-    params.push(episodeRatingId);
+  const changes = [data.value, data.watched_on, data.is_rewatch];
+  if (changes.some((value) => value !== undefined)) {
     await execute(
-      `UPDATE episode_ratings SET ${setClauses.join(', ')} WHERE id = ?`,
-      params,
+      `UPDATE episode_ratings
+          SET value      = IF(?, ?, value),
+              watched_on = IF(?, ?, watched_on),
+              is_rewatch = IF(?, ?, is_rewatch)
+        WHERE id = ?`,
+      [
+        ...assignIfSent(data.value),
+        ...assignIfSent(data.watched_on),
+        ...assignIfSent(data.is_rewatch),
+        episodeRatingId,
+      ],
     );
   }
 

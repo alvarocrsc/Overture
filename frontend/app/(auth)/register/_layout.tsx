@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 import { Stack, router, useSegments } from 'expo-router';
-import type { Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '@/src/components/auth/BackButton';
 import { ProgressBar } from '@/src/components/auth/ProgressBar';
@@ -8,8 +7,8 @@ import { SkipButton } from '@/src/components/auth/SkipButton';
 import { RegisterProvider, useRegister } from '@/src/context/RegisterContext';
 import { Colors, Dimensions, Spacing } from '@/src/lib/colors';
 
-const TABS_ROUTE = '/(tabs)' as unknown as Href;
-const FAVORITES_ROUTE = '/(auth)/register/favorites' as unknown as Href;
+const HOME_ROUTE = '/home';
+const FAVORITES_ROUTE = '/(auth)/register/favorites';
 
 const STEP_MAP: Record<string, number> = {
   email: 1,
@@ -39,7 +38,7 @@ function RegisterLayoutContent(): React.JSX.Element {
       router.push(FAVORITES_ROUTE);
     } else {
       reset();
-      router.replace(TABS_ROUTE);
+      router.replace(HOME_ROUTE);
     }
   };
 

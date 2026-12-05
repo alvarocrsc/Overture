@@ -1,4 +1,4 @@
-import { query, execute } from '../config/db';
+import { query, queryMany, execute, sqlInteger, assignIfSent } from '../config/db';
 import cloudinary from '../config/cloudinary';
 import { AppError } from '../utils/app-error';
 import type {
@@ -254,39 +254,40 @@ export async function updateUserProfile(
   userId: number,
   patch: UpdateMeInput,
 ): Promise<UserProfilePayload> {
-  const fields: string[] = [];
-  const params: (string | number | null)[] = [];
-
-  const assignable: (keyof UpdateMeInput)[] = [
-    'name',
-    'bio',
-    'location',
-    'avatar_url',
-    'accent_color',
-    'profile_backdrop_tmdb_id',
-    'profile_backdrop_media_type',
+  const assignsBackdropMediaType =
+    patch.profile_backdrop_media_type !== undefined || patch.profile_backdrop_tmdb_id === null;
+  const userColumns = [
+    patch.name,
+    patch.bio,
+    patch.location,
+    patch.avatar_url,
+    patch.accent_color,
+    patch.profile_backdrop_tmdb_id,
+    patch.profile_backdrop_media_type,
   ];
-
-  for (const key of assignable) {
-    if (patch[key] !== undefined) {
-      fields.push(`\`${key}\` = ?`);
-      params.push(patch[key] as string | number | null);
-    }
-  }
-
-  // Clearing the banner drops its media type too, whether or not the client
-  // sent one — a type left behind would point at a title that is no longer set.
-  if (
-    patch.profile_backdrop_tmdb_id === null &&
-    patch.profile_backdrop_media_type === undefined
-  ) {
-    fields.push('`profile_backdrop_media_type` = ?');
-    params.push(null);
-  }
-
-  if (fields.length > 0) {
-    params.push(userId);
-    await execute(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, params);
+  if (userColumns.some((value) => value !== undefined)) {
+    await execute(
+      `UPDATE users
+          SET name                        = IF(?, ?, name),
+              bio                         = IF(?, ?, bio),
+              location                    = IF(?, ?, location),
+              avatar_url                  = IF(?, ?, avatar_url),
+              accent_color                = IF(?, ?, accent_color),
+              profile_backdrop_tmdb_id    = IF(?, ?, profile_backdrop_tmdb_id),
+              profile_backdrop_media_type = IF(?, ?, profile_backdrop_media_type)
+        WHERE id = ?`,
+      [
+        ...assignIfSent(patch.name),
+        ...assignIfSent(patch.bio),
+        ...assignIfSent(patch.location),
+        ...assignIfSent(patch.avatar_url),
+        ...assignIfSent(patch.accent_color),
+        ...assignIfSent(patch.profile_backdrop_tmdb_id),
+        assignsBackdropMediaType,
+        patch.profile_backdrop_media_type ?? null,
+        userId,
+      ],
+    );
   }
 
   // The rating formats live on user_preferences rather than users, and the row
@@ -518,42 +519,35 @@ export interface FriendActivityRow {
  * @param type - 'film' to return film ratings only, 'series' for series only.
  * @param limit - Maximum number of rows to return. Defaults to 20.
  */
-export async function getFriendsActivity(
-  viewerId: number,
-  type: 'film' | 'series',
-  limit = 20,
-): Promise<FriendActivityRow[]> {
-  const clampedLimit = Math.min(Math.max(limit, 1), 50);
+interface FriendActivitySqlRow {
+  id: number;
+  user_id: number;
+  username: string;
+  avatar_url: string | null;
+  value: number;
+  tmdb_id: number | null;
+  title: string | null;
+  poster_path: string | null;
+  review_id: number | null;
+}
 
-  // Step 1: pick the latest rating id per followed user for the requested
-  // media type. Using a correlated subquery is cleaner than window functions
-  // here because it stays within standard MySQL 8 syntax and lets us reuse
-  // the same plan for either type.
-  const typeFilter = type === 'film' ? 'r.film_id IS NOT NULL' : 'r.series_id IS NOT NULL';
+type ResolvedFriendActivitySqlRow = FriendActivitySqlRow & { tmdb_id: number; title: string };
 
-  const rows = await query<{
-    id: number;
-    user_id: number;
-    username: string;
-    avatar_url: string | null;
-    value: number;
-    tmdb_id: number | null;
-    title: string | null;
-    poster_path: string | null;
-    review_id: number | null;
-  }>(
+function hasResolvedTitle(row: FriendActivitySqlRow): row is ResolvedFriendActivitySqlRow {
+  return row.tmdb_id !== null && row.title !== null;
+}
+
+function fetchFriendFilmActivity(viewerId: number, limit: number): Promise<FriendActivitySqlRow[]> {
+  return query<FriendActivitySqlRow>(
     `SELECT
        r.id,
        u.id          AS user_id,
        u.username,
        u.avatar_url,
        r.value,
-       ${type === 'film' ? 'f.tmdb_id' : 's.tmdb_id'}      AS tmdb_id,
-       ${type === 'film' ? 'f.title'   : 's.title'}        AS title,
-       COALESCE(
-         p.custom_poster_path,
-         ${type === 'film' ? 'f.poster_path' : 's.poster_path'}
-       ) AS poster_path,
+       f.tmdb_id     AS tmdb_id,
+       f.title       AS title,
+       COALESCE(p.custom_poster_path, f.poster_path) AS poster_path,
        rev.id        AS review_id
      FROM follows fl
      JOIN users u ON u.id = fl.following_id
@@ -562,42 +556,83 @@ export async function getFriendsActivity(
          SELECT r2.id
          FROM ratings r2
          WHERE r2.user_id = fl.following_id
-           AND ${type === 'film' ? 'r2.film_id IS NOT NULL' : 'r2.series_id IS NOT NULL'}
+           AND r2.film_id IS NOT NULL
          ORDER BY r2.watched_on DESC, r2.created_at DESC
          LIMIT 1
        )
-     ${type === 'film'
-       ? 'LEFT JOIN films  f ON f.id = r.film_id'
-       : 'LEFT JOIN series s ON s.id = r.series_id'}
+     LEFT JOIN films f ON f.id = r.film_id
      LEFT JOIN user_title_display_prefs p
        ON p.user_id = u.id
-       AND ${type === 'film' ? 'p.film_id = f.id' : 'p.series_id = s.id'}
+       AND p.film_id = f.id
      LEFT JOIN reviews rev ON rev.rating_id = r.id
      WHERE fl.follower_id = ?
-       AND ${typeFilter}
+       AND r.film_id IS NOT NULL
      ORDER BY r.watched_on DESC, r.created_at DESC
-     LIMIT ${clampedLimit}`,
-    [viewerId],
+     LIMIT ?`,
+    [viewerId, sqlInteger(limit)],
   );
+}
 
-  // Drop rows where the joined title is missing (orphaned rating) so the UI
-  // never has to render a blank poster.
-  return rows
-    .filter((r) => r.tmdb_id !== null && r.title !== null)
-    .map<FriendActivityRow>((r) => ({
-      id: r.id,
-      user_id: r.user_id,
-      username: r.username,
-      avatar_url: r.avatar_url,
-      rating: Number(r.value),
-      // Safe: filter above guarantees non-null.
-      tmdb_id: r.tmdb_id as number,
-      title: r.title as string,
-      poster_path: r.poster_path,
-      has_review: r.review_id !== null,
-      review_id: r.review_id,
-      media_type: type,
-    }));
+function fetchFriendSeriesActivity(viewerId: number, limit: number): Promise<FriendActivitySqlRow[]> {
+  return query<FriendActivitySqlRow>(
+    `SELECT
+       r.id,
+       u.id          AS user_id,
+       u.username,
+       u.avatar_url,
+       r.value,
+       s.tmdb_id     AS tmdb_id,
+       s.title       AS title,
+       COALESCE(p.custom_poster_path, s.poster_path) AS poster_path,
+       rev.id        AS review_id
+     FROM follows fl
+     JOIN users u ON u.id = fl.following_id
+     JOIN ratings r
+       ON r.id = (
+         SELECT r2.id
+         FROM ratings r2
+         WHERE r2.user_id = fl.following_id
+           AND r2.series_id IS NOT NULL
+         ORDER BY r2.watched_on DESC, r2.created_at DESC
+         LIMIT 1
+       )
+     LEFT JOIN series s ON s.id = r.series_id
+     LEFT JOIN user_title_display_prefs p
+       ON p.user_id = u.id
+       AND p.series_id = s.id
+     LEFT JOIN reviews rev ON rev.rating_id = r.id
+     WHERE fl.follower_id = ?
+       AND r.series_id IS NOT NULL
+     ORDER BY r.watched_on DESC, r.created_at DESC
+     LIMIT ?`,
+    [viewerId, sqlInteger(limit)],
+  );
+}
+
+export async function getFriendsActivity(
+  viewerId: number,
+  type: 'film' | 'series',
+  limit = 20,
+): Promise<FriendActivityRow[]> {
+  const clampedLimit = Math.min(Math.max(limit, 1), 50);
+  const rows =
+    type === 'film'
+      ? await fetchFriendFilmActivity(viewerId, clampedLimit)
+      : await fetchFriendSeriesActivity(viewerId, clampedLimit);
+
+  return rows.filter(hasResolvedTitle).map<FriendActivityRow>((r) => ({
+    id: r.id,
+    user_id: r.user_id,
+    username: r.username,
+    avatar_url: r.avatar_url,
+    rating: Number(r.value),
+    tmdb_id: r.tmdb_id,
+    title: r.title,
+    poster_path: r.poster_path,
+    has_review: r.review_id !== null,
+    review_id: r.review_id,
+    media_type: type,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -651,6 +686,106 @@ interface DividesExtremeRaterRow {
   value: string;
   username: string;
   avatar_url: string | null;
+  best_rank: number;
+  worst_rank: number;
+}
+
+function fetchFilmDivides(viewerId: number, limit: number): Promise<DividesAggregateRow[]> {
+  return query<DividesAggregateRow>(
+    `SELECT
+       c.id                                                  AS content_id,
+       c.tmdb_id,
+       c.title,
+       c.poster_path,
+       COUNT(DISTINCT r.user_id)                             AS friend_count,
+       MIN(r.value)                                          AS worst_rating,
+       MAX(r.value)                                          AS best_rating,
+       SUM(CASE WHEN r.value >= 3.5 THEN 1 ELSE 0 END)       AS positive_count,
+       SUM(CASE WHEN r.value <= 2.5 THEN 1 ELSE 0 END)       AS negative_count
+     FROM ratings r
+     JOIN films c ON c.id = r.film_id
+     WHERE r.film_id IS NOT NULL
+       AND r.user_id IN (
+         SELECT following_id FROM follows WHERE follower_id = ?
+       )
+     GROUP BY c.id, c.tmdb_id, c.title, c.poster_path
+     HAVING friend_count >= 2 AND (MAX(r.value) - MIN(r.value)) >= 1.5
+     ORDER BY (MAX(r.value) - MIN(r.value)) DESC, friend_count DESC
+     LIMIT ?`,
+    [viewerId, sqlInteger(limit)],
+  );
+}
+
+function fetchSeriesDivides(viewerId: number, limit: number): Promise<DividesAggregateRow[]> {
+  return query<DividesAggregateRow>(
+    `SELECT
+       c.id                                                  AS content_id,
+       c.tmdb_id,
+       c.title,
+       c.poster_path,
+       COUNT(DISTINCT r.user_id)                             AS friend_count,
+       MIN(r.value)                                          AS worst_rating,
+       MAX(r.value)                                          AS best_rating,
+       SUM(CASE WHEN r.value >= 3.5 THEN 1 ELSE 0 END)       AS positive_count,
+       SUM(CASE WHEN r.value <= 2.5 THEN 1 ELSE 0 END)       AS negative_count
+     FROM ratings r
+     JOIN series c ON c.id = r.series_id
+     WHERE r.series_id IS NOT NULL
+       AND r.user_id IN (
+         SELECT following_id FROM follows WHERE follower_id = ?
+       )
+     GROUP BY c.id, c.tmdb_id, c.title, c.poster_path
+     HAVING friend_count >= 2 AND (MAX(r.value) - MIN(r.value)) >= 1.5
+     ORDER BY (MAX(r.value) - MIN(r.value)) DESC, friend_count DESC
+     LIMIT ?`,
+    [viewerId, sqlInteger(limit)],
+  );
+}
+
+function fetchFilmExtremeRaters(viewerId: number, filmIds: number[]): Promise<DividesExtremeRaterRow[]> {
+  return queryMany<DividesExtremeRaterRow>(
+    `SELECT content_id, value, username, avatar_url, best_rank, worst_rank
+     FROM (
+       SELECT
+         r.film_id AS content_id,
+         r.value,
+         u.username,
+         u.avatar_url,
+         ROW_NUMBER() OVER (PARTITION BY r.film_id ORDER BY r.value DESC, r.created_at DESC) AS best_rank,
+         ROW_NUMBER() OVER (PARTITION BY r.film_id ORDER BY r.value ASC, r.created_at DESC) AS worst_rank
+       FROM ratings r
+       JOIN users u ON u.id = r.user_id
+       WHERE r.film_id IN (?)
+         AND r.user_id IN (
+           SELECT following_id FROM follows WHERE follower_id = ?
+         )
+     ) ranked
+     WHERE best_rank = 1 OR worst_rank = 1`,
+    [filmIds, viewerId],
+  );
+}
+
+function fetchSeriesExtremeRaters(viewerId: number, seriesIds: number[]): Promise<DividesExtremeRaterRow[]> {
+  return queryMany<DividesExtremeRaterRow>(
+    `SELECT content_id, value, username, avatar_url, best_rank, worst_rank
+     FROM (
+       SELECT
+         r.series_id AS content_id,
+         r.value,
+         u.username,
+         u.avatar_url,
+         ROW_NUMBER() OVER (PARTITION BY r.series_id ORDER BY r.value DESC, r.created_at DESC) AS best_rank,
+         ROW_NUMBER() OVER (PARTITION BY r.series_id ORDER BY r.value ASC, r.created_at DESC) AS worst_rank
+       FROM ratings r
+       JOIN users u ON u.id = r.user_id
+       WHERE r.series_id IN (?)
+         AND r.user_id IN (
+           SELECT following_id FROM follows WHERE follower_id = ?
+         )
+     ) ranked
+     WHERE best_rank = 1 OR worst_rank = 1`,
+    [seriesIds, viewerId],
+  );
 }
 
 /**
@@ -671,84 +806,25 @@ export async function getDividesYourFriends(
   limit = 10,
 ): Promise<DividesRow[]> {
   const clampedLimit = Math.min(Math.max(limit, 1), 20);
-  const isFilm = type === 'film';
-  const contentTable = isFilm ? 'films' : 'series';
-  const contentFk = isFilm ? 'film_id' : 'series_id';
-
-  const aggregateRows = await query<DividesAggregateRow>(
-    `SELECT
-       c.id                                                  AS content_id,
-       c.tmdb_id,
-       c.title,
-       c.poster_path,
-       COUNT(DISTINCT r.user_id)                             AS friend_count,
-       MIN(r.value)                                          AS worst_rating,
-       MAX(r.value)                                          AS best_rating,
-       SUM(CASE WHEN r.value >= 3.5 THEN 1 ELSE 0 END)       AS positive_count,
-       SUM(CASE WHEN r.value <= 2.5 THEN 1 ELSE 0 END)       AS negative_count
-     FROM ratings r
-     JOIN ${contentTable} c ON c.id = r.${contentFk}
-     WHERE r.${contentFk} IS NOT NULL
-       AND r.user_id IN (
-         SELECT following_id FROM follows WHERE follower_id = ?
-       )
-     GROUP BY c.id, c.tmdb_id, c.title, c.poster_path
-     HAVING friend_count >= 2 AND (MAX(r.value) - MIN(r.value)) >= 1.5
-     ORDER BY (MAX(r.value) - MIN(r.value)) DESC, friend_count DESC
-     LIMIT ${clampedLimit}`,
-    [viewerId],
-  );
+  const aggregateRows =
+    type === 'film'
+      ? await fetchFilmDivides(viewerId, clampedLimit)
+      : await fetchSeriesDivides(viewerId, clampedLimit);
 
   if (aggregateRows.length === 0) return [];
 
   const contentIds = aggregateRows.map((r) => r.content_id);
-  const placeholders = contentIds.map(() => '?').join(',');
-
-  const [bestRaters, worstRaters] = await Promise.all([
-    query<DividesExtremeRaterRow>(
-      `SELECT r.${contentFk} AS content_id, r.value, u.username, u.avatar_url
-       FROM ratings r
-       JOIN users u ON u.id = r.user_id
-       WHERE r.${contentFk} IN (${placeholders})
-         AND r.user_id IN (
-           SELECT following_id FROM follows WHERE follower_id = ?
-         )
-         AND r.id = (
-           SELECT r2.id FROM ratings r2
-           WHERE r2.${contentFk} = r.${contentFk}
-             AND r2.user_id IN (
-               SELECT following_id FROM follows WHERE follower_id = ?
-             )
-           ORDER BY r2.value DESC, r2.created_at DESC
-           LIMIT 1
-         )`,
-      [...contentIds, viewerId, viewerId],
-    ),
-    query<DividesExtremeRaterRow>(
-      `SELECT r.${contentFk} AS content_id, r.value, u.username, u.avatar_url
-       FROM ratings r
-       JOIN users u ON u.id = r.user_id
-       WHERE r.${contentFk} IN (${placeholders})
-         AND r.user_id IN (
-           SELECT following_id FROM follows WHERE follower_id = ?
-         )
-         AND r.id = (
-           SELECT r2.id FROM ratings r2
-           WHERE r2.${contentFk} = r.${contentFk}
-             AND r2.user_id IN (
-               SELECT following_id FROM follows WHERE follower_id = ?
-             )
-           ORDER BY r2.value ASC, r2.created_at DESC
-           LIMIT 1
-         )`,
-      [...contentIds, viewerId, viewerId],
-    ),
-  ]);
+  const extremeRaters =
+    type === 'film'
+      ? await fetchFilmExtremeRaters(viewerId, contentIds)
+      : await fetchSeriesExtremeRaters(viewerId, contentIds);
 
   const bestByContentId = new Map<number, DividesExtremeRaterRow>();
-  for (const row of bestRaters) bestByContentId.set(row.content_id, row);
   const worstByContentId = new Map<number, DividesExtremeRaterRow>();
-  for (const row of worstRaters) worstByContentId.set(row.content_id, row);
+  for (const row of extremeRaters) {
+    if (Number(row.best_rank) === 1) bestByContentId.set(row.content_id, row);
+    if (Number(row.worst_rank) === 1) worstByContentId.set(row.content_id, row);
+  }
 
   return aggregateRows.map<DividesRow>((r) => {
     const best = bestByContentId.get(r.content_id);

@@ -17,9 +17,13 @@ export type StillSize = 'w92' | 'w185' | 'w300' | 'original';
  * @param size - Desired image size. Defaults to 'w342'.
  * @returns Full image URL or null if path is null/empty.
  */
+export function posterUrlFromPath(path: string, size: PosterSize = 'original'): string {
+  return `${IMAGE_BASE_URL}/${size}${path}`;
+}
+
 export function posterUrl(path: string | null | undefined, size: PosterSize = 'original'): string | null {
   if (!path) return null;
-  return `${IMAGE_BASE_URL}/${size}${path}`;
+  return posterUrlFromPath(path, size);
 }
 
 /**

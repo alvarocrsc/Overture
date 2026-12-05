@@ -1,4 +1,4 @@
-import { query, queryMany, execute } from '../config/db';
+import { query, queryMany, execute, sqlInteger } from '../config/db';
 import { tmdbFetch } from '../config/tmdb';
 import { AppError } from '../utils/app-error';
 import { upsertFilm } from './films.service';
@@ -128,11 +128,6 @@ export type SearchResponse =
 // ---------------------------------------------------------------------------
 // Private helpers
 // ---------------------------------------------------------------------------
-
-/** Builds a full TMDB image URL from a path, or returns null. */
-function tmdbThumbnail(path: string | null): string | null {
-  return path ? `https://image.tmdb.org/t/p/w185${path}` : null;
-}
 
 /**
  * Encodes a primary + secondary subtitle into a single `display_subtitle`
@@ -316,8 +311,7 @@ async function fetchListResults(
      WHERE l.is_public = 1 AND l.title LIKE CONCAT('%', ?, '%')`,
     [q],
   );
-  // COUNT(*) always returns a row — non-null assertion is safe.
-  const total = countRow!.total;
+  const total = countRow.total;
 
   const rows = await query<ListDbRow>(
     `SELECT l.id, l.title, l.description, l.items_count,
@@ -325,8 +319,8 @@ async function fetchListResults(
      FROM lists l
      JOIN users u ON l.user_id = u.id
      WHERE l.is_public = 1 AND l.title LIKE CONCAT('%', ?, '%')
-     LIMIT ${limit} OFFSET ${offset}`,
-    [q],
+     LIMIT ? OFFSET ?`,
+    [q, sqlInteger(limit), sqlInteger(offset)],
   );
 
   const results = rows.map((r) => ({ ...r, media_type: 'list' as const }));
@@ -347,8 +341,7 @@ async function fetchMemberResults(
      WHERE username LIKE CONCAT('%', ?, '%') OR name LIKE CONCAT('%', ?, '%')`,
     [q, q],
   );
-  // COUNT(*) always returns a row — non-null assertion is safe.
-  const total = countRow!.total;
+  const total = countRow.total;
 
   interface MemberWithFollow extends MemberDbRow {
     is_following: number | null;
@@ -356,11 +349,11 @@ async function fetchMemberResults(
 
   const rows = await query<MemberWithFollow>(
     `SELECT u.id, u.username, u.name, u.avatar_url,
-            ${viewerId != null ? `(SELECT 1 FROM follows WHERE follower_id = ? AND following_id = u.id LIMIT 1)` : 'NULL'} AS is_following
+            (SELECT 1 FROM follows WHERE follower_id = ? AND following_id = u.id LIMIT 1) AS is_following
      FROM users u
      WHERE u.username LIKE CONCAT('%', ?, '%') OR u.name LIKE CONCAT('%', ?, '%')
-     LIMIT ${limit} OFFSET ${offset}`,
-    viewerId != null ? [viewerId, q, q] : [q, q],
+     LIMIT ? OFFSET ?`,
+    [viewerId, q, q, sqlInteger(limit), sqlInteger(offset)],
   );
 
   const results: MemberResult[] = rows.map((r) => ({
@@ -443,8 +436,8 @@ async function runMediaSearch(
   const interleaved: TypedSearchResult[] = [];
   const maxLen = Math.max(filmsRes.results.length, seriesRes.results.length);
   for (let i = 0; i < maxLen; i++) {
-    if (i < filmsRes.results.length) interleaved.push(filmsRes.results[i]!);
-    if (i < seriesRes.results.length) interleaved.push(seriesRes.results[i]!);
+    if (i < filmsRes.results.length) interleaved.push(filmsRes.results[i]);
+    if (i < seriesRes.results.length) interleaved.push(seriesRes.results[i]);
   }
   return {
     data: interleaved.slice(0, limit),

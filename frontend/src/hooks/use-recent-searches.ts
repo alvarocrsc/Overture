@@ -119,11 +119,22 @@ function mapRecent(row: RecentSearchRow): RecentEntry {
  * Fetches the current user's recent searches and exposes mutations
  * to remove a single entry or clear them all. Cached for 1 minute.
  */
-export function useRecentSearches() {
+const RECENT_SEARCHES_KEY = ['recent-searches'] as const;
+
+interface RecentSearches {
+  data: RecentEntry[];
+  isLoading: boolean;
+  removeItem: (rowId: number) => void;
+  clearAll: () => void;
+  recordTap: (result: SearchResult) => void;
+  invalidate: () => void;
+}
+
+export function useRecentSearches(): RecentSearches {
   const qc = useQueryClient();
 
   const query = useQuery({
-    queryKey: ['recent-searches'],
+    queryKey: RECENT_SEARCHES_KEY,
     staleTime: 60 * 1000,
     queryFn: async (): Promise<RecentEntry[]> => {
       const res = await api.get<RecentSearchesResponse>('/search/recent');
@@ -136,7 +147,7 @@ export function useRecentSearches() {
       await api.delete(`/search/recent/${rowId}`);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['recent-searches'] });
+      void qc.invalidateQueries({ queryKey: RECENT_SEARCHES_KEY });
     },
   });
 
@@ -145,7 +156,7 @@ export function useRecentSearches() {
       await api.delete('/search/recent');
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['recent-searches'] });
+      void qc.invalidateQueries({ queryKey: RECENT_SEARCHES_KEY });
     },
   });
 
@@ -154,7 +165,7 @@ export function useRecentSearches() {
       await api.post('/search/recent', toRecordPayload(result));
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['recent-searches'] });
+      void qc.invalidateQueries({ queryKey: RECENT_SEARCHES_KEY });
     },
   });
 
@@ -164,7 +175,9 @@ export function useRecentSearches() {
     removeItem: (rowId: number) => remove.mutate(rowId),
     clearAll: () => clear.mutate(),
     recordTap: (result: SearchResult) => record.mutate(result),
-    invalidate: () => qc.invalidateQueries({ queryKey: ['recent-searches'] }),
+    invalidate: () => {
+      void qc.invalidateQueries({ queryKey: RECENT_SEARCHES_KEY });
+    },
   };
 }
 

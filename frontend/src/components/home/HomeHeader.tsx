@@ -43,14 +43,14 @@ export default function HomeHeader({
   activeTab,
   onTabChange,
   onNotificationPress,
-}: Props) {
+}: Props): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const toggleX = useSharedValue(TOGGLE_PILL_FILMS_X);
 
   useEffect(() => {
     const target = activeTab === 'films' ? TOGGLE_PILL_FILMS_X : TOGGLE_PILL_SERIES_X;
     toggleX.value = withSpring(target, { damping: 50, stiffness: 350 });
-  }, [activeTab]);
+  }, [activeTab, toggleX]);
 
   const togglePillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: toggleX.value }],

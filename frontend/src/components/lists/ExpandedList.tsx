@@ -48,7 +48,7 @@ export function ExpandedList({
   // a scroll to trigger viewability.
   useEffect(() => {
     if (activeItemId == null && items.length > 0) {
-      setActiveItemId(items[0]!.itemId);
+      setActiveItemId(items[0].itemId);
     }
   }, [items, activeItemId]);
 

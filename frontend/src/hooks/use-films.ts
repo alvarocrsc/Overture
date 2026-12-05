@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
 /** A single film result returned by the trending and search endpoints. */
@@ -17,6 +18,8 @@ interface PaginatedFilmsResult {
   total_pages: number;
 }
 
+type FilmPagesResult = UseInfiniteQueryResult<InfiniteData<PaginatedFilmsResult>>;
+
 async function fetchTrendingFilms(page: number): Promise<PaginatedFilmsResult> {
   const res = await api.get<PaginatedFilmsResult>('/films/trending', { params: { page } });
   return res.data;
@@ -33,7 +36,7 @@ async function fetchSearchFilms(query: string, page: number): Promise<PaginatedF
  * Fetches trending films with infinite pagination.
  * Each call to fetchNextPage loads the next TMDB page.
  */
-export function useTrendingFilms() {
+export function useTrendingFilms(): FilmPagesResult {
   return useInfiniteQuery({
     queryKey: ['films', 'trending'],
     queryFn: ({ pageParam }) => fetchTrendingFilms(pageParam),
@@ -52,7 +55,7 @@ async function fetchTopRatedFilms(page: number): Promise<PaginatedFilmsResult> {
  * Fetches top-rated films with infinite pagination.
  * Each call to fetchNextPage loads the next TMDB page.
  */
-export function useTopRatedFilms() {
+export function useTopRatedFilms(): FilmPagesResult {
   return useInfiniteQuery({
     queryKey: ['films', 'top-rated'],
     queryFn: ({ pageParam }) => fetchTopRatedFilms(pageParam),
@@ -68,7 +71,7 @@ export function useTopRatedFilms() {
  *
  * @param query - The debounced search query.
  */
-export function useSearchFilms(query: string) {
+export function useSearchFilms(query: string): FilmPagesResult {
   return useInfiniteQuery({
     queryKey: ['films', 'search', query],
     queryFn: ({ pageParam }) => fetchSearchFilms(query, pageParam),

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
 /**
@@ -27,7 +28,7 @@ interface PaginatedTrendingResponse {
  *
  * @param type - Whether to fetch trending films or series. Defaults to 'films'.
  */
-export function useTrending(type: 'films' | 'series' = 'films') {
+export function useTrending(type: 'films' | 'series' = 'films'): UseQueryResult<TrendingFilmRaw[]> {
   return useQuery({
     queryKey: ['trending', type],
     queryFn: async (): Promise<TrendingFilmRaw[]> => {

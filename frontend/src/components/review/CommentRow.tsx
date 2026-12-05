@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { UserAvatar } from '@/src/components/shared/UserAvatar';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
-import { timeAgo } from '@/src/lib/timeAgo';
+import { timeAgo } from '@/src/lib/time-ago';
 
 /** Minimal comment shape this row needs — matches backend `ReviewComment`. */
 export interface CommentRowData {

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ProfileView from '@/src/components/profile/ProfileView';
 import { BackButton } from '@/src/components/auth/BackButton';
-import { useProfile } from '@/src/hooks/useProfile';
+import { useProfile } from '@/src/hooks/use-profile';
 import { useOverlayNavigator } from '@/src/context/OverlayNavigatorContext';
 import { Colors, FontFamily } from '@/src/lib/colors';
 
@@ -71,7 +71,7 @@ function ErrorState({ message, onPressBack }: ErrorStateProps): React.JSX.Elemen
   const { dismiss } = useOverlayNavigator();
   return (
     <View style={styles.errorScreen}>
-      <View style={[styles.backWrap, { top: insets.top + 12, left: 12 }]}>
+      <View style={[styles.backWrap, { top: insets.top + 12 }]}>
         <BackButton onPress={onPressBack} />
       </View>
       <Text style={styles.errorText}>{message}</Text>
@@ -101,6 +101,7 @@ const styles = StyleSheet.create({
   },
   backWrap: {
     position: 'absolute',
+    left: 12,
     width: 36,
     height: 36,
     borderRadius: 18,

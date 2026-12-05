@@ -55,7 +55,7 @@ const AVATAR_BG_COLORS = [
  * @returns A hex color string from the AVATAR_COLORS palette.
  */
 export function getAvatarColor(username: string): string {
-  return AVATAR_COLORS[hashUsername(username) % AVATAR_COLORS.length] as string;
+  return AVATAR_COLORS[hashUsername(username) % AVATAR_COLORS.length];
 }
 
 /**
@@ -66,5 +66,5 @@ export function getAvatarColor(username: string): string {
  * @returns A hex color string from the AVATAR_BG_COLORS palette.
  */
 export function getAvatarBgColor(username: string): string {
-  return AVATAR_BG_COLORS[hashUsername(username) % AVATAR_BG_COLORS.length] as string;
+  return AVATAR_BG_COLORS[hashUsername(username) % AVATAR_BG_COLORS.length];
 }

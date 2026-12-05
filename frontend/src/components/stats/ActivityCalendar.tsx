@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily, Spacing } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
@@ -184,7 +185,6 @@ const styles = StyleSheet.create({
   },
   cellImage: {
     ...StyleSheet.absoluteFillObject,
-    resizeMode: 'cover',
   },
   cellOverlay: {
     ...StyleSheet.absoluteFillObject,

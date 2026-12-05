@@ -8,9 +8,9 @@ import {
   useSeriesCredits,
   useSeriesDetail,
   useSeriesImages,
-} from '@/src/hooks/useSeriesDetail';
-import { useSeriesActions } from '@/src/hooks/useSeriesActions';
-import { useWatchlistToggle } from '@/src/hooks/useWatchlist';
+} from '@/src/hooks/use-series-detail';
+import { useSeriesActions } from '@/src/hooks/use-series-actions';
+import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import PinnedHeaderScrollView from '@/src/components/shared/PinnedHeaderScrollView';
 import SeriesHeader from '@/src/components/series/SeriesHeader';
 import SeriesAboutTab from '@/src/components/series/SeriesAboutTab';
@@ -87,13 +87,6 @@ export default function SeriesDetailScreen(
 
   const handleWatchlist = (): void => {
     watchlist.toggle();
-  };
-
-  const handleToggleLogged = (): void => {
-    if (series.is_logged) {
-      return;
-    }
-    actions.logSeries.mutate({ value: series.user_rating ?? 0 });
   };
 
   const handleChangeRating = (value: number): void => {

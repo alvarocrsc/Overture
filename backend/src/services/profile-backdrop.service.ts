@@ -1,4 +1,4 @@
-import { query } from '../config/db';
+import { query, sqlInteger } from '../config/db';
 import * as tmdbService from './tmdb.service';
 import { upsertFilm } from './films.service';
 import { upsertSeries } from './series.service';
@@ -80,11 +80,8 @@ async function getRatedTitles(
      ) t`,
     [userId, userId],
   );
-  // COUNT(*) over a derived table always yields exactly one row.
-  const total = countRow!.total;
+  const total = countRow.total;
 
-  // LIMIT/OFFSET are interpolated because MySQL prepared statements reject
-  // placeholders there; both are integers clamped by the caller.
   const rows = await query<RatedTitleRow>(
     `SELECT tmdb_id, media_type, title, backdrop_path, rating FROM (
        SELECT f.tmdb_id       AS tmdb_id,
@@ -108,8 +105,8 @@ async function getRatedTitles(
         GROUP BY s.tmdb_id, s.title, s.backdrop_path
      ) picks
       ORDER BY rating DESC, title ASC
-      LIMIT ${limit} OFFSET ${offset}`,
-    [userId, userId],
+      LIMIT ? OFFSET ?`,
+    [userId, userId, sqlInteger(limit), sqlInteger(offset)],
   );
 
   const data = rows.map<BackdropOption>((row) => ({

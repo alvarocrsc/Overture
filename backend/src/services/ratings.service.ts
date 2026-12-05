@@ -1,4 +1,4 @@
-import { query, execute } from '../config/db';
+import { query, execute, sqlInteger, assignIfSent } from '../config/db';
 import { AppError } from '../utils/app-error';
 import * as filmsService from './films.service';
 import * as seriesService from './series.service';
@@ -103,20 +103,15 @@ export async function createRating(
   userId: number,
   data: CreateRatingInput,
 ): Promise<CreateRatingResult> {
-  const hasBoth = data.film_id !== undefined && data.series_id !== undefined;
-  const hasNeither = data.film_id === undefined && data.series_id === undefined;
-  if (hasBoth || hasNeither) {
-    throw new AppError('Provide either film_id or series_id, not both', 400);
-  }
-
   let internalFilmId: number | null = null;
   let internalSeriesId: number | null = null;
 
-  if (data.film_id !== undefined) {
+  if (data.film_id !== undefined && data.series_id === undefined) {
     internalFilmId = await resolveFilmId(data.film_id);
+  } else if (data.series_id !== undefined && data.film_id === undefined) {
+    internalSeriesId = await resolveSeriesId(data.series_id);
   } else {
-    // series_id is defined — checked above
-    internalSeriesId = await resolveSeriesId(data.series_id!);
+    throw new AppError('Provide either film_id or series_id, not both', 400);
   }
 
   // Multiple logs of the same title are allowed (rewatches each get their own
@@ -175,8 +170,7 @@ export async function createRating(
 
     // Persist any TMDB backdrops attached to the review as review_media rows.
     const paths = data.review.backdrop_paths ?? [];
-    for (let i = 0; i < paths.length; i++) {
-      const path = paths[i]!;
+    for (const [i, path] of paths.entries()) {
       const url = `https://image.tmdb.org/t/p/w1280${path}`;
       const previewUrl = `https://image.tmdb.org/t/p/w780${path}`;
       await execute(
@@ -215,28 +209,19 @@ export async function updateRating(
     throw new AppError('Forbidden', 403);
   }
 
-  // Build a partial UPDATE only for provided fields.
-  const setClauses: string[] = [];
-  const params: unknown[] = [];
-
-  if (data.value !== undefined) {
-    setClauses.push('value = ?');
-    params.push(data.value);
-  }
-  if (data.watched_on !== undefined) {
-    setClauses.push('watched_on = ?');
-    params.push(data.watched_on);
-  }
-  if (data.is_rewatch !== undefined) {
-    setClauses.push('is_rewatch = ?');
-    params.push(data.is_rewatch);
-  }
-
-  if (setClauses.length > 0) {
-    params.push(ratingId);
+  if ([data.value, data.watched_on, data.is_rewatch].some((value) => value !== undefined)) {
     await execute(
-      `UPDATE ratings SET ${setClauses.join(', ')} WHERE id = ?`,
-      params as Parameters<typeof execute>[1],
+      `UPDATE ratings
+          SET value      = IF(?, ?, value),
+              watched_on = IF(?, ?, watched_on),
+              is_rewatch = IF(?, ?, is_rewatch)
+        WHERE id = ?`,
+      [
+        ...assignIfSent(data.value),
+        ...assignIfSent(data.watched_on),
+        ...assignIfSent(data.is_rewatch),
+        ratingId,
+      ],
     );
   }
 
@@ -247,29 +232,19 @@ export async function updateRating(
     );
 
     if (existingReview) {
-      const reviewSets: string[] = [];
-      const reviewParams: unknown[] = [];
-
-      if (data.review.body !== undefined) {
-        reviewSets.push('body = ?');
-        reviewParams.push(data.review.body);
-      }
-      if (data.review.contains_spoilers !== undefined) {
-        reviewSets.push('contains_spoilers = ?');
-        reviewParams.push(data.review.contains_spoilers);
-      }
-      if (data.review.liked_title !== undefined) {
-        reviewSets.push('liked_title = ?');
-        reviewParams.push(data.review.liked_title);
-      }
-
-      if (reviewSets.length > 0) {
-        reviewParams.push(existingReview.id);
-        await execute(
-          `UPDATE reviews SET ${reviewSets.join(', ')} WHERE id = ?`,
-          reviewParams as Parameters<typeof execute>[1],
-        );
-      }
+      await execute(
+        `UPDATE reviews
+            SET body              = IF(?, ?, body),
+                contains_spoilers = IF(?, ?, contains_spoilers),
+                liked_title       = IF(?, ?, liked_title)
+          WHERE id = ?`,
+        [
+          ...assignIfSent(data.review.body),
+          ...assignIfSent(data.review.contains_spoilers),
+          ...assignIfSent(data.review.liked_title),
+          existingReview.id,
+        ],
+      );
 
       // Sync title_likes with the new liked_title state.
       if (data.review.liked_title === true) {
@@ -407,9 +382,7 @@ export async function getRatingsByUser(
   const clampedLimit = Math.min(options.limit, 100);
   const offset = (options.page - 1) * clampedLimit;
 
-  let typeFilter = '';
-  if (options.type === 'film') typeFilter = 'AND r.film_id IS NOT NULL';
-  if (options.type === 'series') typeFilter = 'AND r.series_id IS NOT NULL';
+  const mediaType = options.type ?? 'all';
 
   // Library mode collapses rewatches into one row per title, sorted by release
   // date (default); diary mode below keeps every individual log, newest first.
@@ -417,20 +390,22 @@ export async function getRatingsByUser(
     return getDistinctTitlesPage(userId, {
       clampedLimit,
       offset,
-      typeFilter,
+      mediaType,
       page: options.page,
-      sort: options.sort,
+      sort: toDistinctSort(options.sort),
     });
   }
 
-  const baseWhere = `WHERE r.user_id = ? ${typeFilter}`;
-
   const [countRow] = await query<{ total: number }>(
-    `SELECT COUNT(*) AS total FROM ratings r ${baseWhere}`,
-    [userId],
+    `SELECT COUNT(*) AS total
+       FROM ratings r
+      WHERE r.user_id = ?
+        AND CASE ? WHEN 'film'   THEN r.film_id   IS NOT NULL
+                   WHEN 'series' THEN r.series_id IS NOT NULL
+                   ELSE TRUE END`,
+    [userId, mediaType],
   );
-  // Non-null assertion safe: COUNT(*) always returns a row.
-  const total = countRow!.total;
+  const total = countRow.total;
 
   const rows = await query<RatingListRow>(
     `SELECT
@@ -462,39 +437,39 @@ export async function getRatingsByUser(
        ON pf.user_id = r.user_id AND pf.film_id   = f.id
      LEFT JOIN user_title_display_prefs ps
        ON ps.user_id = r.user_id AND ps.series_id = s.id
-     ${baseWhere}
+     WHERE r.user_id = ?
+       AND CASE ? WHEN 'film'   THEN r.film_id   IS NOT NULL
+                  WHEN 'series' THEN r.series_id IS NOT NULL
+                  ELSE TRUE END
      ORDER BY r.watched_on DESC, r.created_at DESC, r.id DESC
-     LIMIT ${clampedLimit} OFFSET ${offset}`,
-    [userId],
+     LIMIT ? OFFSET ?`,
+    [userId, mediaType, sqlInteger(clampedLimit), sqlInteger(offset)],
   );
 
   return { data: rows, total, page: options.page, limit: clampedLimit };
 }
 
-/**
- * Whitelisted ORDER BY clauses for the distinct/library view. Keyed so the
- * client can only ever pick a pre-vetted ordering (no SQL injection surface).
- * `release_date` / `sort_title` are aliases projected by getDistinctTitlesPage;
- * `release_date IS NULL` keeps titles with an unknown release date at the
- * bottom regardless of direction.
- */
-const DISTINCT_SORTS: Record<string, string> = {
-  release_desc: 'release_date IS NULL ASC, release_date DESC, sort_title ASC, rep.id DESC',
-  release_asc: 'release_date IS NULL ASC, release_date ASC, sort_title ASC, rep.id DESC',
-  rated_desc: 'rep.value DESC, sort_title ASC, rep.id DESC',
-  rated_asc: 'rep.value ASC, sort_title ASC, rep.id DESC',
-  logged_desc: 'rep.watched_on DESC, rep.created_at DESC, rep.id DESC',
-  logged_asc: 'rep.watched_on ASC, rep.created_at ASC, rep.id ASC',
-};
+const DISTINCT_SORTS = [
+  'release_desc',
+  'release_asc',
+  'rated_desc',
+  'rated_asc',
+  'logged_desc',
+  'logged_asc',
+] as const;
 
-const DEFAULT_DISTINCT_SORT = 'release_desc';
+type DistinctSort = (typeof DISTINCT_SORTS)[number];
+
+function toDistinctSort(sort: string | undefined): DistinctSort {
+  return DISTINCT_SORTS.find((key) => key === sort) ?? 'release_desc';
+}
 
 interface DistinctPageParams {
   clampedLimit: number;
   offset: number;
-  typeFilter: string;
+  mediaType: 'film' | 'series' | 'all';
   page: number;
-  sort: string | undefined;
+  sort: DistinctSort;
 }
 
 /**
@@ -508,21 +483,21 @@ async function getDistinctTitlesPage(
   userId: number,
   params: DistinctPageParams,
 ): Promise<{ data: RatingListRow[]; total: number; page: number; limit: number }> {
-  const { clampedLimit, offset, typeFilter, page } = params;
-  const orderBy =
-    DISTINCT_SORTS[params.sort ?? ''] ?? DISTINCT_SORTS[DEFAULT_DISTINCT_SORT]!;
+  const { clampedLimit, offset, mediaType, page, sort } = params;
 
   const [countRow] = await query<{ total: number }>(
     `SELECT COUNT(*) AS total FROM (
        SELECT 1
          FROM ratings r
-        WHERE r.user_id = ? ${typeFilter}
+        WHERE r.user_id = ?
+          AND CASE ? WHEN 'film'   THEN r.film_id   IS NOT NULL
+                     WHEN 'series' THEN r.series_id IS NOT NULL
+                     ELSE TRUE END
         GROUP BY r.film_id, r.series_id
      ) t`,
-    [userId],
+    [userId, mediaType],
   );
-  // Non-null assertion safe: COUNT(*) always returns a row.
-  const total = countRow!.total;
+  const total = countRow.total;
 
   const rows = await query<RatingListRow>(
     `SELECT
@@ -559,7 +534,10 @@ async function getDistinctTitlesPage(
                 ORDER BY r.watched_on DESC, r.created_at DESC, r.id DESC
               ) AS rn
          FROM ratings r
-        WHERE r.user_id = ? ${typeFilter}
+        WHERE r.user_id = ?
+          AND CASE ? WHEN 'film'   THEN r.film_id   IS NOT NULL
+                     WHEN 'series' THEN r.series_id IS NOT NULL
+                     ELSE TRUE END
      ) rep
      LEFT JOIN films  f ON rep.film_id   = f.id
      LEFT JOIN series s ON rep.series_id = s.id
@@ -571,10 +549,35 @@ async function getDistinctTitlesPage(
        ON pf.user_id = ? AND pf.film_id   = f.id
      LEFT JOIN user_title_display_prefs ps
        ON ps.user_id = ? AND ps.series_id = s.id
+     CROSS JOIN (SELECT ? AS sort_key) k
      WHERE rep.rn = 1
-     ORDER BY ${orderBy}
-     LIMIT ${clampedLimit} OFFSET ${offset}`,
-    [userId, userId, userId, userId, userId],
+     ORDER BY
+       CASE WHEN k.sort_key IN ('release_desc', 'release_asc')
+            THEN COALESCE(f.release_date, s.first_air_date) IS NULL END ASC,
+       CASE WHEN k.sort_key = 'release_desc' THEN COALESCE(f.release_date, s.first_air_date) END DESC,
+       CASE WHEN k.sort_key = 'release_asc'  THEN COALESCE(f.release_date, s.first_air_date) END ASC,
+       CASE WHEN k.sort_key = 'rated_desc'   THEN rep.value END DESC,
+       CASE WHEN k.sort_key = 'rated_asc'    THEN rep.value END ASC,
+       CASE WHEN k.sort_key = 'logged_desc'  THEN rep.watched_on END DESC,
+       CASE WHEN k.sort_key = 'logged_desc'  THEN rep.created_at END DESC,
+       CASE WHEN k.sort_key = 'logged_asc'   THEN rep.watched_on END ASC,
+       CASE WHEN k.sort_key = 'logged_asc'   THEN rep.created_at END ASC,
+       CASE WHEN k.sort_key IN ('release_desc', 'release_asc', 'rated_desc', 'rated_asc')
+            THEN COALESCE(f.title, s.title) END ASC,
+       CASE WHEN k.sort_key = 'logged_asc'  THEN rep.id END ASC,
+       CASE WHEN k.sort_key <> 'logged_asc' THEN rep.id END DESC
+     LIMIT ? OFFSET ?`,
+    [
+      userId,
+      userId,
+      mediaType,
+      userId,
+      userId,
+      userId,
+      sort,
+      sqlInteger(clampedLimit),
+      sqlInteger(offset),
+    ],
   );
 
   return { data: rows, total, page, limit: clampedLimit };

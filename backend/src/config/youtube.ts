@@ -1,15 +1,7 @@
-const requiredEnvVars = ['YOUTUBE_API_KEY'] as const;
-
-for (const key of requiredEnvVars) {
-  if (!process.env[key]) {
-    console.error(`Missing required environment variable: ${key}`);
-    process.exit(1);
-  }
-}
+import { requireEnv } from './env';
 
 const YOUTUBE_BASE_URL = 'https://www.googleapis.com/youtube/v3';
-// Validated non-empty by the check above, mirroring how tmdb.ts resolves its key.
-const YOUTUBE_API_KEY = process.env['YOUTUBE_API_KEY'] as string;
+const YOUTUBE_API_KEY = requireEnv('YOUTUBE_API_KEY');
 
 interface YoutubeSearchResult {
   items: Array<{

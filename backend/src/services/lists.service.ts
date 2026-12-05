@@ -1,4 +1,4 @@
-import { query, execute } from '../config/db';
+import { query, execute, sqlInteger, assignIfSent } from '../config/db';
 import cloudinary from '../config/cloudinary';
 import { AppError } from '../utils/app-error';
 import type {
@@ -98,7 +98,7 @@ interface DuplicateRow {
 
 /** Max position row. */
 interface MaxPositionRow {
-  max_pos: number | null;
+  max_pos: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -124,24 +124,6 @@ async function fetchListOrThrow(listId: number): Promise<ListOwnerRow> {
 const MAX_FOLDER_DEPTH = 3;
 
 /**
- * SELECT fragment that returns a full {@link ListFolder} with its direct
- * child counts. Dates are cast to strings so they match the model type.
- */
-const FOLDER_SELECT = `
-  SELECT
-    f.id,
-    f.name,
-    f.parent_folder_id,
-    f.depth,
-    f.pin_order,
-    (SELECT COUNT(*) FROM lists l WHERE l.folder_id = f.id) AS lists_count,
-    (SELECT COUNT(*) FROM list_folders sf WHERE sf.parent_folder_id = f.id) AS subfolders_count,
-    CAST(f.created_at AS CHAR) AS created_at,
-    CAST(f.updated_at AS CHAR) AS updated_at
-  FROM list_folders f
-`;
-
-/**
  * Fetches a folder owned by the user, including direct child counts.
  * Throws 404 if the folder does not exist or is not owned by the user.
  * @param folderId - The folder's primary key.
@@ -153,7 +135,18 @@ async function fetchFolderForUser(
   userId: number,
 ): Promise<ListFolder> {
   const [folder] = await query<ListFolder>(
-    `${FOLDER_SELECT} WHERE f.id = ? AND f.user_id = ?`,
+    `SELECT
+       f.id,
+       f.name,
+       f.parent_folder_id,
+       f.depth,
+       f.pin_order,
+       (SELECT COUNT(*) FROM lists l WHERE l.folder_id = f.id) AS lists_count,
+       (SELECT COUNT(*) FROM list_folders sf WHERE sf.parent_folder_id = f.id) AS subfolders_count,
+       CAST(f.created_at AS CHAR) AS created_at,
+       CAST(f.updated_at AS CHAR) AS updated_at
+     FROM list_folders f
+     WHERE f.id = ? AND f.user_id = ?`,
     [folderId, userId],
   );
   if (!folder) throw new AppError('Folder not found', 404);
@@ -187,8 +180,7 @@ export async function getMyLists(
      )`,
     [userId, userId],
   );
-  // COUNT(*) always returns a row — non-null assertion is safe.
-  const total = countRow!.total;
+  const total = countRow.total;
 
   const rows = await query<ListSummaryRow>(
     `SELECT
@@ -218,8 +210,8 @@ export async function getMyLists(
        SELECT list_id FROM saved_lists WHERE user_id = ?
      )
      ORDER BY l.updated_at DESC
-     LIMIT ${clampedLimit} OFFSET ${offset}`,
-    [userId, userId, userId],
+     LIMIT ? OFFSET ?`,
+    [userId, userId, userId, sqlInteger(clampedLimit), sqlInteger(offset)],
   );
 
   return { data: rows, total, page, limit: clampedLimit };
@@ -315,8 +307,7 @@ export async function createList(
      WHERE l.id = ?`,
     [userId, result.insertId],
   );
-  // The row was just inserted — it is guaranteed to exist.
-  return summary!;
+  return summary;
 }
 
 /**
@@ -343,7 +334,17 @@ export async function getFolderContentsService(
     folderId === null ? null : await fetchFolderForUser(folderId, userId);
 
   const folders = await query<ListFolder>(
-    `${FOLDER_SELECT}
+    `SELECT
+       f.id,
+       f.name,
+       f.parent_folder_id,
+       f.depth,
+       f.pin_order,
+       (SELECT COUNT(*) FROM lists l WHERE l.folder_id = f.id) AS lists_count,
+       (SELECT COUNT(*) FROM list_folders sf WHERE sf.parent_folder_id = f.id) AS subfolders_count,
+       CAST(f.created_at AS CHAR) AS created_at,
+       CAST(f.updated_at AS CHAR) AS updated_at
+     FROM list_folders f
      WHERE f.user_id = ? AND f.parent_folder_id <=> ?
      ORDER BY (f.pin_order IS NULL) ASC, f.pin_order ASC, f.created_at ASC`,
     [userId, folderId],
@@ -461,7 +462,17 @@ export async function getFolderTreeService(
   userId: number,
 ): Promise<{ folders: ListFolder[]; rootListsCount: number }> {
   const folders = await query<ListFolder>(
-    `${FOLDER_SELECT}
+    `SELECT
+       f.id,
+       f.name,
+       f.parent_folder_id,
+       f.depth,
+       f.pin_order,
+       (SELECT COUNT(*) FROM lists l WHERE l.folder_id = f.id) AS lists_count,
+       (SELECT COUNT(*) FROM list_folders sf WHERE sf.parent_folder_id = f.id) AS subfolders_count,
+       CAST(f.created_at AS CHAR) AS created_at,
+       CAST(f.updated_at AS CHAR) AS updated_at
+     FROM list_folders f
      WHERE f.user_id = ?
      ORDER BY f.created_at ASC`,
     [userId],
@@ -471,8 +482,7 @@ export async function getFolderTreeService(
     `SELECT COUNT(*) AS total FROM lists WHERE user_id = ? AND folder_id IS NULL`,
     [userId],
   );
-  // COUNT(*) always returns a row — non-null assertion is safe.
-  const rootListsCount = countRow!.total;
+  const rootListsCount = countRow.total;
 
   return { folders, rootListsCount };
 }
@@ -615,45 +625,41 @@ export async function updateList(
   const list = await fetchListOrThrow(listId);
   if (list.user_id !== userId) throw new AppError('Forbidden', 403);
 
-  const setClauses: string[] = [];
-  const params: (string | number | boolean | null)[] = [];
-
-  if (data.title !== undefined) {
-    setClauses.push('title = ?');
-    params.push(data.title);
-  }
-  if ('description' in data) {
-    setClauses.push('description = ?');
-    params.push(data.description ?? null);
-  }
-  if ('icon_url' in data) {
-    setClauses.push('icon_url = ?');
-    params.push(data.icon_url ?? null);
-  }
-  if (data.view_mode !== undefined) {
-    setClauses.push('view_mode = ?');
-    params.push(data.view_mode);
-  }
-  if (data.is_public !== undefined) {
-    setClauses.push('is_public = ?');
-    params.push(data.is_public ? 1 : 0);
-  }
-  if (data.is_ranked !== undefined) {
-    setClauses.push('is_ranked = ?');
-    params.push(data.is_ranked ? 1 : 0);
-  }
-  if ('folder_id' in data) {
-    // Verify the user owns the target folder before moving the list into it.
-    if (data.folder_id != null) {
-      await fetchFolderForUser(data.folder_id, userId);
-    }
-    setClauses.push('folder_id = ?');
-    params.push(data.folder_id ?? null);
+  if (data.folder_id != null) {
+    await fetchFolderForUser(data.folder_id, userId);
   }
 
-  if (setClauses.length > 0) {
-    params.push(listId);
-    await execute(`UPDATE lists SET ${setClauses.join(', ')} WHERE id = ?`, params);
+  const changes = [
+    data.title,
+    data.description,
+    data.icon_url,
+    data.view_mode,
+    data.is_public,
+    data.is_ranked,
+    data.folder_id,
+  ];
+  if (changes.some((value) => value !== undefined)) {
+    await execute(
+      `UPDATE lists
+          SET title       = IF(?, ?, title),
+              description = IF(?, ?, description),
+              icon_url    = IF(?, ?, icon_url),
+              view_mode   = IF(?, ?, view_mode),
+              is_public   = IF(?, ?, is_public),
+              is_ranked   = IF(?, ?, is_ranked),
+              folder_id   = IF(?, ?, folder_id)
+        WHERE id = ?`,
+      [
+        ...assignIfSent(data.title),
+        ...assignIfSent(data.description),
+        ...assignIfSent(data.icon_url),
+        ...assignIfSent(data.view_mode),
+        ...assignIfSent(data.is_public),
+        ...assignIfSent(data.is_ranked),
+        ...assignIfSent(data.folder_id),
+        listId,
+      ],
+    );
   }
 
   return { listId };
@@ -726,8 +732,7 @@ export async function addListItem(
       `SELECT COALESCE(MAX(position), 0) AS max_pos FROM list_items WHERE list_id = ?`,
       [listId],
     );
-    // COALESCE always returns a value — non-null assertion is safe.
-    position = (maxRow!.max_pos ?? 0) + 1;
+    position = maxRow.max_pos + 1;
   } else if (list.is_ranked) {
     const [posConflict] = await query<IdRow>(
       `SELECT id FROM list_items WHERE list_id = ? AND position = ?`,

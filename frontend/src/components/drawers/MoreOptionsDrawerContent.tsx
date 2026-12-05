@@ -15,7 +15,7 @@ interface MoreOptionsDrawerContentProps {
   /** Switches the drawer to its Add-to-List step. */
   onPressAddToList: () => void;
   onChangeAppearance: () => void;
-  onShare: () => void | Promise<void>;
+  onShare: () => void;
 }
 
 /**
@@ -100,7 +100,7 @@ function StatusCell({
 
 interface ActionRowProps {
   label: string;
-  onPress: () => void | Promise<void>;
+  onPress: () => void;
 }
 
 function ActionRow({ label, onPress }: ActionRowProps): React.JSX.Element {

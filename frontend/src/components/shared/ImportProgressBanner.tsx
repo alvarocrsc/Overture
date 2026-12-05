@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import Animated, {
   Easing,
   FadeInDown,
   FadeOutUp,
-  runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useImport } from '@/src/context/ImportContext';
@@ -24,7 +25,7 @@ import {
 import type { ImportJob, ImportStep } from '@/src/types/import.types';
 
 // The Letterboxd mark, extracted from assets/icons/letterboxd.svg.
-const letterboxdLogo = require('../../../assets/icons/letterboxd.png');
+const letterboxdLogo = require<number>('../../../assets/icons/letterboxd.png');
 
 /** How long the banner lingers (filled to 100%) after the import finishes. */
 const DISMISS_DELAY_MS = 3500;
@@ -112,7 +113,7 @@ export default function ImportProgressBanner(): React.JSX.Element | null {
   useAnimatedReaction(
     () => Math.round(fillWidth.value * 100),
     (current, previous) => {
-      if (current !== previous) runOnJS(setShownPercent)(current);
+      if (current !== previous) scheduleOnRN(setShownPercent, current);
     },
   );
 
@@ -125,7 +126,7 @@ export default function ImportProgressBanner(): React.JSX.Element | null {
       pointerEvents="none"
       style={[styles.container, { top: insets.top + 16 }]}
     >
-      <Image source={letterboxdLogo} style={styles.logo} resizeMode="contain" />
+      <Image source={letterboxdLogo} style={styles.logo} contentFit="contain" />
 
       <View style={styles.content}>
         <Text style={styles.title} numberOfLines={1}>

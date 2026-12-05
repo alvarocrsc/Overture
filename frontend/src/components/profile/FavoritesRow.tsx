@@ -1,5 +1,11 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import SectionDivider from './SectionDivider';
@@ -14,7 +20,7 @@ interface FavoritesRowProps {
   onRemovePress?: (position: number) => void;
 }
 
-const SLOTS: ReadonlyArray<1 | 2 | 3 | 4> = [1, 2, 3, 4];
+const SLOTS: readonly (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
 
 /**
  * "FAVORITES" header + 4 poster slots. Empty slots show a "+" placeholder

@@ -31,6 +31,13 @@ export const createFolderSchema = z.object({
   parent_folder_id: z.number().int().positive().nullable().optional(),
 });
 
+export const folderContentsQuerySchema = z.object({
+  folder_id: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
+});
+
 export type CreateListInput = z.infer<typeof createListSchema>;
 export type UpdateListInput = z.infer<typeof updateListSchema>;
 export type AddListItemInput = z.infer<typeof addListItemSchema>;

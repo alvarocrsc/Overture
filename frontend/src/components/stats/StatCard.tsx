@@ -1,5 +1,6 @@
 import React from 'react';
-import { ImageBackground, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
 
@@ -49,10 +50,9 @@ export default function StatCard({
 
   return (
     <View style={[styles.card, { height }]}>
-      <ImageBackground
+      <Image
         source={uri ? { uri } : undefined}
-        style={StyleSheet.absoluteFill}
-        imageStyle={styles.image}
+        style={[StyleSheet.absoluteFill, styles.image]}
       />
       <View style={styles.overlay} />
 
@@ -93,7 +93,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.cardBackground,
   },
   image: {
-    resizeMode: 'cover',
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,

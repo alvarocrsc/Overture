@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { requireAuthUserId } from '../middleware/auth';
 import { z } from 'zod';
 import * as searchService from '../services/search.service';
 import { AppError } from '../utils/app-error';
@@ -16,7 +17,7 @@ export async function search(req: Request, res: Response): Promise<void> {
 
 /** GET /api/v1/search/recent */
 export async function getRecentSearches(req: Request, res: Response): Promise<void> {
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const data = await searchService.getRecentSearches(userId);
   res.status(200).json({ data });
 }
@@ -25,14 +26,14 @@ export async function getRecentSearches(req: Request, res: Response): Promise<vo
 export async function deleteRecentSearch(req: Request, res: Response): Promise<void> {
   const searchId = Number(req.params['id']);
   if (isNaN(searchId)) throw new AppError('Invalid search ID', 400);
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await searchService.deleteRecentSearch(searchId, userId);
   res.status(200).json({ message: 'Search removed' });
 }
 
 /** DELETE /api/v1/search/recent */
 export async function clearRecentSearches(req: Request, res: Response): Promise<void> {
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await searchService.clearRecentSearches(userId);
   res.status(200).json({ message: 'Search history cleared' });
 }
@@ -52,7 +53,7 @@ export async function recordRecentSearch(req: Request, res: Response): Promise<v
   if (!parsed.success) {
     throw new AppError(parsed.error.issues[0]?.message ?? 'Invalid payload', 400);
   }
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await searchService.recordRecentSearch(userId, {
     type: parsed.data.type,
     resultId: parsed.data.resultId,

@@ -20,7 +20,7 @@ export async function uploadImportFile(zipUri: string): Promise<number> {
     uri: zipUri,
     name: 'letterboxd-export.zip',
     type: 'application/zip',
-  } as unknown as Blob);
+  });
 
   const res = await api.post<{ data: { jobId: number }; message: string }>(
     '/import',
@@ -31,7 +31,7 @@ export async function uploadImportFile(zipUri: string): Promise<number> {
       // multer parse no file. `transformRequest` keeps the FormData untouched
       // so axios does not try to serialize it. (See lists.service.uploadListIcon.)
       headers: { 'Content-Type': undefined },
-      transformRequest: (data) => data,
+      transformRequest: (data: FormData) => data,
       timeout: 30000,
     },
   );

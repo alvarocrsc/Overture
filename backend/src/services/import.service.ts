@@ -1,5 +1,4 @@
 import AdmZip from 'adm-zip';
-import axios from 'axios';
 import { parse } from 'csv-parse/sync';
 import fs from 'fs';
 import { query, execute } from '../config/db';
@@ -17,6 +16,8 @@ const TMDB_THROTTLE_MS = 80;
 
 /** Maximum number of row-level errors persisted to `import_jobs.error_log`. */
 const MAX_LOGGED_ERRORS = 50;
+
+const BOXD_LINK_TIMEOUT_MS = 8000;
 
 /** Browser-like UA so boxd.it / Letterboxd serve normal redirects, not a block. */
 const IMPORT_USER_AGENT =
@@ -75,13 +76,13 @@ function parseCsv(zip: AdmZip, entryPath: string): Record<string, string>[] {
   if (!entry) return [];
   const content = entry.getData().toString('utf8');
   try {
-    return parse(content, {
+    return parse<Record<string, string>>(content, {
       columns: true,
       skip_empty_lines: true,
       trim: true,
       bom: true, // Some exports include a UTF-8 BOM.
       relax_column_count: true,
-    }) as Record<string, string>[];
+    });
   } catch {
     return [];
   }
@@ -549,18 +550,13 @@ async function resolveFavoriteRef(token: string): Promise<FavoriteFilmRef | null
  * canonical letterboxd.com/film/<slug>/ page), or null if it can't be followed.
  */
 async function expandBoxdLink(shortUrl: string): Promise<string | null> {
-  try {
-    const res = await axios.get(shortUrl, {
-      maxRedirects: 0,
-      timeout: 8000,
-      validateStatus: (status) => status >= 200 && status < 400,
-      headers: { 'User-Agent': IMPORT_USER_AGENT },
-    });
-    const location = res.headers['location'];
-    return typeof location === 'string' ? location : null;
-  } catch {
-    return null;
-  }
+  const res = await fetch(shortUrl, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(BOXD_LINK_TIMEOUT_MS),
+    headers: { 'User-Agent': IMPORT_USER_AGENT },
+  });
+  await res.body?.cancel();
+  return res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
 }
 
 /** Splits a trailing 4-digit year off a space-joined slug ("whiplash 2014"). */
@@ -588,7 +584,7 @@ function splitTrailingYear(words: string): FavoriteFilmRef {
  * tmdb_id. Throws when the film cannot be found on TMDB.
  */
 async function resolveFilm(ctx: ImportContext, name: string, year: string): Promise<number> {
-  const key = `${name} ${year}`;
+  const key = `${name}\u0000${year}`;
   const memoised = ctx.filmCache.get(key);
   if (memoised !== undefined) return memoised;
 

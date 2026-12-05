@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import { posterUrl } from '@/src/lib/tmdb';

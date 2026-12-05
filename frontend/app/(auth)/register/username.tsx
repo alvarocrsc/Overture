@@ -57,7 +57,7 @@ export default function RegisterUsernameScreen(): React.JSX.Element {
     <OnboardingScreen
       currentStep={3}
       totalSteps={5}
-      onContinue={handleContinue}
+      onContinue={() => void handleContinue()}
       continueDisabled={!isValid || loading}
       continueLoading={loading}
       hideTopBar

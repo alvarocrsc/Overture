@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { UseMutationResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
 /** Body shape for a single favorite slot — must match the backend validator. */
@@ -8,7 +9,7 @@ export interface FavoriteInput {
   media_type: 'film' | 'series';
 }
 
-export function useUpdateFavorites() {
+export function useUpdateFavorites(): UseMutationResult<void, Error, FavoriteInput[]> {
   const queryClient = useQueryClient();
 
   return useMutation({

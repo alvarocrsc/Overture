@@ -21,7 +21,7 @@ import {
   pinList,
   unpinList,
 } from '../controllers/lists.controller';
-import { verifyAccessToken } from '../middleware/auth';
+import { optionalAccessToken, verifyAccessToken } from '../middleware/auth';
 import { upload } from '../middleware/upload';
 
 const router = Router();
@@ -38,7 +38,7 @@ router.post('/folders/:id/pin', verifyAccessToken, pinFolder);
 router.delete('/folders/:id/pin', verifyAccessToken, unpinFolder);
 
 router.post('/', verifyAccessToken, createList);
-router.get('/:id', getListById);
+router.get('/:id', optionalAccessToken, getListById);
 router.put('/:id', verifyAccessToken, updateList);
 router.delete('/:id', verifyAccessToken, deleteList);
 router.post('/:id/items', verifyAccessToken, addListItem);

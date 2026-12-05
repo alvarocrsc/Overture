@@ -6,7 +6,7 @@ interface Props {
   color?: string;
 }
 
-export default function StatsIcon({ size = 25, color = '#FFFFFF' }: Props) {
+export default function StatsIcon({ size = 25, color = '#FFFFFF' }: Props): React.JSX.Element {
   return (
     <Svg width={21} height={size} viewBox="0 0 21 25" fill="none">
       <Path

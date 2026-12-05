@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
 /** A single row in the Home → Friends' Activity carousel. */
@@ -26,7 +27,7 @@ interface FriendsActivityResponse {
  * filtered server-side so the home banner can switch between films and
  * series without re-fetching across both.
  */
-export function useFriendsActivity(type: 'film' | 'series') {
+export function useFriendsActivity(type: 'film' | 'series'): UseQueryResult<FriendsActivityRow[]> {
   return useQuery({
     queryKey: ['friends-activity', type],
     queryFn: async (): Promise<FriendsActivityRow[]> => {

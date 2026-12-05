@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 
 export function ExternalLink(
   props: Omit<React.ComponentProps<typeof Link>, 'href'> & { href: string }
-) {
+): React.JSX.Element {
   return (
     <Link
       target="_blank"
@@ -18,7 +18,7 @@ export function ExternalLink(
           // Prevent the default behavior of linking to the default browser on native.
           e.preventDefault();
           // Open the link in an in-app browser.
-          WebBrowser.openBrowserAsync(props.href as string);
+          void WebBrowser.openBrowserAsync(props.href);
         }
       }}
     />

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
+  Alert,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import Animated, {
   Easing,
   interpolate,
@@ -19,11 +20,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import api from '@/src/lib/api';
 import { OnboardingScreen } from '@/src/components/auth/OnboardingScreen';
 import { useRegister } from '@/src/context/RegisterContext';
-import { useTopRatedFilms, useSearchFilms } from '@/src/hooks/useFilms';
-import type { FilmResult } from '@/src/hooks/useFilms';
+import { useTopRatedFilms, useSearchFilms } from '@/src/hooks/use-films';
+import { useUpdateFavorites } from '@/src/hooks/use-update-favorites';
+import type { FilmResult } from '@/src/hooks/use-films';
 import {
   Colors,
   Dimensions,
@@ -45,6 +46,7 @@ const HOME_ROUTE = '/home';
  */
 export default function RegisterFavoritesScreen(): React.JSX.Element {
   const { favoriteFilmIds, toggleFavorite, reset } = useRegister();
+  const updateFavorites = useUpdateFavorites();
   const insets = useSafeAreaInsets();
 
   // Raw query drives the TextInput; debouncedQuery drives the search hook.
@@ -156,25 +158,31 @@ export default function RegisterFavoritesScreen(): React.JSX.Element {
     }
   }, [activeQuery]);
 
-  const handleSkip = (): void => {
+  const finishRegistration = (): void => {
     reset();
     router.replace(HOME_ROUTE);
   };
 
-  const handleContinue = async (): Promise<void> => {
-    if (favoriteFilmIds.length > 0) {
-      const items = favoriteFilmIds.map((tmdb_id, index) => ({
-        position: (index + 1) as 1 | 2 | 3 | 4,
-        tmdb_id,
-        media_type: 'film' as const,
-      }));
-      try {
-        await api.put('/users/me/favorites', { items });
-      } catch {
-      }
+  const handleContinue = (): void => {
+    if (favoriteFilmIds.length === 0) {
+      finishRegistration();
+      return;
     }
-    reset();
-    router.replace(HOME_ROUTE);
+    if (updateFavorites.isPending) return;
+    const items = favoriteFilmIds.map((tmdb_id, index) => ({
+      position: (index + 1) as 1 | 2 | 3 | 4,
+      tmdb_id,
+      media_type: 'film' as const,
+    }));
+    updateFavorites.mutate(items, {
+      onSuccess: finishRegistration,
+      onError: () => {
+        Alert.alert(
+          'Could not save your favorites',
+          'Check your connection and try again, or skip this step.',
+        );
+      },
+    });
   };
 
   /** Toggles a film in/out of the 4 favorites, keeping selectedFilms in sync. */
@@ -273,8 +281,8 @@ export default function RegisterFavoritesScreen(): React.JSX.Element {
     <OnboardingScreen
       currentStep={5}
       totalSteps={5}
-      onSkip={handleSkip}
-      onContinue={() => void handleContinue()}
+      onSkip={finishRegistration}
+      onContinue={handleContinue}
       hideContinue
       scrollable={false}
       hideTopBar

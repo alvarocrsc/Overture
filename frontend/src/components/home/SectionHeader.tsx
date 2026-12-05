@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, FontFamily, FontSize, Spacing } from '@/src/lib/colors';
+import { Colors, FontFamily, Spacing } from '@/src/lib/colors';
 
 interface Props {
   /** Section title text. If titleAccent is provided, that word is rendered in blue. */
@@ -27,7 +27,7 @@ export default function SectionHeader({
   subtitle,
   subtitleAccent,
   onSeeAll,
-}: Props) {
+}: Props): React.JSX.Element {
   function renderText(
     text: string,
     accent: string | undefined,

@@ -72,8 +72,7 @@ export function InvisibleInput({
       // Stack. We subscribe to that parent Stack's transitionEnd event, which
       // fires exactly when the native iOS slide animation finishes. Calling
       // focus() at that moment guarantees zero conflict with the animation.
-      let unsubscribe: (() => void) | undefined;
-      unsubscribe = navigation.getParent()?.addListener(
+      const unsubscribe = navigation.getParent()?.addListener(
         'transitionEnd' as never,
         () => {
           inputRef.current?.focus();

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
 interface TrailerResponse {
@@ -21,7 +22,7 @@ interface TrailerResponse {
  * @param tmdbId - The TMDB movie ID, or undefined to skip the query.
  * @returns React Query result whose `data` is the trailer key string or null.
  */
-export function useFilmTrailer(tmdbId: number | undefined) {
+export function useFilmTrailer(tmdbId: number | undefined): UseQueryResult<string | null> {
   return useQuery({
     queryKey: ['film-trailer', tmdbId],
     queryFn: async (): Promise<string | null> => {

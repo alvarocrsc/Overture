@@ -11,7 +11,7 @@
  *   (tmdbId, mediaType) from a list. Patches the relevant `['list', id]`
  *   cache optimistically; reverts on error.
  */
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   useMutation,
   useQueries,
@@ -161,13 +161,16 @@ export function useLikeList(listId: number): {
     },
   });
 
-  return {
-    toggle: (currentlyLiked: boolean) => {
-      if (mutation.isPending) return;
-      mutation.mutate(currentlyLiked);
+  const { mutate, isPending } = mutation;
+  const toggle = useCallback(
+    (currentlyLiked: boolean): void => {
+      if (isPending) return;
+      mutate(currentlyLiked);
     },
-    isPending: mutation.isPending,
-  };
+    [isPending, mutate],
+  );
+
+  return { toggle, isPending };
 }
 
 /** One row in the `useListMembership` result. */

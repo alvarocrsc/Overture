@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
-interface TmdbFilm {
+export interface NewRelease {
   id: number;
   title: string;
   poster_path: string | null;
@@ -11,14 +12,14 @@ interface TmdbFilm {
 }
 
 interface NewReleasesResponse {
-  data: TmdbFilm[];
+  data: NewRelease[];
 }
 
 /**
  * Fetches new film releases from the backend TMDB proxy.
  * Falls back to an empty array while loading or on error.
  */
-export function useNewFilms() {
+export function useNewFilms(): UseQueryResult<NewRelease[]> {
   return useQuery({
     queryKey: ['films', 'new-releases'],
     queryFn: async () => {
@@ -33,7 +34,7 @@ export function useNewFilms() {
  * Fetches new series releases from the backend TMDB proxy.
  * Falls back to an empty array while loading or on error.
  */
-export function useNewSeries() {
+export function useNewSeries(): UseQueryResult<NewRelease[]> {
   return useQuery({
     queryKey: ['series', 'new-releases'],
     queryFn: async () => {

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing } from '@/src/lib/colors';
 import StatCard from './StatCard';
-import { STAT_CARD_BACKDROPS } from '@/src/data/statCardBackdrops';
+import { STAT_CARD_BACKDROPS } from '@/src/data/stat-card-backdrops';
 import type { StatsOverview, StatsTime } from '@/src/types/stats.types';
 
 interface Props {
@@ -69,7 +69,7 @@ export default function StatsOverviewGrid({ overview, time }: Props): React.JSX.
               name="star"
               size={16}
               color={Colors.white}
-              style={{ marginLeft: 4 }}
+              style={styles.adornmentIcon}
             />
           }
         />
@@ -93,6 +93,9 @@ export default function StatsOverviewGrid({ overview, time }: Props): React.JSX.
 }
 
 const styles = StyleSheet.create({
+  adornmentIcon: {
+    marginLeft: 4,
+  },
   container: {
     paddingHorizontal: Spacing.screenH,
     gap: 10,

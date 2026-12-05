@@ -15,12 +15,12 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 import Animated, {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -124,7 +124,7 @@ export default function PhotoViewer({
   /** Dissolves the viewer, then unmounts it via the parent. */
   const close = useCallback((): void => {
     progress.value = withTiming(0, { duration: EXIT_DURATION }, (finished) => {
-      if (finished) runOnJS(onClose)();
+      if (finished) scheduleOnRN(onClose);
     });
   }, [onClose, progress]);
 
@@ -191,7 +191,7 @@ export default function PhotoViewer({
         // Dissolve in place: `dragY` is deliberately left alone so the image
         // fades from where the finger released it.
         progress.value = withTiming(0, { duration: EXIT_DURATION }, (finished) => {
-          if (finished) runOnJS(onClose)();
+          if (finished) scheduleOnRN(onClose);
         });
         return;
       }

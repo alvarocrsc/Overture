@@ -36,16 +36,14 @@ interface Props {
  */
 export default function FriendActivityCard({
   posterPath,
-  filmTitle,
   username,
-  userId,
   avatarUrl,
   rating,
   mediaType,
   reviewId,
   onPress,
   onAvatarPress,
-}: Props) {
+}: Props): React.JSX.Element {
   const uri = posterUrl(posterPath, 'w500');
 
   return (

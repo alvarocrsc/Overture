@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 import { useAuth } from '@/src/context/AuthContext';
 
@@ -15,7 +16,7 @@ export const LOGGED_MEMBERSHIP_KEY = ['logged', 'membership'] as const;
  * user. Single source of truth for the log/tick icon across the Log
  * screen (recents + active search) and the Discover trending carousel.
  */
-export function useLoggedMembership() {
+export function useLoggedMembership(): UseQueryResult<LoggedMembershipRow[]> {
   const { user } = useAuth();
   return useQuery({
     queryKey: LOGGED_MEMBERSHIP_KEY,

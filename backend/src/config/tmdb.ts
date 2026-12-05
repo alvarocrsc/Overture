@@ -1,14 +1,7 @@
-const requiredEnvVars = ['TMDB_API_KEY', 'TMDB_BASE_URL'] as const;
+import { requireEnv } from './env';
 
-for (const key of requiredEnvVars) {
-  if (!process.env[key]) {
-    console.error(`Missing required environment variable: ${key}`);
-    process.exit(1);
-  }
-}
-
-export const TMDB_BASE_URL = process.env['TMDB_BASE_URL'] as string;
-export const TMDB_API_KEY = process.env['TMDB_API_KEY'] as string;
+export const TMDB_BASE_URL = requireEnv('TMDB_BASE_URL');
+export const TMDB_API_KEY = requireEnv('TMDB_API_KEY');
 
 /**
  * Performs an authenticated GET request to the TMDB API.

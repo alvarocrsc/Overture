@@ -6,9 +6,9 @@ import type {
   SearchResult,
   SeriesSearchResult,
 } from '@/src/types/search.types';
-import { useFollowActions } from '@/src/hooks/useFollowActions';
-import { useWatchlistToggle } from '@/src/hooks/useWatchlist';
-import { useLoggedStatus } from '@/src/hooks/useLogged';
+import { useFollowActions } from '@/src/hooks/use-follow-actions';
+import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
+import { useLoggedStatus } from '@/src/hooks/use-logged';
 import { useAuth } from '@/src/context/AuthContext';
 import { useOverlayNavigator } from '@/src/context/OverlayNavigatorContext';
 import MediaSearchItem from './MediaSearchItem';
@@ -48,7 +48,7 @@ function MemberResultRow({
         onPress();
         overlay.present('user', { id: result.id });
       }}
-      onFollowPress={toggle}
+      onFollowPress={() => void toggle()}
       {...(onRemove ? { onRemove } : {})}
     />
   );
@@ -97,7 +97,7 @@ function MediaResultRow({
   );
 }
 
-export default function SearchResultItem({ result, onPress, onRemove }: Props) {
+export default function SearchResultItem({ result, onPress, onRemove }: Props): React.JSX.Element {
   const handlePress = onPress ?? (() => {});
   switch (result.type) {
     case 'film':

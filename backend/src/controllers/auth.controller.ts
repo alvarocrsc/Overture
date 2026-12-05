@@ -31,7 +31,7 @@ export async function login(req: Request, res: Response): Promise<void> {
 }
 
 /** POST /api/v1/auth/logout */
-export async function logout(_req: Request, res: Response): Promise<void> {
+export function logout(_req: Request, res: Response): void {
   res.clearCookie('refreshToken', {
     httpOnly: true,
     secure: process.env['NODE_ENV'] === 'production',

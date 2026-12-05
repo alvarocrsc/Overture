@@ -4,9 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
-import { useFilmDetail, useFilmImages } from '@/src/hooks/useFilmDetail';
-import { useFilmActions } from '@/src/hooks/useFilmActions';
-import { useWatchlistToggle } from '@/src/hooks/useWatchlist';
+import { useFilmDetail, useFilmImages } from '@/src/hooks/use-film-detail';
+import { useFilmActions } from '@/src/hooks/use-film-actions';
+import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import PinnedHeaderScrollView from '@/src/components/shared/PinnedHeaderScrollView';
 import FilmHeader from '@/src/components/film/FilmHeader';
 import FilmAboutTab from '@/src/components/film/FilmAboutTab';
@@ -81,13 +81,6 @@ export default function FilmDetailScreen(
 
   const handleWatchlist = (): void => {
     watchlist.toggle();
-  };
-
-  const handleToggleLogged = (): void => {
-    if (film.is_logged) {
-      return;
-    }
-    actions.logFilm.mutate({ value: film.user_rating ?? 0 });
   };
 
   const handleChangeRating = (value: number): void => {

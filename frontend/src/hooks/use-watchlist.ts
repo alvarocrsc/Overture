@@ -6,6 +6,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import api from '@/src/lib/api';
+import { invalidateInBackground } from '@/src/lib/query-invalidation';
 import { useAuth } from '@/src/context/AuthContext';
 
 export interface WatchlistMembershipRow {
@@ -108,7 +109,7 @@ export function useWatchlistItems(): UseQueryResult<WatchlistItemRow[]> {
  *
  * Disabled when the user is not signed in.
  */
-export function useWatchlistMembership() {
+export function useWatchlistMembership(): UseQueryResult<WatchlistMembershipRow[]> {
   const { user } = useAuth();
   return useQuery({
     queryKey: WATCHLIST_MEMBERSHIP_KEY,
@@ -171,11 +172,11 @@ export function useWatchlistToggle(
     : (fallback?.watchlistId ?? null);
 
   const invalidateAffected = useCallback((): void => {
-    qc.invalidateQueries({ queryKey: WATCHLIST_MEMBERSHIP_KEY });
-    qc.invalidateQueries({ queryKey: ['watchlist'] });
-    qc.invalidateQueries({
-      queryKey: mediaType === 'film' ? ['film', tmdbId] : ['series', tmdbId],
-    });
+    invalidateInBackground(qc, [
+      WATCHLIST_MEMBERSHIP_KEY,
+      ['watchlist'],
+      mediaType === 'film' ? ['film', tmdbId] : ['series', tmdbId],
+    ]);
   }, [qc, tmdbId, mediaType]);
 
   const optimisticAdd = useCallback((): WatchlistMembershipRow[] => {

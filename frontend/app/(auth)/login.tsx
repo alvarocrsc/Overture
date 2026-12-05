@@ -9,7 +9,6 @@ import {
 } from 'react-native-reanimated';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
-import type { Href } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
@@ -26,7 +25,7 @@ import {
 } from '@/src/lib/colors';
 
 const HAS_VIDEO = true;
-const VIDEO_SOURCE = require('@/assets/videos/welcome-bg.mp4');
+const VIDEO_SOURCE = require<number>('@/assets/videos/welcome-bg.mp4');
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -167,13 +166,13 @@ export default function LoginScreen(): React.JSX.Element {
         <View style={styles.buttonRow}>
           <PrimaryButton
             label="Sign in"
-            onPress={handleSubmit(onSubmit)}
+            onPress={() => void handleSubmit(onSubmit)()}
             loading={isSubmitting}
           />
         </View>
 
         {/* Legal / sign-up link */}
-        <Text style={[styles.legal, { marginBottom: 4 }]}>
+        <Text style={[styles.legal, styles.legalLead]}>
           {'By signing in, you agree to our '}
           <Text style={styles.legalBold}>Terms of Service</Text>
           {' and '}
@@ -185,7 +184,7 @@ export default function LoginScreen(): React.JSX.Element {
           <Text style={styles.registerGray}>{"Don't have an account? "}</Text>
           <Pressable
             onPress={() =>
-              router.push('/(auth)/register/email' as unknown as Href)
+              router.push('/(auth)/register/email')
             }
             hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
             accessible
@@ -201,6 +200,9 @@ export default function LoginScreen(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
+  legalLead: {
+    marginBottom: 4,
+  },
   root: {
     flex: 1,
     backgroundColor: Colors.background,

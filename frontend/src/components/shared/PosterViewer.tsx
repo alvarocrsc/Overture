@@ -7,12 +7,12 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { BlurView } from 'expo-blur';
 import { StatusBar } from 'expo-status-bar';
 
@@ -85,7 +85,7 @@ export default function PosterViewer({
   /** Fades everything out, then unmounts via the parent. */
   const close = useCallback((): void => {
     progress.value = withTiming(0, { duration: EXIT_DURATION }, (finished) => {
-      if (finished) runOnJS(onClose)();
+      if (finished) scheduleOnRN(onClose);
     });
   }, [onClose, progress]);
 
@@ -116,7 +116,7 @@ export default function PosterViewer({
         // Dissolve in place: `dragY` is left alone so the poster fades from
         // where the finger released it.
         progress.value = withTiming(0, { duration: EXIT_DURATION }, (finished) => {
-          if (finished) runOnJS(onClose)();
+          if (finished) scheduleOnRN(onClose);
         });
         return;
       }

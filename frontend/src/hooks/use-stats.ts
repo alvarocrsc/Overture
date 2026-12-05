@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 import type { StatsPeriod, StatsResponse } from '@/src/types/stats.types';
 
@@ -14,7 +15,7 @@ interface StatsApiResponse {
  *
  * @param period - month / year / all
  */
-export function useStats(period: StatsPeriod) {
+export function useStats(period: StatsPeriod): UseQueryResult<StatsResponse> {
   return useQuery({
     queryKey: ['stats', period],
     queryFn: async (): Promise<StatsResponse> => {

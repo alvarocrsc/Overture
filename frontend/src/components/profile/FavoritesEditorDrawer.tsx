@@ -21,7 +21,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import LogSearchBar from '@/src/components/log/LogSearchBar';
 import MediaSearchItem from '@/src/components/log/MediaSearchItem';
 import { Colors, FontFamily, Spacing } from '@/src/lib/colors';
-import { useSearchFilms, useTopRatedFilms, type FilmResult } from '@/src/hooks/useFilms';
+import { useSearchFilms, useTopRatedFilms, type FilmResult } from '@/src/hooks/use-films';
 import type { FilmSearchResult } from '@/src/types/search.types';
 
 interface FavoritesEditorDrawerProps {

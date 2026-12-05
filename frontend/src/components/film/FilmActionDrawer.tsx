@@ -3,14 +3,14 @@ import { Share } from 'react-native';
 
 import { backdropUrl, logoUrl } from '@/src/lib/tmdb';
 import type { FilmDetail, FilmImages } from '@/src/types/film.types';
-import BottomDrawer from '@/src/components/drawers/bottom-drawer';
+import BottomDrawer from '@/src/components/drawers/BottomDrawer';
 import {
   toCanonicalValue,
   toStarValue,
 } from '@/src/utils/rating-format.utils';
-import MoreOptionsDrawerContent from '@/src/components/drawers/more-options-drawer-content';
-import AddToListDrawerContent from '@/src/components/drawers/add-to-list-drawer-content';
-import CreateListDrawerContent from '@/src/components/drawers/create-list-drawer-content';
+import MoreOptionsDrawerContent from '@/src/components/drawers/MoreOptionsDrawerContent';
+import AddToListDrawerContent from '@/src/components/drawers/AddToListDrawerContent';
+import CreateListDrawerContent from '@/src/components/drawers/CreateListDrawerContent';
 import { useInvalidateLists } from '@/src/hooks/use-lists';
 
 interface FilmActionDrawerProps {
@@ -68,12 +68,8 @@ export default function FilmActionDrawer({
     onChangeRating(toCanonicalValue(value));
   };
 
-  const handleShare = async (): Promise<void> => {
-    try {
-      await Share.share({ message: `${film.title} on Overture` });
-    } catch {
-      // User dismissed share sheet — nothing to do.
-    }
+  const handleShare = (): void => {
+    void Share.share({ message: `${film.title} on Overture` });
   };
 
   const handleClose = (): void => {

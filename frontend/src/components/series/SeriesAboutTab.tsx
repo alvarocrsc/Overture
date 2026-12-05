@@ -9,7 +9,7 @@ import {
   useSeriesImages,
   useSeriesWantToWatch,
   useSeriesWatchedBy,
-} from '@/src/hooks/useSeriesDetail';
+} from '@/src/hooks/use-series-detail';
 import type { SeriesDetail } from '@/src/types/series.types';
 import FilmDistributionChart from '@/src/components/film/FilmDistributionChart';
 import FilmLogRow from '@/src/components/film/FilmLogRow';

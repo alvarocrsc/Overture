@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { skipToken, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 import { useAuth } from '@/src/context/AuthContext';
 import type { UserProfile } from '@/src/types/profile.types';
@@ -18,11 +18,13 @@ export function useProfile(
 ): UseQueryResult<UserProfile> {
   return useQuery({
     queryKey: ['profile', userId],
-    enabled: typeof userId === 'number' && userId > 0,
-    queryFn: async (): Promise<UserProfile> => {
-      const res = await api.get<ProfileResponse>(`/users/${userId!}`);
-      return res.data.data;
-    },
+    queryFn:
+      typeof userId === 'number' && userId > 0
+        ? async (): Promise<UserProfile> => {
+            const res = await api.get<ProfileResponse>(`/users/${userId}`);
+            return res.data.data;
+          }
+        : skipToken,
     staleTime: 2 * 60 * 1000,
   });
 }

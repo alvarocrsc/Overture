@@ -56,7 +56,7 @@ interface Props {
   count?: number;
 }
 
-export default function SearchSkeleton({ filter, count = 5 }: Props) {
+export default function SearchSkeleton({ filter, count = 5 }: Props): React.JSX.Element {
   const Variant =
     filter === 'cast' || filter === 'members'
       ? PersonSkeleton

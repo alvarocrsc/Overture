@@ -76,12 +76,10 @@ export default function PinnedHeaderScrollView({
         style={[styles.scroll, style]}
         contentContainerStyle={[
           contentContainerStyle,
-          {
-            // Reserve the header's space, and stay hidden until it is measured
-            // so the content never flashes at the top before being inset.
-            paddingTop: headerHeight ?? 0,
-            opacity: headerHeight == null ? 0 : 1,
-          },
+          // Reserve the header's space, and stay hidden until it is measured
+          // so the content never flashes at the top before being inset.
+          { paddingTop: headerHeight ?? 0 },
+          headerHeight == null && styles.hiddenUntilMeasured,
         ]}
         onScroll={handleScroll}
       >
@@ -104,6 +102,9 @@ export default function PinnedHeaderScrollView({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  hiddenUntilMeasured: {
+    opacity: 0,
   },
   scroll: {
     flex: 1,

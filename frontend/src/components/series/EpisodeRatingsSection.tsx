@@ -1,11 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Image,
   Pressable,
   StyleSheet,
   Text,
-  View,
   useWindowDimensions,
+  View,
 } from 'react-native';
 import Animated, {
   FadeIn,
@@ -35,7 +34,7 @@ import type {
   SeasonSummary,
 } from '@/src/types/episode-ratings.types';
 
-const OVERTURE_LOGO = require('@/assets/images/overture-logo.png');
+const OVERTURE_LOGO = require<number>('@/assets/images/overture-logo.png');
 
 const SCREEN_PADDING = 20;
 const CELL_GAP = 3;
@@ -270,7 +269,7 @@ function SourceSwitch({
         accessibilityState={{ selected: source === 'app' }}
         accessibilityLabel="Show Overture average ratings"
       >
-        <Image source={OVERTURE_LOGO} style={styles.switchLogo} resizeMode="contain" />
+        <ExpoImage source={OVERTURE_LOGO} style={styles.switchLogo} contentFit="contain" />
       </Pressable>
     </View>
   );

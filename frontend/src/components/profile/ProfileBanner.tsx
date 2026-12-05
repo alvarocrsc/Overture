@@ -1,12 +1,12 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  ImageBackground,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, FontFamily } from '@/src/lib/colors';
@@ -62,10 +62,9 @@ export default function ProfileBanner({
   return (
     <View style={[styles.banner, { height: BANNER_HEIGHT + insets.top }]}>
       {backdrop ? (
-        <ImageBackground
+        <Image
           source={{ uri: backdrop }}
-          style={StyleSheet.absoluteFill}
-          imageStyle={styles.backdropImage}
+          style={[StyleSheet.absoluteFill, styles.backdropImage]}
         />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.backdropFallback]} />
@@ -74,12 +73,12 @@ export default function ProfileBanner({
       <View pointerEvents="none" style={styles.fade} />
 
       {showBackButton ? (
-        <View style={[{ top: insets.top + -4, left: 12 }]}>
+        <View style={[styles.backButtonOffset, { top: insets.top - 4 }]}>
           <BackButton {...(onPressBack ? { onPress: onPressBack } : {})} />
         </View>
       ) : null}
 
-      <View style={[styles.topRight, { top: insets.top + 27, right: 20 }]}>
+      <View style={[styles.topRight, { top: insets.top + 27 }]}>
         {isOwnProfile ? (
           <>
             <Pressable
@@ -201,8 +200,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   backdropImage: {
-    opacity: 0.3,
-    resizeMode: 'cover',
+    opacity: 0.8,
   },
   backdropFallback: {
     backgroundColor: '#1f1f1f',
@@ -224,8 +222,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 2,
   },
+  backButtonOffset: {
+    left: 12,
+  },
   topRight: {
     position: 'absolute',
+    right: 20,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,

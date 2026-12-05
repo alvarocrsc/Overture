@@ -1,4 +1,4 @@
-import { query, execute } from '../config/db';
+import { query, execute, sqlInteger } from '../config/db';
 import { AppError } from '../utils/app-error';
 import type { AddToWatchlistInput } from '../validators/watchlist.validators';
 
@@ -60,18 +60,18 @@ export async function getWatchlist(
   const clampedLimit = Math.min(options.limit, 100);
   const offset = (options.page - 1) * clampedLimit;
 
-  let typeFilter = '';
-  if (options.type === 'film') typeFilter = 'AND w.film_id IS NOT NULL';
-  if (options.type === 'series') typeFilter = 'AND w.series_id IS NOT NULL';
-
-  const baseWhere = `WHERE w.user_id = ? ${typeFilter}`;
+  const mediaType = options.type ?? 'all';
 
   const [countRow] = await query<{ total: number }>(
-    `SELECT COUNT(*) AS total FROM watchlist w ${baseWhere}`,
-    [userId],
+    `SELECT COUNT(*) AS total
+       FROM watchlist w
+      WHERE w.user_id = ?
+        AND CASE ? WHEN 'film'   THEN w.film_id   IS NOT NULL
+                   WHEN 'series' THEN w.series_id IS NOT NULL
+                   ELSE TRUE END`,
+    [userId, mediaType],
   );
-  // COUNT(*) always returns a row — non-null assertion is safe.
-  const total = countRow!.total;
+  const total = countRow.total;
 
   const rows = await query<WatchlistRow>(
     `SELECT
@@ -109,10 +109,13 @@ export async function getWatchlist(
        ON pf.user_id = w.user_id AND pf.film_id   = f.id
      LEFT JOIN user_title_display_prefs ps
        ON ps.user_id = w.user_id AND ps.series_id = s.id
-     ${baseWhere}
+     WHERE w.user_id = ?
+       AND CASE ? WHEN 'film'   THEN w.film_id   IS NOT NULL
+                  WHEN 'series' THEN w.series_id IS NOT NULL
+                  ELSE TRUE END
      ORDER BY w.priority DESC, w.added_at DESC
-     LIMIT ${clampedLimit} OFFSET ${offset}`,
-    [userId],
+     LIMIT ? OFFSET ?`,
+    [userId, mediaType, sqlInteger(clampedLimit), sqlInteger(offset)],
   );
 
   return { data: rows, total, page: options.page, limit: clampedLimit };
@@ -129,16 +132,10 @@ export async function addToWatchlist(
   userId: number,
   data: AddToWatchlistInput,
 ): Promise<{ watchlistId: number }> {
-  const hasBoth = data.film_id !== undefined && data.series_id !== undefined;
-  const hasNeither = data.film_id === undefined && data.series_id === undefined;
-  if (hasBoth || hasNeither) {
-    throw new AppError('Provide either film_id or series_id, not both', 400);
-  }
-
   let internalFilmId: number | null = null;
   let internalSeriesId: number | null = null;
 
-  if (data.film_id !== undefined) {
+  if (data.film_id !== undefined && data.series_id === undefined) {
     const [film] = await query<IdRow>(
       `SELECT id FROM films WHERE tmdb_id = ?`,
       [data.film_id],
@@ -155,11 +152,10 @@ export async function addToWatchlist(
     if (existing) {
       throw new AppError('Already in watchlist', 409);
     }
-  } else {
-    // series_id is defined — checked above by XOR logic.
+  } else if (data.series_id !== undefined && data.film_id === undefined) {
     const [series] = await query<IdRow>(
       `SELECT id FROM series WHERE tmdb_id = ?`,
-      [data.series_id!],
+      [data.series_id],
     );
     if (!series) {
       throw new AppError('Series not found — visit /series/:tmdbId first to cache it', 404);
@@ -173,6 +169,8 @@ export async function addToWatchlist(
     if (existing) {
       throw new AppError('Already in watchlist', 409);
     }
+  } else {
+    throw new AppError('Provide either film_id or series_id, not both', 400);
   }
 
   try {

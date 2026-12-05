@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import { useFolderTree, useMoveListToFolder } from '@/src/hooks/use-lists';
-import FolderNameInputDrawerContent from '@/src/components/drawers/folder-name-input-drawer-content';
+import FolderNameInputDrawerContent from '@/src/components/drawers/FolderNameInputDrawerContent';
 import type { ListFolder } from '@/src/types/lists.types';
 
 const CREATE_BG = '#292929';

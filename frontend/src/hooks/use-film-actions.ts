@@ -1,6 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { UseMutationResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
-import { filmKeys } from './useFilmDetail';
+import {
+  invalidateInBackground,
+  TITLE_ACTIVITY_QUERY_KEYS,
+  TITLE_DISPLAY_QUERY_KEYS,
+} from '@/src/lib/query-invalidation';
+import { filmKeys } from './use-film-detail';
 import type { FilmDisplayPrefs } from '@/src/types/film.types';
 
 interface LogFilmInput {
@@ -30,26 +36,19 @@ interface UpdateDisplayPrefsInput {
  *
  * @param tmdbId - The TMDB movie ID this bundle is scoped to.
  */
-export function useFilmActions(tmdbId: number) {
+interface FilmActions {
+  logFilm: UseMutationResult<void, Error, LogFilmInput>;
+  removeLog: UseMutationResult<void, Error, number>;
+  likeFilm: UseMutationResult<void, Error, void>;
+  unlikeFilm: UseMutationResult<void, Error, void>;
+  updateDisplayPrefs: UseMutationResult<FilmDisplayPrefs, Error, UpdateDisplayPrefsInput>;
+}
+
+export function useFilmActions(tmdbId: number): FilmActions {
   const qc = useQueryClient();
 
-  const invalidateAll = () => {
-    qc.invalidateQueries({ queryKey: ['film', tmdbId] });
-    qc.invalidateQueries({ queryKey: ['films'] });
-    qc.invalidateQueries({ queryKey: ['series'] });
-    qc.invalidateQueries({ queryKey: ['trending'] });
-    qc.invalidateQueries({ queryKey: ['watchlist'] });
-    qc.invalidateQueries({ queryKey: ['watchlist', 'membership'] });
-    qc.invalidateQueries({ queryKey: ['logged', 'membership'] });
-    qc.invalidateQueries({ queryKey: ['profile'] });
-    qc.invalidateQueries({ queryKey: ['user-favorites'] });
-    qc.invalidateQueries({ queryKey: ['ratings'] });
-    qc.invalidateQueries({ queryKey: ['stats'] });
-    qc.invalidateQueries({ queryKey: ['rating-distribution'] });
-    qc.invalidateQueries({ queryKey: ['search'] });
-    qc.invalidateQueries({ queryKey: ['friends-activity'] });
-    qc.invalidateQueries({ queryKey: ['divides'] });
-    qc.invalidateQueries({ queryKey: ['recent-activity'] });
+  const invalidateAll = (): void => {
+    invalidateInBackground(qc, [['film', tmdbId], ...TITLE_ACTIVITY_QUERY_KEYS]);
   };
 
   const logFilm = useMutation({
@@ -89,18 +88,12 @@ export function useFilmActions(tmdbId: number) {
       return res.data.data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: filmKeys.detail(tmdbId) });
-      qc.invalidateQueries({ queryKey: filmKeys.displayPrefs(tmdbId) });
-      qc.invalidateQueries({ queryKey: ['films'] });
-      qc.invalidateQueries({ queryKey: ['trending'] });
-      qc.invalidateQueries({ queryKey: ['watchlist'] });
-      qc.invalidateQueries({ queryKey: ['profile'] });
-      qc.invalidateQueries({ queryKey: ['user-favorites'] });
-      qc.invalidateQueries({ queryKey: ['ratings'] });
-      qc.invalidateQueries({ queryKey: ['search'] });
-      qc.invalidateQueries({ queryKey: ['friends-activity'] });
-      qc.invalidateQueries({ queryKey: ['divides'] });
-      qc.invalidateQueries({ queryKey: ['recent-activity'] });
+      invalidateInBackground(qc, [
+        filmKeys.detail(tmdbId),
+        filmKeys.displayPrefs(tmdbId),
+        ['films'],
+        ...TITLE_DISPLAY_QUERY_KEYS,
+      ]);
     },
   });
 

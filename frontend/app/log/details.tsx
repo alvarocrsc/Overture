@@ -35,7 +35,7 @@ import {
   TAB_BAR_HEIGHT,
   TAB_BAR_BOTTOM_OFFSET,
 } from '@/src/lib/colors';
-import { formatWatchedOn, toIsoDate } from '@/src/lib/dateFormat';
+import { formatWatchedOn, toIsoDate } from '@/src/lib/date-format';
 import { invalidateLogCaches } from '@/src/lib/log-cache';
 
 interface CreateRatingPayload {

@@ -110,11 +110,8 @@ export default function RatingDistributionChart({
                   <View
                     style={[
                       styles.bar,
-                      {
-                        width: BAR_WIDTH,
-                        height: barH,
-                        backgroundColor: isActive ? Colors.accentBlue : '#EEEEEE',
-                      },
+                      isActive ? styles.barActive : styles.barIdle,
+                      { height: barH },
                     ]}
                   />
                 </View>
@@ -131,13 +128,13 @@ export default function RatingDistributionChart({
           <View style={styles.scaleRight} pointerEvents="none">
             {activeIndex !== null && bins[activeIndex] != null ? (
               <Text style={styles.activeCount}>
-                {bins[activeIndex]!.count}
+                {bins[activeIndex].count}
               </Text>
             ) : null}
             <RatingDisplay
               value={
                 activeIndex !== null && bins[activeIndex] != null
-                  ? bins[activeIndex]!.value
+                  ? bins[activeIndex].value
                   : 10
               }
               mediaType={PROFILE_SCALE_MEDIA}
@@ -201,8 +198,15 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   bar: {
+    width: BAR_WIDTH,
     borderTopLeftRadius: 5,
     borderTopRightRadius: 5,
+  },
+  barActive: {
+    backgroundColor: Colors.accentBlue,
+  },
+  barIdle: {
+    backgroundColor: '#EEEEEE',
   },
   scaleLeft: {
     position: 'absolute',

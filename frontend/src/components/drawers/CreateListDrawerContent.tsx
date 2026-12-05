@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -132,14 +132,14 @@ export default function CreateListDrawerContent({
       {/* Icon + Ranked toggle */}
       <View style={styles.iconRow}>
         <Pressable
-          onPress={handlePickIcon}
+          onPress={() => void handlePickIcon()}
           disabled={isSaving}
           style={({ pressed }) => [styles.iconSquare, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="Choose list icon"
         >
           {iconUri ? (
-            <Image source={{ uri: iconUri }} style={styles.iconImage} resizeMode="cover" />
+            <Image source={{ uri: iconUri }} style={styles.iconImage} contentFit="cover" />
           ) : (
             <Ionicons name="image-outline" size={28} color={Colors.textMuted} />
           )}
@@ -242,7 +242,7 @@ export default function CreateListDrawerContent({
 
       {/* Save */}
       <Pressable
-        onPress={handleSave}
+        onPress={() => void handleSave()}
         disabled={!canSave}
         style={[styles.saveButton, !canSave && styles.saveButtonDisabled]}
         accessibilityRole="button"

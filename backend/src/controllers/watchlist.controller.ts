@@ -1,11 +1,12 @@
 import type { Request, Response } from 'express';
+import { requireAuthUserId } from '../middleware/auth';
 import * as watchlistService from '../services/watchlist.service';
 import { AppError } from '../utils/app-error';
 import { addToWatchlistSchema } from '../validators/watchlist.validators';
 
 /** GET /api/v1/watchlist */
 export async function getWatchlist(req: Request, res: Response): Promise<void> {
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
 
   const rawType = req.query['type'];
   let type: 'film' | 'series' | undefined;
@@ -23,14 +24,14 @@ export async function getWatchlist(req: Request, res: Response): Promise<void> {
 /** POST /api/v1/watchlist */
 export async function addToWatchlist(req: Request, res: Response): Promise<void> {
   const data = addToWatchlistSchema.parse(req.body);
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const result = await watchlistService.addToWatchlist(userId, data);
   res.status(201).json({ data: result, message: 'Added to watchlist' });
 }
 
 /** GET /api/v1/watchlist/membership */
 export async function getWatchlistMembership(req: Request, res: Response): Promise<void> {
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const data = await watchlistService.getWatchlistMembership(userId);
   res.status(200).json({ data });
 }
@@ -41,7 +42,7 @@ export async function deleteFromWatchlist(req: Request, res: Response): Promise<
   if (isNaN(watchlistId)) {
     throw new AppError('Invalid watchlist ID', 400);
   }
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await watchlistService.deleteFromWatchlist(watchlistId, userId);
   res.status(200).json({ message: 'Removed from watchlist' });
 }

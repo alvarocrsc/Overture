@@ -1,4 +1,4 @@
-import { query, queryMany, execute } from '../config/db';
+import { query, queryMany, execute, sqlInteger } from '../config/db';
 import * as tmdbService from './tmdb.service';
 import { tmdbFetch } from '../config/tmdb';
 import { resolveTrailer, releaseYear, type TrailerResult } from './trailer.service';
@@ -133,15 +133,13 @@ export async function upsertFilm(film: TmdbMovie): Promise<void> {
 async function loadGenresForFilm(
   filmId: number,
 ): Promise<Array<{ id: number; name: string }>> {
-  const rows = await query<{ id: number | null; name: string }>(
+  return query<{ id: number; name: string }>(
     `SELECT g.tmdb_genre_id AS id, g.name
      FROM genres g
      JOIN film_genres fg ON fg.genre_id = g.id
      WHERE fg.film_id = ? AND g.tmdb_genre_id IS NOT NULL`,
     [filmId],
   );
-  // Non-null assertion is safe: the WHERE clause filters out NULL tmdb_genre_id rows.
-  return rows.map((r) => ({ id: r.id!, name: r.name }));
 }
 
 /**
@@ -855,8 +853,8 @@ export async function getFilmWatchedBy(
      WHERE r.rn = 1
        AND (? IS NULL OR u.id != ?)
      ORDER BY is_friend DESC, r.created_at DESC, r.id DESC
-     LIMIT ${SOCIAL_LIMIT}`,
-    [userId, film.id, userId, userId, userId],
+     LIMIT ?`,
+    [userId, film.id, userId, userId, userId, sqlInteger(SOCIAL_LIMIT)],
   );
 
   return rows.map((r) => ({
@@ -904,8 +902,8 @@ export async function getFilmWatchlistedBy(
      WHERE w.film_id = ?
        AND (? IS NULL OR u.id != ?)
      ORDER BY is_friend DESC, w.added_at DESC
-     LIMIT ${SOCIAL_LIMIT}`,
-    [userId, userId, film.id, userId, userId],
+     LIMIT ?`,
+    [userId, userId, film.id, userId, userId, sqlInteger(SOCIAL_LIMIT)],
   );
 
   return rows.map((r) => ({

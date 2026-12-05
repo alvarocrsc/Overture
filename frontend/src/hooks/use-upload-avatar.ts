@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { UseMutationResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 import { useAuth } from '@/src/context/AuthContext';
 
@@ -6,7 +7,7 @@ interface UploadAvatarResponse {
   data: { avatar_url: string };
 }
 
-export function useUploadAvatar() {
+export function useUploadAvatar(): UseMutationResult<string, Error, string> {
   const { updateUser } = useAuth();
   const queryClient = useQueryClient();
 
@@ -17,7 +18,7 @@ export function useUploadAvatar() {
         uri: imageUri,
         type: 'image/jpeg',
         name: 'avatar.jpg',
-      } as unknown as Blob);
+      });
 
       const res = await api.post<UploadAvatarResponse>(
         '/users/me/avatar',

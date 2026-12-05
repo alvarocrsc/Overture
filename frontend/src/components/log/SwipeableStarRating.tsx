@@ -88,11 +88,8 @@ export function SwipeableStarRating({
               key={i}
               style={[
                 styles.starSlot,
-                {
-                  width: starSize,
-                  height: starSize,
-                  marginRight: i < TOTAL_STARS - 1 ? gap : 0,
-                },
+                { width: starSize, height: starSize },
+                i < TOTAL_STARS - 1 && { marginRight: gap },
               ]}
             >
               {isHalf ? (

@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import {
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   ScrollView,
   StyleSheet,
   View,
@@ -21,7 +20,7 @@ export default function TrendingCarousel({
   films,
   loading = false,
   onCardPress,
-}: Props) {
+}: Props): React.JSX.Element {
   const { fullCarouselCardWidth } = useLayout();
   const cardWidth = fullCarouselCardWidth;
   const snapInterval = cardWidth + CARD_GAP;

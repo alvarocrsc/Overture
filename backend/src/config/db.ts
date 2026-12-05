@@ -1,14 +1,11 @@
 import mysql from 'mysql2/promise';
 import type { ResultSetHeader } from 'mysql2';
+import { requireEnv } from './env';
 
-const requiredEnvVars = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_NAME'] as const;
-
-for (const key of requiredEnvVars) {
-  if (!process.env[key]) {
-    console.error(`Missing required environment variable: ${key}`);
-    process.exit(1);
-  }
-}
+const dbHost = requireEnv('DB_HOST');
+const dbPort = Number(requireEnv('DB_PORT'));
+const dbUser = requireEnv('DB_USER');
+const dbName = requireEnv('DB_NAME');
 
 // On macOS/Linux with MySQL 8.4+, caching_sha2_password over TCP requires
 // SSL which mysql2 doesn't negotiate by default. Connecting via Unix socket
@@ -18,10 +15,10 @@ const socketPath = process.env['DB_SOCKET'];
 const pool = mysql.createPool({
   ...(socketPath
     ? { socketPath }
-    : { host: process.env['DB_HOST'], port: Number(process.env['DB_PORT']) }),
-  user: process.env['DB_USER'],
+    : { host: dbHost, port: dbPort }),
+  user: dbUser,
   password: process.env['DB_PASSWORD'] ?? '',
-  database: process.env['DB_NAME'],
+  database: dbName,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
@@ -41,6 +38,20 @@ type SqlParam =
   | SqlParam[]
   | { [key: string]: SqlParam };
 
+// mysql2 binds JS numbers as DOUBLE, which MySQL 8.0.22+ rejects for LIMIT and
+// OFFSET in prepared statements; an integer string is accepted.
+// https://github.com/sidorares/node-mysql2/issues/1239
+export function sqlInteger(value: number): string {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`Expected a non-negative integer for LIMIT/OFFSET, got ${value}`);
+  }
+  return String(value);
+}
+
+export function assignIfSent<T extends SqlParam>(value: T | undefined): [boolean, T | null] {
+  return [value !== undefined, value ?? null];
+}
+
 /**
  * Executes a parameterised SQL query against the connection pool.
  * @param sql - The SQL statement with `?` placeholders.
@@ -48,8 +59,8 @@ type SqlParam =
  * @returns An array of rows typed as T.
  */
 export async function query<T>(sql: string, params?: SqlParam[]): Promise<T[]> {
-  const [rows] = await pool.execute<mysql.RowDataPacket[]>(sql, params);
-  return rows as unknown as T[];
+  const [rows] = await pool.execute<(T & mysql.RowDataPacket)[]>(sql, params);
+  return rows;
 }
 
 /**
@@ -64,8 +75,8 @@ export async function query<T>(sql: string, params?: SqlParam[]): Promise<T[]> {
  * placeholder.
  */
 export async function queryMany<T>(sql: string, params?: SqlParam[]): Promise<T[]> {
-  const [rows] = await pool.query<mysql.RowDataPacket[]>(sql, params);
-  return rows as unknown as T[];
+  const [rows] = await pool.query<(T & mysql.RowDataPacket)[]>(sql, params);
+  return rows;
 }
 
 /**

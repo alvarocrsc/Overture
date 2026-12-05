@@ -1,12 +1,18 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import type { Href } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { OnboardingScreen } from '@/src/components/auth/OnboardingScreen';
 import { PrimaryButton } from '@/src/components/auth/PrimaryButton';
 import { useRegister } from '@/src/context/RegisterContext';
-import { useUploadAvatar } from '@/src/hooks/useUploadAvatar';
+import { useUploadAvatar } from '@/src/hooks/use-upload-avatar';
 import {
   Colors,
   Dimensions,
@@ -16,7 +22,7 @@ import {
   Radius,
 } from '@/src/lib/colors';
 
-const NEXT_ROUTE = '/(auth)/register/favorites' as unknown as Href;
+const NEXT_ROUTE = '/(auth)/register/favorites';
 
 /**
  * Register step 4 — profile picture.
@@ -27,8 +33,7 @@ const NEXT_ROUTE = '/(auth)/register/favorites' as unknown as Href;
 export default function RegisterProfilePictureScreen(): React.JSX.Element {
   const { avatarUri, setAvatarUri } = useRegister();
   const [localUri, setLocalUri] = useState<string | null>(avatarUri);
-  const { mutateAsync: uploadAvatar, isPending: isUploading } =
-    useUploadAvatar();
+  const { mutate: uploadAvatar, isPending: isUploading } = useUploadAvatar();
 
   const handlePickImage = async (): Promise<void> => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -53,14 +58,20 @@ export default function RegisterProfilePictureScreen(): React.JSX.Element {
     router.push(NEXT_ROUTE);
   };
 
-  const handleContinue = async (): Promise<void> => {
-    if (localUri) {
-      try {
-        await uploadAvatar(localUri);
-      } catch {
-      }
+  const handleContinue = (): void => {
+    if (!localUri) {
+      router.push(NEXT_ROUTE);
+      return;
     }
-    router.push(NEXT_ROUTE);
+    uploadAvatar(localUri, {
+      onSuccess: () => router.push(NEXT_ROUTE),
+      onError: () => {
+        Alert.alert(
+          'Could not upload your photo',
+          'Check your connection and try again, or skip this step.',
+        );
+      },
+    });
   };
 
   return (
@@ -68,7 +79,7 @@ export default function RegisterProfilePictureScreen(): React.JSX.Element {
       currentStep={4}
       totalSteps={5}
       onSkip={handleSkip}
-      onContinue={() => void handleContinue()}
+      onContinue={handleContinue}
       continueDisabled={!localUri || isUploading}
       continueLoading={isUploading}
       hideTopBar
@@ -78,11 +89,11 @@ export default function RegisterProfilePictureScreen(): React.JSX.Element {
         <Text style={styles.headingAccent}>{'\nprofile picture'}</Text>
       </Text>
 
-      <Text style={styles.subtitle}>Show us who's watching.</Text>
+      <Text style={styles.subtitle}>Show us who&apos;s watching.</Text>
 
       {/* Avatar preview */}
       <Pressable
-        onPress={handlePickImage}
+        onPress={() => void handlePickImage()}
         style={styles.avatarWrapper}
         accessible
         accessibilityRole="button"
@@ -100,7 +111,7 @@ export default function RegisterProfilePictureScreen(): React.JSX.Element {
       {/* Upload button */}
       <PrimaryButton
         label="Upload photo"
-        onPress={handlePickImage}
+        onPress={() => void handlePickImage()}
         variant="dark"
         width={Dimensions.uploadButtonWidth}
         height={Dimensions.uploadButtonHeight}

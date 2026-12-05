@@ -13,7 +13,6 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   Colors,
   FontFamily,
-  FontSize,
   Spacing,
   TAB_BAR_BOTTOM_OFFSET,
   TAB_BAR_HEIGHT,
@@ -29,7 +28,7 @@ import FilmsVsSeriesChart from '@/src/components/stats/FilmsVsSeriesChart';
 import TopGenres from '@/src/components/stats/TopGenres';
 import TopDecades from '@/src/components/stats/TopDecades';
 
-import { useStats } from '@/src/hooks/useStats';
+import { useStats } from '@/src/hooks/use-stats';
 import type { StatsPeriod } from '@/src/types/stats.types';
 
 /**

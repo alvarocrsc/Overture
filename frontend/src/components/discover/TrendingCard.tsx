@@ -4,8 +4,8 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
-import { useFilmTrailer } from '@/src/hooks/useFilmTrailer';
-import { useWatchlistToggle } from '@/src/hooks/useWatchlist';
+import { useFilmTrailer } from '@/src/hooks/use-film-trailer';
+import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import YoutubeBackgroundPlayer from './YoutubeBackgroundPlayer';
 
 export interface TrendingFilm {
@@ -44,7 +44,7 @@ export default function TrendingCard({
   muted = true,
   onToggleMute,
   onPress,
-}: Props) {
+}: Props): React.JSX.Element {
   const backdropHeight = Math.round(cardWidth * BACKDROP_ASPECT);
   const [isReady, setIsReady] = useState(false);
   const { data: trailerKey } = useFilmTrailer(film?.tmdb_id);
@@ -89,7 +89,7 @@ export default function TrendingCard({
             style={[
               StyleSheet.absoluteFill,
               styles.playerLayer,
-              { opacity: isReady ? 1 : 0 },
+              !isReady && styles.playerHidden,
             ]}
             pointerEvents="none"
           >
@@ -182,6 +182,9 @@ const styles = StyleSheet.create({
   },
   playerLayer: {
     backgroundColor: '#000',
+  },
+  playerHidden: {
+    opacity: 0,
   },
   skeleton: {
     backgroundColor: '#1a1a1a',

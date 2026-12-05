@@ -10,7 +10,7 @@ import {
   Radius,
 } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
-import { useImageShare } from '@/src/hooks/useImageShare';
+import { useImageShare } from '@/src/hooks/use-image-share';
 import PhotoViewer from '@/src/components/shared/PhotoViewer';
 import type { FilmImages, TmdbImage } from '@/src/types/film.types';
 
