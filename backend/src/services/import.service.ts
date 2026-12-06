@@ -1,5 +1,5 @@
-import AdmZip from 'adm-zip';
-import { parse } from 'csv-parse/sync';
+import { randomUUID } from 'crypto';
+import { CsvError, parse } from 'csv-parse/sync';
 import fs from 'fs';
 import { query, execute } from '../config/db';
 import { tmdbFetch } from '../config/tmdb';
@@ -7,17 +7,84 @@ import * as tmdbService from './tmdb.service';
 import { upsertFilm } from './films.service';
 import type { ImportJob } from '../models/import-job.model';
 import type { TmdbSearchResponse } from '../types/tmdb.types';
+import { AppError } from '../utils/app-error';
+import { logError } from '../utils/log-error';
+import { createMemoryBudgetQueue } from '../utils/memory-budget-queue';
+import type { QueueTicket } from '../utils/memory-budget-queue';
+import { createRateLimiter } from '../utils/rate-limiter';
+import { openZipArchive } from '../utils/zip-archive';
+import type { ZipArchive, ZipReadLimits } from '../utils/zip-archive';
 
-/**
- * Delay between rows that may hit TMDB. Keeps the importer well under TMDB's
- * rate limit during large imports. Intentional and mandatory — do not remove.
- */
-const TMDB_THROTTLE_MS = 80;
+// TMDB answers bursts above roughly 40 requests per second per IP with 429s;
+// every running import shares this budget, leaving the rest to app traffic.
+const IMPORT_TMDB_REQUESTS_PER_SECOND = 25;
 
 /** Maximum number of row-level errors persisted to `import_jobs.error_log`. */
 const MAX_LOGGED_ERRORS = 50;
 
 const BOXD_LINK_TIMEOUT_MS = 8000;
+
+const BYTES_PER_MB = 1024 * 1024;
+
+const LETTERBOXD_EXPORT_LIMITS: ZipReadLimits = {
+  maxEntryBytes: 32 * BYTES_PER_MB,
+  maxTotalBytes: 64 * BYTES_PER_MB,
+};
+
+const EXPORT_FILES = {
+  diary: 'diary.csv',
+  ratings: 'ratings.csv',
+  watchlist: 'watchlist.csv',
+  reviews: 'reviews.csv',
+  likedFilms: 'likes/films.csv',
+  profile: 'profile.csv',
+} as const;
+
+const IMPORT_MEMORY_BUDGET_BYTES = 1024 * BYTES_PER_MB;
+
+// Measured on csv-parse output: 64 MB of export CSV holds about 250 MB of row objects.
+const IMPORT_MEMORY_PER_EXPORT_BYTE = 4;
+
+const MIN_IMPORT_RESERVATION_BYTES = 8 * BYTES_PER_MB;
+
+const MAX_WAITING_IMPORTS = 50;
+
+const INTERRUPTED_STEP = 'interrupted';
+
+const RESTART_FAILURE_MESSAGE =
+  'The server restarted before this import could finish. Please import again.';
+
+const RESTART_ERROR_LOG = JSON.stringify([RESTART_FAILURE_MESSAGE]);
+
+const IMPORT_INSTANCE_ID = randomUUID();
+
+const HEARTBEAT_INTERVAL_SECONDS = 15;
+
+// Four missed beats, so an event loop blocked by synchronous CSV parsing is
+// never mistaken for a dead instance.
+const STALE_HEARTBEAT_SECONDS = HEARTBEAT_INTERVAL_SECONDS * 4;
+
+const importQueue = createMemoryBudgetQueue({
+  budgetBytes: IMPORT_MEMORY_BUDGET_BYTES,
+  maxWaiting: MAX_WAITING_IMPORTS,
+  onRunFailure: (err) => {
+    logError('An import job failed and the failure could not be recorded', err);
+  },
+});
+
+const waitForTmdbSlot = createRateLimiter(IMPORT_TMDB_REQUESTS_PER_SECOND);
+
+type CsvRow = Record<string, string>;
+
+interface LetterboxdExport {
+  diary: CsvRow[];
+  ratings: CsvRow[];
+  watchlist: CsvRow[];
+  reviews: CsvRow[];
+  likedFilms: CsvRow[];
+  profile: CsvRow[];
+  parseErrors: string[];
+}
 
 /** Browser-like UA so boxd.it / Letterboxd serve normal redirects, not a block. */
 const IMPORT_USER_AGENT =
@@ -64,60 +131,148 @@ function parseLbDate(raw: string | undefined): string | null {
   return `${year}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
 }
 
-/**
- * Parses a CSV entry from a Letterboxd export ZIP into header-keyed rows.
- * Letterboxd exports are comma-separated CSV with a header row. Returns an
- * empty array if the entry is absent or unparseable.
- * @param zip - The opened export ZIP.
- * @param entryPath - Path of the CSV inside the ZIP (e.g. `diary.csv`).
- */
-function parseCsv(zip: AdmZip, entryPath: string): Record<string, string>[] {
-  const entry = zip.getEntry(entryPath);
-  if (!entry) return [];
-  const content = entry.getData().toString('utf8');
+function readLetterboxdExport(zipFilePath: string): LetterboxdExport {
+  const archive = openZipArchive(zipFilePath, LETTERBOXD_EXPORT_LIMITS);
+  const parseErrors: string[] = [];
+  const read = (entryPath: string): CsvRow[] => parseCsv(archive, entryPath, parseErrors);
+  return {
+    diary: read(EXPORT_FILES.diary),
+    ratings: read(EXPORT_FILES.ratings),
+    watchlist: read(EXPORT_FILES.watchlist),
+    reviews: read(EXPORT_FILES.reviews),
+    likedFilms: read(EXPORT_FILES.likedFilms),
+    profile: read(EXPORT_FILES.profile),
+    parseErrors,
+  };
+}
+
+function parseCsv(archive: ZipArchive, entryPath: string, parseErrors: string[]): CsvRow[] {
+  const content = archive.readText(entryPath);
+  if (content === null) return [];
   try {
-    return parse<Record<string, string>>(content, {
+    return parse<CsvRow>(content, {
       columns: true,
       skip_empty_lines: true,
       trim: true,
       bom: true, // Some exports include a UTF-8 BOM.
       relax_column_count: true,
     });
-  } catch {
+  } catch (err) {
+    if (!(err instanceof CsvError)) throw err;
+    parseErrors.push(`${entryPath}: ${err.message}`);
     return [];
   }
 }
 
+function estimateImportMemory(zipFilePath: string): number {
+  const declaredBytes = openZipArchive(zipFilePath, LETTERBOXD_EXPORT_LIMITS).declaredBytes(
+    Object.values(EXPORT_FILES),
+  );
+  return Math.max(MIN_IMPORT_RESERVATION_BYTES, declaredBytes * IMPORT_MEMORY_PER_EXPORT_BYTE);
+}
+
+function claimImportSlot(userId: number, zipFilePath: string): QueueTicket {
+  const claim = importQueue.claim(userId, estimateImportMemory(zipFilePath));
+  if (claim.status === 'duplicate') {
+    throw new AppError(
+      'You already have an import in progress or waiting to start. Wait for it to finish before starting another.',
+      409,
+    );
+  }
+  if (claim.status === 'full') {
+    throw new AppError(
+      'Too many imports are waiting to start right now. Try again in a few minutes.',
+      503,
+    );
+  }
+  if (claim.status === 'closed') {
+    throw new AppError('The server is restarting. Try your import again in a minute.', 503);
+  }
+  return claim.ticket;
+}
+
 // ─── Public API ──────────────────────────────────────────────────────────────
 
-/**
- * Creates an import job and processes the ZIP in the background. Returns the
- * new job id immediately so the caller can respond with 202 and let the client
- * poll for progress.
- * @param userId - The authenticated user's id.
- * @param zipFilePath - Absolute path to the uploaded ZIP on disk.
- * @returns The new import job id.
- */
 export async function startImportJob(userId: number, zipFilePath: string): Promise<number> {
-  const result = await execute(
-    `INSERT INTO import_jobs (user_id, status) VALUES (?, ?)`,
-    [userId, 'pending'],
-  );
-  const jobId = result.insertId;
+  try {
+    const ticket = claimImportSlot(userId, zipFilePath);
+    const jobId = await insertPendingJob(userId, ticket);
+    ticket.start(() => runImportJob(jobId, userId, zipFilePath));
+    return jobId;
+  } catch (err) {
+    await fs.promises.rm(zipFilePath, { force: true });
+    throw err;
+  }
+}
 
-  // Detach from the request lifecycle. Any unexpected failure marks the job
-  // failed and cleans up the temp file.
-  setImmediate(() => {
-    void processImportJob(userId, jobId, zipFilePath).catch(async (err: unknown) => {
-      await execute(
-        `UPDATE import_jobs SET status = ?, completed_at = NOW(), error_log = ? WHERE id = ?`,
-        ['failed', JSON.stringify([describeError(err)]), jobId],
-      );
-      tryDeleteFile(zipFilePath);
+async function insertPendingJob(userId: number, ticket: QueueTicket): Promise<number> {
+  try {
+    const result = await execute(
+      `INSERT INTO import_jobs (user_id, status, instance_id, heartbeat_at) VALUES (?, ?, ?, NOW())`,
+      [userId, 'pending', IMPORT_INSTANCE_ID],
+    );
+    return result.insertId;
+  } catch (err) {
+    ticket.cancel();
+    throw err;
+  }
+}
+
+export interface ImportWorker {
+  shutDown(): Promise<void>;
+}
+
+export async function startImportWorker(): Promise<ImportWorker> {
+  await failStaleJobs();
+  const heartbeat = setInterval(() => {
+    refreshHeartbeats().catch((err: unknown) => {
+      logError('Could not refresh import job heartbeats', err);
     });
-  });
+  }, HEARTBEAT_INTERVAL_SECONDS * 1000);
+  heartbeat.unref();
+  return {
+    async shutDown(): Promise<void> {
+      importQueue.close();
+      clearInterval(heartbeat);
+      await failOwnJobs();
+    },
+  };
+}
 
-  return jobId;
+async function refreshHeartbeats(): Promise<void> {
+  await execute(
+    `UPDATE import_jobs SET heartbeat_at = NOW() WHERE instance_id = ? AND status IN (?, ?)`,
+    [IMPORT_INSTANCE_ID, 'pending', 'processing'],
+  );
+  await failStaleJobs();
+}
+
+async function failStaleJobs(): Promise<void> {
+  await execute(
+    `UPDATE import_jobs
+        SET status = ?, completed_at = NOW(), current_step = ?, error_log = ?
+      WHERE status IN (?, ?)
+        AND NOT (instance_id <=> ?)
+        AND (heartbeat_at IS NULL OR heartbeat_at < NOW() - INTERVAL ? SECOND)`,
+    [
+      'failed',
+      INTERRUPTED_STEP,
+      RESTART_ERROR_LOG,
+      'pending',
+      'processing',
+      IMPORT_INSTANCE_ID,
+      STALE_HEARTBEAT_SECONDS,
+    ],
+  );
+}
+
+async function failOwnJobs(): Promise<void> {
+  await execute(
+    `UPDATE import_jobs
+        SET status = ?, completed_at = NOW(), current_step = ?, error_log = ?
+      WHERE instance_id = ? AND status IN (?, ?)`,
+    ['failed', INTERRUPTED_STEP, RESTART_ERROR_LOG, IMPORT_INSTANCE_ID, 'pending', 'processing'],
+  );
 }
 
 /**
@@ -138,32 +293,64 @@ export async function getImportJob(jobId: number, userId: number): Promise<Impor
 
 // ─── Core processing ─────────────────────────────────────────────────────────
 
-/**
- * Unzips the export and imports each supported CSV. Updates the job's progress
- * counters as it goes so the client poll reflects live progress.
- */
+async function runImportJob(jobId: number, userId: number, zipFilePath: string): Promise<void> {
+  try {
+    const source = await inflateStartedExport(jobId, zipFilePath);
+    if (source === null) return;
+    await processImportJob(userId, jobId, source);
+  } catch (err) {
+    await markJobFailed(jobId, describeError(err));
+  }
+}
+
+async function inflateStartedExport(
+  jobId: number,
+  zipFilePath: string,
+): Promise<LetterboxdExport | null> {
+  try {
+    return (await markJobStarted(jobId)) ? readLetterboxdExport(zipFilePath) : null;
+  } finally {
+    await fs.promises.rm(zipFilePath, { force: true });
+  }
+}
+
+async function markJobStarted(jobId: number): Promise<boolean> {
+  const result = await execute(
+    `UPDATE import_jobs
+        SET status = ?, started_at = NOW(), current_step = ?, heartbeat_at = NOW()
+      WHERE id = ? AND status = ? AND instance_id = ?`,
+    ['processing', 'preparing', jobId, 'pending', IMPORT_INSTANCE_ID],
+  );
+  return result.affectedRows === 1;
+}
+
+async function markJobFailed(jobId: number, message: string): Promise<void> {
+  await execute(
+    `UPDATE import_jobs
+        SET status = ?, completed_at = NOW(), error_log = ?
+      WHERE id = ? AND status IN (?, ?)`,
+    ['failed', JSON.stringify([message]), jobId, 'pending', 'processing'],
+  );
+}
+
 async function processImportJob(
   userId: number,
   jobId: number,
-  zipFilePath: string,
+  source: LetterboxdExport,
 ): Promise<void> {
-  await execute(
-    `UPDATE import_jobs SET status = ?, started_at = NOW(), current_step = ? WHERE id = ?`,
-    ['processing', 'preparing', jobId],
-  );
-
   const ctx: ImportContext = { userId, jobId, filmCache: new Map() };
-  const zip = new AdmZip(zipFilePath);
-  const errors: string[] = [];
+  const errors: string[] = [...source.parseErrors];
 
   // diary.csv is the primary source — it carries Rating, Rewatch and the real
   // Watched Date. ratings.csv backfills films rated outside the diary.
-  const diaryRows = parseCsv(zip, 'diary.csv');
-  const ratingsRows = parseCsv(zip, 'ratings.csv');
-  const watchlistRows = parseCsv(zip, 'watchlist.csv');
-  const reviewsRows = parseCsv(zip, 'reviews.csv');
-  const likedRows = parseCsv(zip, 'likes/films.csv');
-  const profileRows = parseCsv(zip, 'profile.csv');
+  const {
+    diary: diaryRows,
+    ratings: ratingsRows,
+    watchlist: watchlistRows,
+    reviews: reviewsRows,
+    likedFilms: likedRows,
+    profile: profileRows,
+  } = source;
 
   // TODO: watched.csv — films watched without a star. `ratings.value` is NOT
   //   NULL (0.5–5.0), so watch-only entries can't be stored without making the
@@ -175,7 +362,11 @@ async function processImportJob(
   //   is a separate path. Deferred.
 
   const total = diaryRows.length + watchlistRows.length + likedRows.length;
-  await execute(`UPDATE import_jobs SET total_items = ? WHERE id = ?`, [total, jobId]);
+  await execute(`UPDATE import_jobs SET total_items = ? WHERE id = ? AND status = ?`, [
+    total,
+    jobId,
+    'processing',
+  ]);
 
   // 0. profile.csv — display name, bio and favourite films. Best-effort: a
   //    malformed profile must never fail the whole import.
@@ -205,7 +396,6 @@ async function processImportJob(
       ratingsErrored += 1;
       errors.push(`ratings: ${row['Name']} (${row['Year']}): ${describeError(err)}`);
     }
-    await sleep(TMDB_THROTTLE_MS);
   }
 
   // 3. watchlist.csv (counted).
@@ -242,11 +432,9 @@ async function processImportJob(
   await execute(
     `UPDATE import_jobs
        SET status = ?, completed_at = NOW(), error_log = ?
-     WHERE id = ?`,
-    ['completed', JSON.stringify(log), jobId],
+     WHERE id = ? AND status = ?`,
+    ['completed', JSON.stringify(log), jobId, 'processing'],
   );
-
-  tryDeleteFile(zipFilePath);
 }
 
 /**
@@ -266,23 +454,22 @@ async function runCountedSource(
       const outcome = await importer(ctx, row);
       if (outcome === 'imported') {
         await execute(
-          `UPDATE import_jobs SET imported_items = imported_items + 1 WHERE id = ?`,
-          [ctx.jobId],
+          `UPDATE import_jobs SET imported_items = imported_items + 1 WHERE id = ? AND status = ?`,
+          [ctx.jobId, 'processing'],
         );
       } else {
         await execute(
-          `UPDATE import_jobs SET skipped_items = skipped_items + 1 WHERE id = ?`,
-          [ctx.jobId],
+          `UPDATE import_jobs SET skipped_items = skipped_items + 1 WHERE id = ? AND status = ?`,
+          [ctx.jobId, 'processing'],
         );
       }
     } catch (err) {
       errors.push(`${label}: ${row['Name']} (${row['Year']}): ${describeError(err)}`);
       await execute(
-        `UPDATE import_jobs SET failed_items = failed_items + 1 WHERE id = ?`,
-        [ctx.jobId],
+        `UPDATE import_jobs SET failed_items = failed_items + 1 WHERE id = ? AND status = ?`,
+        [ctx.jobId, 'processing'],
       );
     }
-    await sleep(TMDB_THROTTLE_MS);
   }
 }
 
@@ -487,7 +674,6 @@ async function importFavoriteFilms(
     } catch {
       // A favourite that can't be matched is simply skipped.
     }
-    await sleep(TMDB_THROTTLE_MS);
   }
   if (filmIds.length === 0) return;
 
@@ -622,6 +808,7 @@ async function searchTmdbFilmId(name: string, year: string): Promise<number | nu
 async function tmdbSearch(name: string, year: string | undefined): Promise<number | null> {
   const params: Record<string, string> = { query: name, page: '1' };
   if (year) params['year'] = year;
+  await waitForTmdbSlot();
   const res = await tmdbFetch<TmdbSearchResponse>('/search/movie', params);
   return res.results[0]?.id ?? null;
 }
@@ -638,6 +825,7 @@ async function cacheFilm(tmdbId: number): Promise<number> {
   );
   if (existing) return existing.id;
 
+  await waitForTmdbSlot();
   const detail = await tmdbService.getFilmById(tmdbId);
   await upsertFilm(detail);
 
@@ -653,17 +841,11 @@ async function cacheFilm(tmdbId: number): Promise<number> {
 
 /** Records the stage the importer is on for live client feedback. */
 async function setStep(jobId: number, step: string): Promise<void> {
-  await execute(`UPDATE import_jobs SET current_step = ? WHERE id = ?`, [step, jobId]);
-}
-
-/** Resolves after `ms` milliseconds. */
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** Best-effort temp-file cleanup — never throws. */
-function tryDeleteFile(filePath: string): void {
-  fs.unlink(filePath, () => {});
+  await execute(`UPDATE import_jobs SET current_step = ? WHERE id = ? AND status = ?`, [
+    step,
+    jobId,
+    'processing',
+  ]);
 }
 
 /** Extracts a human-readable message from an unknown thrown value. */
