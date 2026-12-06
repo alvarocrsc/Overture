@@ -51,7 +51,8 @@
           "photosPermission": "Allow $(PRODUCT_NAME) to access your photo library so you can set a profile picture."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

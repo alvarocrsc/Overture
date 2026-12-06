@@ -1,6 +1,7 @@
-import axios, {
+import {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
+  create,
   isAxiosError,
 } from 'axios';
 import { router } from 'expo-router';
@@ -17,7 +18,7 @@ declare module 'axios' {
  * It has no interceptors, preventing infinite retry loops when the
  * refresh endpoint itself returns a 401.
  */
-const refreshAxios = axios.create({
+const refreshAxios = create({
   baseURL: process.env.EXPO_PUBLIC_API_URL,
   timeout: 10000,
   headers: { 'Content-Type': 'application/json' },
@@ -30,7 +31,7 @@ let refreshPromise: Promise<string | null> | null = null;
  * Automatically attaches the JWT access token to outgoing requests and
  * handles silent token refresh on 401 responses.
  */
-const api = axios.create({
+const api = create({
   baseURL: process.env.EXPO_PUBLIC_API_URL,
   timeout: 10000,
   headers: { 'Content-Type': 'application/json' },
