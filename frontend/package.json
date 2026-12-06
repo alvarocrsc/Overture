@@ -9,6 +9,7 @@
     "web": "expo start --web",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
+    "bundle:check": "expo export --platform ios --output-dir dist"
   },
   "dependencies": {
     "@expo-google-fonts/geist": "^0.4.1",
