@@ -39,6 +39,7 @@ const STEP_MESSAGES: Record<ImportStep, string> = {
   watchlist: 'Updating your watchlist…',
   likes: 'Saving your liked films…',
   reviews: 'Checking your reviews…',
+  interrupted: 'Server restarted. Import again.',
 };
 
 /**
@@ -49,7 +50,10 @@ const STEP_MESSAGES: Record<ImportStep, string> = {
 function statusMessage(job: ImportJob | null): string {
   if (!job) return STEP_MESSAGES.preparing;
   if (job.status === 'completed') return 'Import complete!';
-  if (job.status === 'failed') return 'Import failed';
+  if (job.status === 'failed') {
+    return job.current_step === 'interrupted' ? STEP_MESSAGES.interrupted : 'Import failed';
+  }
+  if (job.status === 'pending') return 'Waiting to start…';
   if (job.current_step) return STEP_MESSAGES[job.current_step];
   if (job.total_items <= 0) return STEP_MESSAGES.preparing;
   return 'Importing your films…';
