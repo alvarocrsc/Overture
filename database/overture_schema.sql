@@ -171,12 +171,15 @@ CREATE TABLE `import_jobs` (
   `failed_items` int NOT NULL DEFAULT '0',
   `error_log` json DEFAULT NULL,
   `current_step` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Stage the importer is on for live UI feedback',
+  `instance_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `heartbeat_at` timestamp NULL DEFAULT NULL,
   `started_at` timestamp NULL DEFAULT NULL,
   `completed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_import_jobs_user_id` (`user_id`),
+  KEY `idx_import_jobs_status_heartbeat` (`status`,`heartbeat_at`),
   CONSTRAINT `fk_import_jobs_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

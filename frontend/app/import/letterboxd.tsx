@@ -30,6 +30,7 @@ import {
 } from '@/src/lib/colors';
 import { useUploadImport } from '@/src/hooks/use-import';
 import { useImport } from '@/src/context/ImportContext';
+import { getApiErrorMessage } from '@/src/lib/api';
 
 /** The Letterboxd sign-in page, redirected to the export page once authenticated. */
 const SIGN_IN_URL = 'https://letterboxd.com/sign-in/?next=/data/export/';
@@ -136,7 +137,10 @@ export default function LetterboxdImportScreen(): React.JSX.Element {
       router.replace('/(tabs)/profile');
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'An unexpected error occurred.',
+        getApiErrorMessage(
+          err,
+          err instanceof Error ? err.message : 'An unexpected error occurred.',
+        ),
       );
       setPhase('error');
     }

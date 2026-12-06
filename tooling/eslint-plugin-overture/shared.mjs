@@ -13,6 +13,42 @@ export const doubleCastRestrictions = [
   },
 ];
 
+const PARSE_CALL =
+  ":matches(CallExpression[callee.name='parse'], CallExpression[callee.property.name='parse'])";
+
+export const swallowedParseErrorRestrictions = [
+  {
+    selector: `TryStatement[handler][handler.param=null] > BlockStatement.block ${PARSE_CALL}`,
+    message:
+      'This catch drops the parse error. Bind it and handle it: record it (an import pushes it to the error log), narrow it (instanceof SyntaxError or CsvError) to reject malformed input explicitly, or rethrow it.',
+  },
+];
+
+export const syntaxRestrictions = [...doubleCastRestrictions, ...swallowedParseErrorRestrictions];
+
+export const uploadRestrictions = [
+  {
+    selector: "CallExpression[callee.name='multer'] Property[key.name='fileFilter'] NewExpression[callee.name='Error']",
+    message:
+      'Reject uploads with new AppError(message, 400): multer forwards the error unchanged, and a plain Error reaches the client as a 500.',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='diskStorage'] Property[key.name='filename'] CallExpression[callee.object.name='Date'][callee.property.name='now']",
+    message:
+      'Name upload temp files with randomUUID() from crypto: names built from Date.now() collide when two uploads land in the same millisecond, and the second overwrites the first.',
+  },
+];
+
+export const apiErrorMessageRestrictions = [
+  {
+    selector:
+      "MemberExpression[property.name='error'][object.property.name='data'][object.object.property.name='response']",
+    message:
+      "Read the server's error message with getApiErrorMessage(error, fallback) from src/lib/api.ts: it narrows with isAxiosError instead of casting the error.",
+  },
+];
+
 export const typescriptRules = {
   '@typescript-eslint/no-explicit-any': 'error',
   '@typescript-eslint/no-non-null-assertion': 'error',
@@ -25,7 +61,6 @@ export const typescriptRules = {
     {
       argsIgnorePattern: '^_',
       varsIgnorePattern: '^_',
-      caughtErrorsIgnorePattern: '^_',
       ignoreRestSiblings: true,
     },
   ],
@@ -36,5 +71,5 @@ export const typescriptRules = {
   ],
   '@eslint-community/eslint-comments/no-use': ['error', { allow: [] }],
   'no-console': 'error',
-  'no-restricted-syntax': ['error', ...doubleCastRestrictions],
+  'no-restricted-syntax': ['error', ...syntaxRestrictions],
 };

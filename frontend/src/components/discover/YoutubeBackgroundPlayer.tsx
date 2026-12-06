@@ -50,14 +50,9 @@ function YoutubeBackgroundPlayer({
   }, [muted, ready]);
 
   const onMessage = (event: WebViewMessageEvent) => {
-    try {
-      const data = JSON.parse(event.nativeEvent.data) as { type: string };
-      if (data.type === 'ready' && !ready) {
-        setReady(true);
-        onReady?.();
-      }
-    } catch {
-      // ignore
+    if (readMessageType(event.nativeEvent.data) === 'ready' && !ready) {
+      setReady(true);
+      onReady?.();
     }
   };
 
@@ -204,6 +199,25 @@ function buildHtml(videoId: string, width: number, height: number): string {
     </script>
   </body>
 </html>`;
+}
+
+function readMessageType(raw: string): string | null {
+  let message: unknown;
+  try {
+    message = JSON.parse(raw);
+  } catch (err) {
+    if (err instanceof SyntaxError) return null;
+    throw err;
+  }
+  if (
+    typeof message === 'object' &&
+    message !== null &&
+    'type' in message &&
+    typeof message.type === 'string'
+  ) {
+    return message.type;
+  }
+  return null;
 }
 
 const styles = StyleSheet.create({

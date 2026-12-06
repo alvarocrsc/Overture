@@ -6,7 +6,11 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactNative from 'eslint-plugin-react-native';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { configs as tseslintConfigs } from 'typescript-eslint';
-import overture, { typescriptRules } from '../tooling/eslint-plugin-overture/index.mjs';
+import overture, {
+  apiErrorMessageRestrictions,
+  syntaxRestrictions,
+  typescriptRules,
+} from '../tooling/eslint-plugin-overture/index.mjs';
 
 const nativeApiRestrictions = [
   {
@@ -94,6 +98,7 @@ export default defineConfig([
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
       'react-native/no-inline-styles': 'error',
+      'no-restricted-syntax': ['error', ...syntaxRestrictions, ...apiErrorMessageRestrictions],
       '@typescript-eslint/no-restricted-imports': [
         'error',
         { paths: [...nativeApiRestrictions, axiosRestriction] },
@@ -120,6 +125,7 @@ export default defineConfig([
     files: ['src/lib/api.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: nativeApiRestrictions }],
+      'no-restricted-syntax': ['error', ...syntaxRestrictions],
     },
   },
   {

@@ -1,4 +1,5 @@
 import multer from 'multer';
+import { AppError } from '../utils/app-error';
 
 /**
  * Multer instance configured to store uploads in memory as a Buffer.
@@ -13,7 +14,7 @@ export const upload = multer({
     if (allowed.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error('Only JPEG, PNG and WebP images are allowed'));
+      cb(new AppError('Only JPEG, PNG and WebP images are allowed.', 400));
     }
   },
 });

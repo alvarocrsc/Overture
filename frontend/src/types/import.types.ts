@@ -9,7 +9,8 @@ export type ImportStep =
   | 'ratings'
   | 'watchlist'
   | 'likes'
-  | 'reviews';
+  | 'reviews'
+  | 'interrupted';
 
 /**
  * A Letterboxd import job as returned by GET /import/:id.

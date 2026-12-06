@@ -1,7 +1,9 @@
 import type { Request, Response, NextFunction } from 'express';
 import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../utils/app-error';
+import { logError } from '../utils/log-error';
 
 /**
  * Global Express error handler. Must be registered as the last middleware
@@ -21,10 +23,15 @@ export function errorHandler(
   // next is required for Express to recognise this as an error handler
   _next: NextFunction,
 ): void {
-  console.error(err);
+  logError('Request failed', err);
 
   if (err instanceof AppError) {
     res.status(err.statusCode).json({ error: err.message });
+    return;
+  }
+
+  if (err instanceof MulterError) {
+    res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: err.message });
     return;
   }
 
