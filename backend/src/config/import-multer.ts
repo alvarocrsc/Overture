@@ -1,5 +1,7 @@
+import { randomUUID } from 'crypto';
 import multer from 'multer';
 import os from 'os';
+import { AppError } from '../utils/app-error';
 
 /**
  * Multer instance for Letterboxd ZIP uploads.
@@ -13,7 +15,7 @@ export const importUpload = multer({
   storage: multer.diskStorage({
     destination: os.tmpdir(),
     filename: (_req, _file, cb) => {
-      cb(null, `letterboxd-import-${Date.now()}.zip`);
+      cb(null, `letterboxd-import-${randomUUID()}.zip`);
     },
   }),
   limits: { fileSize: 50 * 1024 * 1024 }, // 50 MB max
@@ -25,7 +27,7 @@ export const importUpload = multer({
     ) {
       cb(null, true);
     } else {
-      cb(new Error('Only ZIP files are accepted'));
+      cb(new AppError('Only ZIP files are accepted.', 400));
     }
   },
 });
