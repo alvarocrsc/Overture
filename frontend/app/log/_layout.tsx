@@ -50,8 +50,8 @@ export default function LogLayout(): React.JSX.Element {
       if (Array.isArray(parsed)) {
         return parsed.filter((p): p is string => typeof p === 'string');
       }
-    } catch {
-      // Fall through to empty array if params payload is malformed.
+    } catch (err) {
+      if (!(err instanceof SyntaxError)) throw err;
     }
     return [];
   }, [params.backdrops]);
