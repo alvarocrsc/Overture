@@ -16,6 +16,7 @@ import { AuthSheet } from '@/src/components/auth/AuthSheet';
 import { OutlinedInput } from '@/src/components/auth/OutlinedInput';
 import { PrimaryButton } from '@/src/components/auth/PrimaryButton';
 import { useAuth } from '@/src/context/AuthContext';
+import { getApiErrorMessage } from '@/src/lib/api';
 import {
   Colors,
   FontFamily,
@@ -92,10 +93,9 @@ export default function LoginScreen(): React.JSX.Element {
     try {
       await login(data.email, data.password);
     } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-        'Something went wrong. Please try again.';
-      setError('password', { message });
+      setError('password', {
+        message: getApiErrorMessage(err, 'Something went wrong. Please try again.'),
+      });
     }
   };
 

@@ -110,4 +110,13 @@ api.interceptors.response.use(
   },
 );
 
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (!isAxiosError<unknown>(error)) return fallback;
+  const body = error.response?.data;
+  if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
+    return body.error;
+  }
+  return fallback;
+}
+
 export default api;

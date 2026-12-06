@@ -5,6 +5,7 @@ import { InvisibleInput } from '@/src/components/auth/InvisibleInput';
 import { OnboardingScreen } from '@/src/components/auth/OnboardingScreen';
 import { useAuth } from '@/src/context/AuthContext';
 import { useRegister } from '@/src/context/RegisterContext';
+import { getApiErrorMessage } from '@/src/lib/api';
 import {
   Colors,
   FontFamily,
@@ -44,10 +45,7 @@ export default function RegisterUsernameScreen(): React.JSX.Element {
       await register(localUsername, email, password);
       router.push('/register/profile-picture');
     } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-        'Something went wrong. Please try again.';
-      setError(message);
+      setError(getApiErrorMessage(err, 'Something went wrong. Please try again.'));
     } finally {
       setLoading(false);
     }
