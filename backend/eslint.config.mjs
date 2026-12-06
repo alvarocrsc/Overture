@@ -4,8 +4,9 @@ import checkFile from 'eslint-plugin-check-file';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { configs as tseslintConfigs } from 'typescript-eslint';
 import overture, {
-  doubleCastRestrictions,
+  syntaxRestrictions,
   typescriptRules,
+  uploadRestrictions,
 } from '../tooling/eslint-plugin-overture/index.mjs';
 
 const restrictedImports = [
@@ -22,6 +23,15 @@ const restrictedImports = [
     message: 'Validate with a zod schema, through the validate() middleware or schema.parse().',
   },
 ];
+
+const zipArchiveModule = 'src/utils/zip-archive.ts';
+
+const admZipRestriction = {
+  name: 'adm-zip',
+  message: `Only ${zipArchiveModule} may import adm-zip. Open uploaded ZIPs with openZipArchive(filePath, limits) and read entries with readText(entryPath): it size-checks every entry before inflating.`,
+};
+
+const backendSyntaxRestrictions = [...syntaxRestrictions, ...uploadRestrictions];
 
 const controllerRestrictions = [
   {
@@ -58,7 +68,14 @@ export default defineConfig([
       'overture/no-dynamic-sql': 'error',
       'overture/sql-limit-integer': 'error',
       'overture/sql-update-assign-if-sent': 'error',
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: restrictedImports }],
+      'overture/sql-import-job-status-guard': 'error',
+      'overture/no-unchecked-zip-read': 'error',
+      '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
+      'no-restricted-syntax': ['error', ...backendSyntaxRestrictions],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: [...restrictedImports, admZipRestriction] },
+      ],
       'check-file/filename-naming-convention': [
         'error',
         { 'src/**/*.ts': 'KEBAB_CASE', '*.ts': 'KEBAB_CASE' },
@@ -69,11 +86,15 @@ export default defineConfig([
   {
     files: ['src/controllers/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', ...doubleCastRestrictions, ...controllerRestrictions],
+      'no-restricted-syntax': ['error', ...backendSyntaxRestrictions, ...controllerRestrictions],
     },
   },
   {
-    files: ['src/middleware/error-handler.ts'],
+    files: [zipArchiveModule],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: restrictedImports }] },
+  },
+  {
+    files: ['src/utils/log-error.ts'],
     rules: { 'no-console': ['error', { allow: ['error'] }] },
   },
   {
