@@ -1,11 +1,11 @@
 import React from 'react';
 import {
-  ImageBackground,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import SectionDivider from './SectionDivider';
 import { backdropUrl } from '@/src/lib/tmdb';
@@ -70,10 +70,9 @@ function MediaCard({
       ]}
     >
       {uri ? (
-        <ImageBackground
+        <Image
           source={{ uri }}
-          style={StyleSheet.absoluteFill}
-          imageStyle={styles.cardImage}
+          style={[StyleSheet.absoluteFill, styles.cardImage]}
         />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.cardImageFallback]} />
@@ -207,7 +206,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.cardBackground,
   },
   cardImage: {
-    resizeMode: 'cover',
     opacity: 0.5,
   },
   cardImageFallback: {

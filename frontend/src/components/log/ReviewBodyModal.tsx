@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -9,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 
 interface ReviewBodyModalProps {

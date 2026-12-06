@@ -6,11 +6,6 @@ import { query } from '../config/db';
 
 export type StatsPeriod = 'month' | 'year' | 'all';
 
-interface DateFilter {
-  clause: string;
-  params: (string | number | boolean | null)[];
-}
-
 interface OverviewRow {
   total_logged: number;
   films_count: number;
@@ -120,28 +115,6 @@ export interface StatsResult {
 // ---------------------------------------------------------------------------
 
 /**
- * Returns a parameterised WHERE date clause for the given period.
- * 'all' returns an empty clause with no params.
- * @param period - The stats period ('month' | 'year' | 'all').
- * @returns An object with the SQL clause string and its bind params.
- */
-function buildDateFilter(period: StatsPeriod): DateFilter {
-  if (period === 'month') {
-    return {
-      clause: `AND r.watched_on >= DATE_FORMAT(NOW(), '%Y-%m-01')`,
-      params: [],
-    };
-  }
-  if (period === 'year') {
-    return {
-      clause: `AND r.watched_on >= DATE_FORMAT(NOW(), '%Y-01-01')`,
-      params: [],
-    };
-  }
-  return { clause: '', params: [] };
-}
-
-/**
  * Resolves the period param string to a valid StatsPeriod, defaulting to 'all'.
  * @param raw - Raw string from req.query.period.
  * @returns A valid StatsPeriod value.
@@ -208,7 +181,7 @@ function computeStreak(dates: string[]): StreakData {
     if (i === 0) {
       run = 1;
     } else {
-      const prev = new Date(asc[i - 1]!);
+      const prev = new Date(asc[i - 1]);
       prev.setDate(prev.getDate() + 1);
       if (asc[i] === toLocalDateString(prev)) {
         run++;
@@ -237,9 +210,6 @@ export async function getMyStats(
   userId: number,
   period: StatsPeriod,
 ): Promise<StatsResult> {
-  const df = buildDateFilter(period);
-
-  // Run all queries in parallel.
   const [
     overviewRows,
     minutesRows,
@@ -265,8 +235,8 @@ export async function getMyStats(
        FROM ratings r
        LEFT JOIN films  f ON r.film_id   = f.id
        LEFT JOIN series s ON r.series_id = s.id
-       WHERE r.user_id = ? ${df.clause}`,
-      [userId, ...df.params],
+       WHERE r.user_id = ? AND (? = 'all' OR r.watched_on >= CASE ? WHEN 'month' THEN DATE_FORMAT(NOW(), '%Y-%m-01') ELSE DATE_FORMAT(NOW(), '%Y-01-01') END)`,
+      [userId, period, period],
     ),
 
     // Q2 — Minutes watched
@@ -281,8 +251,8 @@ export async function getMyStats(
        FROM ratings r
        LEFT JOIN films  f ON r.film_id   = f.id
        LEFT JOIN series s ON r.series_id = s.id
-       WHERE r.user_id = ? ${df.clause}`,
-      [userId, ...df.params],
+       WHERE r.user_id = ? AND (? = 'all' OR r.watched_on >= CASE ? WHEN 'month' THEN DATE_FORMAT(NOW(), '%Y-%m-01') ELSE DATE_FORMAT(NOW(), '%Y-01-01') END)`,
+      [userId, period, period],
     ),
 
     // Q3 — Review count
@@ -290,8 +260,8 @@ export async function getMyStats(
       `SELECT COUNT(*) AS review_count
        FROM reviews rev
        JOIN ratings r ON rev.rating_id = r.id
-       WHERE r.user_id = ? ${df.clause}`,
-      [userId, ...df.params],
+       WHERE r.user_id = ? AND (? = 'all' OR r.watched_on >= CASE ? WHEN 'month' THEN DATE_FORMAT(NOW(), '%Y-%m-01') ELSE DATE_FORMAT(NOW(), '%Y-01-01') END)`,
+      [userId, period, period],
     ),
 
     // Q5 — Rating distribution
@@ -300,10 +270,10 @@ export async function getMyStats(
        FROM ratings r
        LEFT JOIN films  f ON r.film_id   = f.id
        LEFT JOIN series s ON r.series_id = s.id
-       WHERE r.user_id = ? ${df.clause}
+       WHERE r.user_id = ? AND (? = 'all' OR r.watched_on >= CASE ? WHEN 'month' THEN DATE_FORMAT(NOW(), '%Y-%m-01') ELSE DATE_FORMAT(NOW(), '%Y-01-01') END)
        GROUP BY r.value
        ORDER BY r.value ASC`,
-      [userId, ...df.params],
+      [userId, period, period],
     ),
 
     // Q6 — Top genres
@@ -313,11 +283,11 @@ export async function getMyStats(
        JOIN films      f  ON r.film_id    = f.id
        JOIN film_genres fg ON f.id        = fg.film_id
        JOIN genres     g  ON fg.genre_id  = g.id
-       WHERE r.user_id = ? ${df.clause}
+       WHERE r.user_id = ? AND (? = 'all' OR r.watched_on >= CASE ? WHEN 'month' THEN DATE_FORMAT(NOW(), '%Y-%m-01') ELSE DATE_FORMAT(NOW(), '%Y-01-01') END)
        GROUP BY g.id, g.name
        ORDER BY count DESC
        LIMIT 5`,
-      [userId, ...df.params],
+      [userId, period, period],
     ),
 
     // Q7 — Top decades
@@ -329,11 +299,11 @@ export async function getMyStats(
        JOIN films f ON r.film_id = f.id
        WHERE r.user_id = ?
          AND f.release_date IS NOT NULL
-         ${df.clause}
+         AND (? = 'all' OR r.watched_on >= CASE ? WHEN 'month' THEN DATE_FORMAT(NOW(), '%Y-%m-01') ELSE DATE_FORMAT(NOW(), '%Y-01-01') END)
        GROUP BY decade
        ORDER BY count DESC
        LIMIT 3`,
-      [userId, ...df.params],
+      [userId, period, period],
     ),
 
     // Q8 — Most watched directors
@@ -348,11 +318,11 @@ export async function getMyStats(
        JOIN film_credits fc ON fc.film_id = f.id
        WHERE r.user_id = ?
          AND fc.role = 'director'
-         ${df.clause}
+         AND (? = 'all' OR r.watched_on >= CASE ? WHEN 'month' THEN DATE_FORMAT(NOW(), '%Y-%m-01') ELSE DATE_FORMAT(NOW(), '%Y-01-01') END)
        GROUP BY fc.person_tmdb_id, fc.person_name, fc.profile_path
        ORDER BY film_count DESC
        LIMIT 3`,
-      [userId, ...df.params],
+      [userId, period, period],
     ),
 
     // Q9 — Most watched actors
@@ -367,11 +337,11 @@ export async function getMyStats(
        JOIN film_credits fc ON fc.film_id = f.id
        WHERE r.user_id = ?
          AND fc.role = 'actor'
-         ${df.clause}
+         AND (? = 'all' OR r.watched_on >= CASE ? WHEN 'month' THEN DATE_FORMAT(NOW(), '%Y-%m-01') ELSE DATE_FORMAT(NOW(), '%Y-01-01') END)
        GROUP BY fc.person_tmdb_id, fc.person_name, fc.profile_path
        ORDER BY film_count DESC
        LIMIT 3`,
-      [userId, ...df.params],
+      [userId, period, period],
     ),
 
     // Q10 — Calendar (always current month, ignores period filter)
@@ -432,18 +402,17 @@ export async function getMyStats(
   // -------------------------------------------------------------------------
 
   // Q1 — overview
-  // COUNT(*) always returns a row — non-null assertion is safe.
-  const overview = overviewRows[0]!;
+  const overview = overviewRows[0];
   const totalLogged = overview.total_logged ?? 0;
 
   // Q2 — minutes
-  const minutes = minutesRows[0]!;
+  const minutes = minutesRows[0];
   const filmMinutes = Number(minutes.film_minutes) || 0;
   const seriesMinutes = Number(minutes.series_minutes) || 0;
   const totalMinutes = filmMinutes + seriesMinutes;
 
   // Q3 — reviews
-  const reviewCount = reviewCountRows[0]!.review_count ?? 0;
+  const reviewCount = reviewCountRows[0].review_count ?? 0;
 
   // Q4 — avg per week (computed from overview + optional weeks query)
   let avgPerWeek: number;
@@ -487,13 +456,12 @@ export async function getMyStats(
 
   // Q10 — calendar: merge duplicate dates (multiple backdrops per day),
   // prefer film_backdrop over series_backdrop.
-  // DATE_FORMAT in the query guarantees row.date is always a string.
   const calendarMap = new Map<
     string,
     { count: number; highest_rating: number; backdrop_path: string | null }
   >();
   for (const row of calendarRows) {
-    const dateStr = row.date as string;
+    const dateStr = row.date;
     const existing = calendarMap.get(dateStr);
     const backdrop = row.film_backdrop ?? row.series_backdrop ?? null;
     if (!existing) {
@@ -517,8 +485,7 @@ export async function getMyStats(
   );
 
   // Q11 — streak
-  // DATE_FORMAT in the query guarantees activity_date is always a string.
-  const activityDates = activityRows.map((r) => r.activity_date as string);
+  const activityDates = activityRows.map((r) => r.activity_date);
   const streak = computeStreak(activityDates);
 
   // Q12 — percentile

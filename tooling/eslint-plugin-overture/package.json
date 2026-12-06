@@ -1,0 +1,17 @@
+{
+  "name": "eslint-plugin-overture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^9.39.5"
+  }
+}

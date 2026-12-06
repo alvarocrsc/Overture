@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router, Stack, type Href } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -96,7 +96,7 @@ export default function SettingsScreen(): React.JSX.Element {
           sublabel="Choose the backdrop behind your profile"
           // Belongs in Edit profile once that screen exists.
           // Cast until the typed-routes union regenerates (see api.ts).
-          onPress={() => router.push('/profile-backdrop' as unknown as Href)}
+          onPress={() => router.push('/profile-backdrop')}
         />
         <Row
           icon={<Ionicons name="person-circle-outline" size={26} color={Colors.white} />}
@@ -108,7 +108,7 @@ export default function SettingsScreen(): React.JSX.Element {
           label="Import from Letterboxd"
           // `/import/letterboxd` is a new route; the generated typed-routes union
           // picks it up on the next `expo start`. Cast until then (see api.ts).
-          onPress={() => router.push('/import/letterboxd' as unknown as Href)}
+          onPress={() => router.push('/import/letterboxd')}
         />
         <Row
           icon={<Ionicons name="log-out-outline" size={26} color={Colors.errorRed} />}

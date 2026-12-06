@@ -7,7 +7,7 @@ interface Props {
   onPress: () => void;
 }
 
-export default function DiscoverSearchBar({ onPress }: Props) {
+export default function DiscoverSearchBar({ onPress }: Props): React.JSX.Element {
   return (
     <Pressable
       onPress={onPress}

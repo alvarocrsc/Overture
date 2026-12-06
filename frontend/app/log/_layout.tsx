@@ -46,7 +46,7 @@ export default function LogLayout(): React.JSX.Element {
   const availableBackdrops = useMemo<string[]>(() => {
     if (!params.backdrops) return [];
     try {
-      const parsed = JSON.parse(params.backdrops);
+      const parsed: unknown = JSON.parse(params.backdrops);
       if (Array.isArray(parsed)) {
         return parsed.filter((p): p is string => typeof p === 'string');
       }

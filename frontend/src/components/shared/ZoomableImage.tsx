@@ -3,11 +3,11 @@ import { StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   clamp,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Image } from 'expo-image';
 
 import { LONG_PRESS_DELAY } from '@/src/lib/colors';
@@ -160,7 +160,7 @@ function ZoomableImage({
     'worklet';
     if (zoomed === zoomedShared.value) return;
     zoomedShared.value = zoomed;
-    runOnJS(handleZoomChange)(zoomed);
+    scheduleOnRN(handleZoomChange, zoomed);
   };
 
   /** Pan limits for a given scale, in the image's own terms. */
@@ -270,7 +270,7 @@ function ZoomableImage({
       // Guarded rather than omitted from the composition, so the gesture set
       // stays identical whether or not a handler was supplied.
       if (onLongPress && filePath !== undefined) {
-        runOnJS(onLongPress)(filePath);
+        scheduleOnRN(onLongPress, filePath);
       }
     });
 

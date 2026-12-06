@@ -2,24 +2,24 @@ import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { Image } from 'expo-image';
 import { FontFamily } from '@/src/lib/colors';
-import { posterUrl } from '@/src/lib/tmdb';
+import { posterUrlFromPath } from '@/src/lib/tmdb';
 
 // Hardcoded posters for the "Weekly discovery" 
-const IMG_HER            = posterUrl('/eCOtqtfvn7mxGl6nfmq4b1exJRc.jpg', 'w342')!;
-const IMG_HOURGLASS      = posterUrl('/wV6LsDuRHPGbQqRsaAAu3xHgflW.jpg', 'w342')!;
-const IMG_EYES_WIDE_SHUT = posterUrl('/knEIz1eNGl5MQDbrEAVWA7iRqF9.jpg', 'w342')!;
-const IMG_REQUIEM        = posterUrl('/nOd6vjEmzCT0k4VYqsA2hwyi87C.jpg', 'w342')!;
-const IMG_AMERICAN_PSYCHO = posterUrl('/9uGHEgsiUXjCNq8wdq4r49YL8A1.jpg', 'w342')!;
-const IMG_MULHOLLAND     = posterUrl('/x7A59t6ySylr1L7aubOQEA480vM.jpg', 'w342')!;
-const IMG_LOST_HIGHWAY   = posterUrl('/5POhfNeFPIi4VUNwCTaK85sh98r.jpg', 'w342')!;
-const IMG_AUTUMN_SONATA  = posterUrl('/6beNbtCXv3GkzHkxkGYf38ib7v8.jpg', 'w342')!;
-const IMG_LITTLE_MISS    = posterUrl('/niNdhTpPHSgw22tK0PLjQMV640v.jpg', 'w342')!;
-const IMG_SERPENTS_PATH  = posterUrl('/kHUsXCAtjwQCcyCE8uLpksRt40M.jpg', 'w342')!;
-const IMG_MORVERN        = posterUrl('/qcX86XKhPH4Q02OcKv4cnbrmFOn.jpg', 'w342')!;
-const IMG_VIDEODROME     = posterUrl('/qqqkiZSU9EBGZ1KiDmfn07S7qvv.jpg', 'w342')!;
-const IMG_PSYCHO         = posterUrl('/fqKbTHbbH27ulQ16kaReRI71gvY.jpg', 'w342')!;
+const IMG_HER            = posterUrlFromPath('/eCOtqtfvn7mxGl6nfmq4b1exJRc.jpg', 'w342');
+const IMG_HOURGLASS      = posterUrlFromPath('/wV6LsDuRHPGbQqRsaAAu3xHgflW.jpg', 'w342');
+const IMG_EYES_WIDE_SHUT = posterUrlFromPath('/knEIz1eNGl5MQDbrEAVWA7iRqF9.jpg', 'w342');
+const IMG_REQUIEM        = posterUrlFromPath('/nOd6vjEmzCT0k4VYqsA2hwyi87C.jpg', 'w342');
+const IMG_AMERICAN_PSYCHO = posterUrlFromPath('/9uGHEgsiUXjCNq8wdq4r49YL8A1.jpg', 'w342');
+const IMG_MULHOLLAND     = posterUrlFromPath('/x7A59t6ySylr1L7aubOQEA480vM.jpg', 'w342');
+const IMG_LOST_HIGHWAY   = posterUrlFromPath('/5POhfNeFPIi4VUNwCTaK85sh98r.jpg', 'w342');
+const IMG_AUTUMN_SONATA  = posterUrlFromPath('/6beNbtCXv3GkzHkxkGYf38ib7v8.jpg', 'w342');
+const IMG_LITTLE_MISS    = posterUrlFromPath('/niNdhTpPHSgw22tK0PLjQMV640v.jpg', 'w342');
+const IMG_SERPENTS_PATH  = posterUrlFromPath('/kHUsXCAtjwQCcyCE8uLpksRt40M.jpg', 'w342');
+const IMG_MORVERN        = posterUrlFromPath('/qcX86XKhPH4Q02OcKv4cnbrmFOn.jpg', 'w342');
+const IMG_VIDEODROME     = posterUrlFromPath('/qqqkiZSU9EBGZ1KiDmfn07S7qvv.jpg', 'w342');
+const IMG_PSYCHO         = posterUrlFromPath('/fqKbTHbbH27ulQ16kaReRI71gvY.jpg', 'w342');
 
-const POSTERS: Array<{ src: string; left: number; top: number }> = [
+const POSTERS: { src: string; left: number; top: number }[] = [
   { src: IMG_HER,            left: 87,  top: 91 },
   { src: IMG_HOURGLASS,      left: 156, top: 69 },
   { src: IMG_EYES_WIDE_SHUT, left: 133, top: 63 },
@@ -39,7 +39,7 @@ interface Props {
   onPress: () => void;
 }
 
-export default function WeeklyDiscoveryCard({ onPress }: Props) {
+export default function WeeklyDiscoveryCard({ onPress }: Props): React.JSX.Element {
   return (
     <Pressable
       onPress={onPress}

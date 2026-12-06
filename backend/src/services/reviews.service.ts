@@ -1,4 +1,4 @@
-import { query, execute } from '../config/db';
+import { query, queryMany, execute, assignIfSent } from '../config/db';
 import { AppError } from '../utils/app-error';
 import type { Review } from '../models/review.model';
 import type { UpdateReviewInput, CreateCommentInput } from '../validators/review.validators';
@@ -151,13 +151,23 @@ type EntryLookup =
  * @param requestingUserId - The authenticated user's ID, if any.
  * @returns The log entry detail.
  */
+async function resolveEntryRatingId(lookup: EntryLookup): Promise<number> {
+  if (lookup.by === 'rating') return lookup.ratingId;
+  const [review] = await query<{ rating_id: number }>(
+    `SELECT rating_id FROM reviews WHERE id = ?`,
+    [lookup.reviewId],
+  );
+  if (!review) {
+    throw new AppError('Review not found', 404);
+  }
+  return review.rating_id;
+}
+
 async function fetchLogEntry(
   lookup: EntryLookup,
   requestingUserId: number | undefined,
 ): Promise<LogEntryDetail> {
-  // A fixed internal clause, never user input — the id itself stays bound.
-  const whereClause = lookup.by === 'review' ? 'rev.id = ?' : 'r.id = ?';
-  const lookupId = lookup.by === 'review' ? lookup.reviewId : lookup.ratingId;
+  const ratingId = await resolveEntryRatingId(lookup);
 
   const [entry] = await query<EntryBaseRow>(
     `SELECT
@@ -198,8 +208,8 @@ async function fetchLogEntry(
      JOIN users u ON r.user_id = u.id
      LEFT JOIN films f ON r.film_id = f.id
      LEFT JOIN series s ON r.series_id = s.id
-     WHERE ${whereClause}`,
-    [lookupId],
+     WHERE r.id = ?`,
+    [ratingId],
   );
 
   if (!entry) {
@@ -297,27 +307,20 @@ export async function updateReview(
     throw new AppError('Forbidden', 403);
   }
 
-  const setClauses: string[] = [];
-  const params: unknown[] = [];
-
-  if (data.body !== undefined) {
-    setClauses.push('body = ?');
-    params.push(data.body);
-  }
-  if (data.contains_spoilers !== undefined) {
-    setClauses.push('contains_spoilers = ?');
-    params.push(data.contains_spoilers);
-  }
-  if (data.liked_title !== undefined) {
-    setClauses.push('liked_title = ?');
-    params.push(data.liked_title);
-  }
-
-  if (setClauses.length > 0) {
-    params.push(reviewId);
+  const changes = [data.body, data.contains_spoilers, data.liked_title];
+  if (changes.some((value) => value !== undefined)) {
     await execute(
-      `UPDATE reviews SET ${setClauses.join(', ')} WHERE id = ?`,
-      params as Parameters<typeof execute>[1],
+      `UPDATE reviews
+          SET body              = IF(?, ?, body),
+              contains_spoilers = IF(?, ?, contains_spoilers),
+              liked_title       = IF(?, ?, liked_title)
+        WHERE id = ?`,
+      [
+        ...assignIfSent(data.body),
+        ...assignIfSent(data.contains_spoilers),
+        ...assignIfSent(data.liked_title),
+        reviewId,
+      ],
     );
   }
 
@@ -326,9 +329,8 @@ export async function updateReview(
       `SELECT film_id, series_id FROM ratings WHERE id = ?`,
       [review.rating_id],
     );
-    // rating_id FK is NOT NULL on reviews — row always exists.
-    const filmId = ratingRow!.film_id;
-    const seriesId = ratingRow!.series_id;
+    const filmId = ratingRow.film_id;
+    const seriesId = ratingRow.series_id;
 
     if (data.liked_title) {
       await execute(
@@ -486,12 +488,10 @@ export async function getReviewComments(
   // Resolve is_liked for every comment in one query when authenticated.
   let likedSet = new Set<number>();
   if (options.requestingUserId !== undefined && flat.length > 0) {
-    const ids = flat.map((c) => c.id);
-    const placeholders = ids.map(() => '?').join(',');
-    const likes = await query<{ comment_id: number }>(
+    const likes = await queryMany<{ comment_id: number }>(
       `SELECT comment_id FROM comment_likes
-       WHERE user_id = ? AND comment_id IN (${placeholders})`,
-      [options.requestingUserId, ...ids],
+       WHERE user_id = ? AND comment_id IN (?)`,
+      [options.requestingUserId, flat.map((c) => c.id)],
     );
     likedSet = new Set(likes.map((l) => l.comment_id));
   }

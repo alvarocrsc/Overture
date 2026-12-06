@@ -19,7 +19,7 @@ import { Colors, TAB_BAR_HEIGHT, TAB_BAR_BOTTOM_OFFSET } from '@/src/lib/colors'
 
 export type TabName = 'home' | 'discover' | 'log' | 'stats' | 'profile';
 
-export const TAB_NAMES: ReadonlyArray<TabName> = [
+export const TAB_NAMES: readonly TabName[] = [
   'home',
   'discover',
   'log',

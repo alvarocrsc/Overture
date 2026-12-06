@@ -11,7 +11,7 @@ interface Props {
   onRemove?: () => void;
 }
 
-export default function PersonSearchItem({ item, onPress, onRemove }: Props) {
+export default function PersonSearchItem({ item, onPress, onRemove }: Props): React.JSX.Element {
   const url = resolveProfile(item.profilePath);
 
   return (

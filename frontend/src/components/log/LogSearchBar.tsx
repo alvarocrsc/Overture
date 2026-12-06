@@ -30,7 +30,7 @@ export default function LogSearchBar({
   onClear,
   autoFocus,
   inputRef,
-}: Props) {
+}: Props): React.JSX.Element {
   const internalRef = useRef<TextInputType>(null);
   const resolvedRef = inputRef ?? internalRef;
 

@@ -18,7 +18,7 @@ import {
   TAB_BAR_HEIGHT,
 } from '@/src/lib/colors';
 import { useAuth } from '@/src/context/AuthContext';
-import { useWatchlistItems } from '@/src/hooks/useWatchlist';
+import { useWatchlistItems } from '@/src/hooks/use-watchlist';
 import { normalizeWatchlistItems } from '@/src/utils/watchlist-item.utils';
 import { ListHeader } from '@/src/components/lists/ListHeader';
 import { ListFilters } from '@/src/components/lists/ListFilters';

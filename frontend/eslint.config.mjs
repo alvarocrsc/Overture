@@ -1,0 +1,129 @@
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments';
+import js from '@eslint/js';
+import expoConfig from 'eslint-config-expo/flat.js';
+import checkFile from 'eslint-plugin-check-file';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactNative from 'eslint-plugin-react-native';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import { configs as tseslintConfigs } from 'typescript-eslint';
+import overture, { typescriptRules } from '../tooling/eslint-plugin-overture/index.mjs';
+
+const nativeApiRestrictions = [
+  {
+    name: 'react-native',
+    importNames: ['Animated'],
+    message: 'Import Animated from react-native-reanimated, not react-native.',
+  },
+  {
+    name: 'react-native',
+    importNames: ['PanResponder'],
+    message: 'Use the react-native-gesture-handler Gesture API (Gesture.Pan with GestureDetector), not PanResponder.',
+  },
+  {
+    name: 'react-native',
+    importNames: ['KeyboardAvoidingView'],
+    message: 'Import KeyboardAvoidingView from react-native-keyboard-controller, not react-native.',
+  },
+  {
+    name: 'react-native',
+    importNames: ['Image', 'ImageBackground'],
+    message:
+      'Use Image from expo-image. For a background, render an absolutely positioned expo-image Image behind the content.',
+  },
+  {
+    name: 'react-native-reanimated',
+    importNames: ['runOnJS'],
+    message: 'runOnJS is deprecated: call scheduleOnRN(fn, ...args) from react-native-worklets.',
+  },
+  {
+    name: 'react-native-worklets',
+    importNames: ['runOnJS'],
+    message: 'runOnJS is deprecated: call scheduleOnRN(fn, ...args) from react-native-worklets.',
+  },
+];
+
+const axiosRestriction = {
+  name: 'axios',
+  allowTypeImports: true,
+  message: 'Send requests through the configured axios instance: import api from src/lib/api.ts.',
+};
+
+function promoteSetting(setting) {
+  if (setting === 'warn' || setting === 1) return 'error';
+  if (Array.isArray(setting) && (setting[0] === 'warn' || setting[0] === 1)) {
+    return ['error', ...setting.slice(1)];
+  }
+  return setting;
+}
+
+function promoteWarnings(configs) {
+  return configs.map((config) =>
+    config.rules === undefined
+      ? config
+      : {
+          ...config,
+          rules: Object.fromEntries(
+            Object.entries(config.rules).map(([name, setting]) => [name, promoteSetting(setting)]),
+          ),
+        },
+  );
+}
+
+export default defineConfig([
+  globalIgnores(['.expo/', 'ios/', 'android/', 'dist/', 'web-build/', 'expo-env.d.ts']),
+  js.configs.recommended,
+  promoteWarnings(expoConfig),
+  tseslintConfigs.recommendedTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    plugins: {
+      '@eslint-community/eslint-comments': eslintComments,
+      'check-file': checkFile,
+      'react-hooks': reactHooks,
+      'react-native': reactNative,
+      overture,
+    },
+    rules: {
+      ...typescriptRules,
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+      'react-native/no-inline-styles': 'error',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: [...nativeApiRestrictions, axiosRestriction] },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Send requests through the axios instance in src/lib/api.ts.' },
+      ],
+      'check-file/filename-naming-convention': [
+        'error',
+        {
+          'src/components/**/*.tsx': 'PASCAL_CASE',
+          'src/context/**/*.tsx': 'PASCAL_CASE',
+          'components/**/*.tsx': 'PASCAL_CASE',
+          'src/**/*.ts': 'KEBAB_CASE',
+          'components/**/*.ts': 'KEBAB_CASE',
+          'constants/**/*.ts': 'KEBAB_CASE',
+        },
+        { ignoreMiddleExtensions: true },
+      ],
+    },
+  },
+  {
+    files: ['src/lib/api.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: nativeApiRestrictions }],
+    },
+  },
+  {
+    files: ['**/*.{js,mjs,cjs}'],
+    extends: [tseslintConfigs.disableTypeChecked],
+  },
+]);

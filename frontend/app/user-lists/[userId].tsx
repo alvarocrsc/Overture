@@ -22,8 +22,8 @@ import {
 import { useAuth } from '@/src/context/AuthContext';
 import { useMyLists, useUserLists } from '@/src/hooks/use-lists';
 import { UserListRow } from '@/src/components/lists/UserListRow';
-import BottomDrawer from '@/src/components/drawers/bottom-drawer';
-import CreateListDrawerContent from '@/src/components/drawers/create-list-drawer-content';
+import BottomDrawer from '@/src/components/drawers/BottomDrawer';
+import CreateListDrawerContent from '@/src/components/drawers/CreateListDrawerContent';
 import type { ListSummary } from '@/src/types/lists.types';
 
 // ---------------------------------------------------------------------------

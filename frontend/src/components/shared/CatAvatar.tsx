@@ -1,6 +1,6 @@
 import React from 'react';
 import Svg, { G, Rect, Path, Ellipse, Defs, ClipPath } from 'react-native-svg';
-import { getAvatarColor, getAvatarBgColor } from '@/src/lib/avatarColor';
+import { getAvatarColor, getAvatarBgColor } from '@/src/lib/avatar-color';
 
 interface CatAvatarProps {
   /** Username used to deterministically select the body color */

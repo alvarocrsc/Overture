@@ -1,8 +1,4 @@
-import type {
-  ListItem,
-  MediaType,
-  NormalizedListItem,
-} from '@/src/types/lists.types';
+import type { ListItem, NormalizedListItem } from '@/src/types/lists.types';
 
 /**
  * Collapses a raw {@link ListItem} — which carries parallel `film_*` and
@@ -15,15 +11,10 @@ import type {
  * @returns A flattened item, or null when neither a film nor a series is linked.
  */
 export function normalizeListItem(item: ListItem): NormalizedListItem | null {
-  const isFilm = item.film_tmdb_id != null;
-  const isSeries = item.series_tmdb_id != null;
+  const filmTmdbId = item.film_tmdb_id;
+  const seriesTmdbId = item.series_tmdb_id;
 
-  if (!isFilm && !isSeries) return null;
-
-  const mediaType: MediaType = isFilm ? 'film' : 'series';
-  const tmdbId = isFilm ? item.film_tmdb_id! : item.series_tmdb_id!;
-
-  if (isFilm) {
+  if (filmTmdbId != null) {
     const year =
       item.film_release_year != null
         ? String(item.film_release_year)
@@ -33,8 +24,8 @@ export function normalizeListItem(item: ListItem): NormalizedListItem | null {
     return {
       itemId: item.id,
       position: item.position,
-      mediaType,
-      tmdbId,
+      mediaType: 'film',
+      tmdbId: filmTmdbId,
       title: item.film_title ?? '',
       posterPath: item.film_poster,
       backdropPath: item.film_backdrop,
@@ -45,6 +36,8 @@ export function normalizeListItem(item: ListItem): NormalizedListItem | null {
     };
   }
 
+  if (seriesTmdbId == null) return null;
+
   const year =
     item.series_first_air_year != null
       ? String(item.series_first_air_year)
@@ -54,8 +47,8 @@ export function normalizeListItem(item: ListItem): NormalizedListItem | null {
   return {
     itemId: item.id,
     position: item.position,
-    mediaType,
-    tmdbId,
+    mediaType: 'series',
+    tmdbId: seriesTmdbId,
     title: item.series_title ?? '',
     posterPath: item.series_poster,
     backdropPath: item.series_backdrop,

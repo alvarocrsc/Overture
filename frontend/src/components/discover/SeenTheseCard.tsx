@@ -1,15 +1,16 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { Image } from 'expo-image';
 import { FontFamily } from '@/src/lib/colors';
 
-const IMG_IPAD = require('@/assets/images/iPad.png') as number;
-const IMG_MAC = require('@/assets/images/Mac.png') as number;
+const IMG_IPAD = require<number>('@/assets/images/iPad.png');
+const IMG_MAC = require<number>('@/assets/images/Mac.png');
 
 interface Props {
   onPress: () => void;
 }
 
-export default function SeenTheseCard({ onPress }: Props) {
+export default function SeenTheseCard({ onPress }: Props): React.JSX.Element {
   return (
     <Pressable
       onPress={onPress}
@@ -17,9 +18,9 @@ export default function SeenTheseCard({ onPress }: Props) {
     >
       <Text style={styles.title}>{'You\u2019ve seen\nthese...'}</Text>
 
-      <Image source={IMG_MAC} style={styles.mac} resizeMode="contain" />
+      <Image source={IMG_MAC} style={styles.mac} contentFit="contain" />
 
-      <Image source={IMG_IPAD} style={styles.ipad} resizeMode="contain" />
+      <Image source={IMG_IPAD} style={styles.ipad} contentFit="contain" />
     </Pressable>
   );
 }

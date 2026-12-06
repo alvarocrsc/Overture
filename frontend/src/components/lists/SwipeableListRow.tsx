@@ -7,12 +7,12 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
   interpolate,
-  runOnJS,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Colors, FontFamily } from '@/src/lib/colors';
 
@@ -254,11 +254,6 @@ export function SwipeableListRow({
     Math.max(0, -(translateX.value + REVEAL_LEFT)),
   );
 
-  /** Actual (dampened) px dragged past +REVEAL_RIGHT (right elongation). */
-  const rightOverDrag = useDerivedValue(() =>
-    Math.max(0, translateX.value - REVEAL_RIGHT),
-  );
-
   // Left-side growth
   const growProgress = useDerivedValue(() =>
     interpolate(overDrag.value, [0, GROW_THRESHOLD], [0, 1], Extrapolation.CLAMP),
@@ -340,7 +335,7 @@ export function SwipeableListRow({
         // Fire haptic exactly once when crossing the trigger threshold.
         if (hapticFired.value === 0 && rawOver >= ELONGATE_RAW_TRIGGER) {
           hapticFired.value = 1;
-          runOnJS(triggerHaptic)();
+          scheduleOnRN(triggerHaptic);
         }
         // Phase 1: normal RUBBER_BAND resistance.
         // Phase 2: much heavier RUBBER_BAND_ELONGATE resistance past the trigger.
@@ -360,28 +355,28 @@ export function SwipeableListRow({
         // User dragged far enough → auto-pin and snap back to closed.
         hapticFired.value = 0;
         translateX.value = withSpring(0, SPRING);
-        runOnJS(onClose)();
-        runOnJS(onPinPress)();
+        scheduleOnRN(onClose);
+        scheduleOnRN(onPinPress);
       } else if (!isStartRight && !isStartLeft) {
         // Starting from closed — snap to whichever side won.
         if (x <= -REVEAL_LEFT / 2 || e.velocityX < -600) {
           translateX.value = withSpring(-REVEAL_LEFT, SPRING);
-          runOnJS(onOpenLeft)();
+          scheduleOnRN(onOpenLeft);
         } else if (x >= REVEAL_RIGHT / 2 || e.velocityX > 600) {
           translateX.value = withSpring(REVEAL_RIGHT, SPRING);
-          runOnJS(onOpenRight)();
+          scheduleOnRN(onOpenRight);
         } else {
           translateX.value = withSpring(0, SPRING);
-          runOnJS(onClose)();
+          scheduleOnRN(onClose);
         }
       } else {
         // Starting from an open position — either close or stay open.
         if (isStartRight && (x <= REVEAL_RIGHT / 2 || e.velocityX < -600)) {
           translateX.value = withSpring(0, SPRING);
-          runOnJS(onClose)();
+          scheduleOnRN(onClose);
         } else if (isStartLeft && (x >= -REVEAL_LEFT / 2 || e.velocityX > 600)) {
           translateX.value = withSpring(0, SPRING);
-          runOnJS(onClose)();
+          scheduleOnRN(onClose);
         } else if (isStartRight) {
           translateX.value = withSpring(REVEAL_RIGHT, SPRING);
           // already open-right, no callback needed

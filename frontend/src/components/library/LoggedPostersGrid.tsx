@@ -19,7 +19,7 @@ import {
   GAP,
   SCREEN_PADDING,
   usePosterCellSize,
-} from '@/src/components/library/posterGridLayout';
+} from '@/src/components/library/poster-grid-layout';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { posterUrl } from '@/src/lib/tmdb';
 import type { LoggedTitle } from '@/src/types/library.types';

@@ -2,10 +2,10 @@ import { useCallback, useState } from 'react';
 import {
   Dimensions,
   FlatList,
-  Image,
   StyleSheet,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import type {
   ListRenderItem,
   NativeScrollEvent,
@@ -30,7 +30,7 @@ export function BackdropPager({
   const renderItem = useCallback<ListRenderItem<string>>(
     ({ item }) => (
       <View style={[styles.page, { width: screenWidth, height }]}>
-        <Image source={{ uri: item }} style={styles.image} resizeMode="cover" />
+        <Image source={{ uri: item }} style={styles.image} contentFit="cover" />
       </View>
     ),
     [height],

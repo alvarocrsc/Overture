@@ -13,7 +13,7 @@ import {
   TAB_BAR_HEIGHT,
 } from '@/src/lib/colors';
 import { useAuth } from '@/src/context/AuthContext';
-import { useLoggedTitles } from '@/src/hooks/useLoggedTitles';
+import { useLoggedTitles } from '@/src/hooks/use-logged-titles';
 import { ListFilters } from '@/src/components/lists/ListFilters';
 import { LoggedPostersGrid } from '@/src/components/library/LoggedPostersGrid';
 import { LoggedPostersSkeleton } from '@/src/components/library/LoggedPostersSkeleton';

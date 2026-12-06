@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-nat
 import { Image } from 'expo-image';
 
 import PosterViewer from '@/src/components/shared/PosterViewer';
-import { useImageShare } from '@/src/hooks/useImageShare';
+import { useImageShare } from '@/src/hooks/use-image-share';
 import { LONG_PRESS_DELAY, Radius } from '@/src/lib/colors';
 import { originalImageUrl } from '@/src/lib/tmdb';
 

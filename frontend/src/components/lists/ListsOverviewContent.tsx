@@ -32,10 +32,10 @@ import {
 import { SwipeableListRow } from '@/src/components/lists/SwipeableListRow';
 import { ListRowItem } from '@/src/components/lists/ListRowItem';
 import { FolderRowItem } from '@/src/components/lists/FolderRowItem';
-import BottomDrawer from '@/src/components/drawers/bottom-drawer';
-import CreateListDrawerContent from '@/src/components/drawers/create-list-drawer-content';
-import FolderNameInputDrawerContent from '@/src/components/drawers/folder-name-input-drawer-content';
-import MoveToFolderDrawerContent from '@/src/components/drawers/move-to-folder-drawer-content';
+import BottomDrawer from '@/src/components/drawers/BottomDrawer';
+import CreateListDrawerContent from '@/src/components/drawers/CreateListDrawerContent';
+import FolderNameInputDrawerContent from '@/src/components/drawers/FolderNameInputDrawerContent';
+import MoveToFolderDrawerContent from '@/src/components/drawers/MoveToFolderDrawerContent';
 import type { ListFolder, ListSummary } from '@/src/types/lists.types';
 
 // ---------------------------------------------------------------------------
@@ -43,7 +43,6 @@ import type { ListFolder, ListSummary } from '@/src/types/lists.types';
 // ---------------------------------------------------------------------------
 const SCREEN_H_PAD = 20;
 const ROW_GAP = 15;
-const TITLE_TOP = 71;
 
 /** A union row so lists and folders render in a single FlatList. */
 type OverviewRow =

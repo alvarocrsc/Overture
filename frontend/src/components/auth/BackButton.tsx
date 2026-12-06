@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { router } from 'expo-router';
-import type { Href } from 'expo-router';
-import { Colors, FontFamily, FontSize, LetterSpacing } from '@/src/lib/colors';
+import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 
 interface BackButtonProps {
   /** Called when the button is pressed. Defaults to router.back(). */

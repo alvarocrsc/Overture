@@ -13,7 +13,7 @@ interface Props {
   onPress: () => void;
 }
 
-export default function ActorFavoritesCard({ onPress }: Props) {
+export default function ActorFavoritesCard({ onPress }: Props): React.JSX.Element {
   return (
     <Pressable
       onPress={onPress}

@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
+import { requireAuthUserId } from '../middleware/auth';
 import * as listsService from '../services/lists.service';
 import { AppError } from '../utils/app-error';
 import {
@@ -7,33 +7,12 @@ import {
   updateListSchema,
   addListItemSchema,
   createFolderSchema,
+  folderContentsQuerySchema,
 } from '../validators/list.validators';
-import type { AuthPayload } from '../types/auth.types';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Attempts to decode the Bearer token from the Authorization header without
- * throwing. Returns the userId if the token is valid, or undefined otherwise.
- * Used for routes that are public but can optionally use auth context.
- * @param req - The Express request object.
- * @returns The authenticated userId, or undefined.
- */
-function tryDecodeUserId(req: Request): number | undefined {
-  const authHeader = req.headers['authorization'];
-  if (!authHeader?.startsWith('Bearer ')) return undefined;
-  const token = authHeader.slice(7);
-  const secret = process.env['JWT_ACCESS_SECRET'];
-  if (!secret) return undefined;
-  try {
-    const decoded = jwt.verify(token, secret) as AuthPayload;
-    return decoded.userId;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Parses a numeric ID from a route parameter string, throwing 400 if invalid.
@@ -53,7 +32,7 @@ function parseId(value: string, label: string): number {
 
 /** GET /api/v1/lists/me */
 export async function getMyLists(req: Request, res: Response): Promise<void> {
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const limit = Math.min(Number(req.query['limit'] ?? 20) || 20, 100);
   const page = Math.max(Number(req.query['page'] ?? 1) || 1, 1);
   const result = await listsService.getMyLists(userId, page, limit);
@@ -70,7 +49,7 @@ export async function getListsByUserId(req: Request, res: Response): Promise<voi
 /** POST /api/v1/lists */
 export async function createList(req: Request, res: Response): Promise<void> {
   const data = createListSchema.parse(req.body);
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const result = await listsService.createList(userId, data);
   res.status(201).json({ data: result, message: 'List created' });
 }
@@ -78,7 +57,7 @@ export async function createList(req: Request, res: Response): Promise<void> {
 /** POST /api/v1/lists/folders/:id/pin */
 export async function pinFolder(req: Request, res: Response): Promise<void> {
   const folderId = parseId(String(req.params['id']), 'folder ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.pinFolderService(userId, folderId);
   res.status(200).json({ message: 'Folder pinned' });
 }
@@ -86,7 +65,7 @@ export async function pinFolder(req: Request, res: Response): Promise<void> {
 /** DELETE /api/v1/lists/folders/:id/pin */
 export async function unpinFolder(req: Request, res: Response): Promise<void> {
   const folderId = parseId(String(req.params['id']), 'folder ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.unpinFolderService(userId, folderId);
   res.status(200).json({ message: 'Folder unpinned' });
 }
@@ -94,7 +73,7 @@ export async function unpinFolder(req: Request, res: Response): Promise<void> {
 /** POST /api/v1/lists/:id/pin */
 export async function pinList(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.pinListService(userId, listId);
   res.status(200).json({ message: 'List pinned' });
 }
@@ -102,17 +81,13 @@ export async function pinList(req: Request, res: Response): Promise<void> {
 /** DELETE /api/v1/lists/:id/pin */
 export async function unpinList(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.unpinListService(userId, listId);
   res.status(200).json({ message: 'List unpinned' });
 }
 export async function getFolderContents(req: Request, res: Response): Promise<void> {
-  const userId = req.user!.userId;
-  const rawFolderId = req.query['folder_id'];
-  const folderId =
-    rawFolderId === undefined || rawFolderId === ''
-      ? null
-      : parseId(String(rawFolderId), 'folder ID');
+  const userId = requireAuthUserId(req);
+  const { folder_id: folderId = null } = folderContentsQuerySchema.parse(req.query);
   const result = await listsService.getFolderContentsService(userId, folderId);
   res.status(200).json({
     data: { folders: result.folders, lists: result.lists },
@@ -122,7 +97,7 @@ export async function getFolderContents(req: Request, res: Response): Promise<vo
 
 /** GET /api/v1/lists/folders/tree */
 export async function getFolderTree(req: Request, res: Response): Promise<void> {
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const result = await listsService.getFolderTreeService(userId);
   res
     .status(200)
@@ -132,7 +107,7 @@ export async function getFolderTree(req: Request, res: Response): Promise<void> 
 /** POST /api/v1/lists/folders */
 export async function createFolder(req: Request, res: Response): Promise<void> {
   const data = createFolderSchema.parse(req.body);
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const result = await listsService.createFolderService(
     userId,
     data.name,
@@ -144,9 +119,7 @@ export async function createFolder(req: Request, res: Response): Promise<void> {
 /** GET /api/v1/lists/:id */
 export async function getListById(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  // This route has no auth middleware; manually attempt token decode so
-  // private list ownership can be verified.
-  const requestingUserId = req.user?.userId ?? tryDecodeUserId(req);
+  const requestingUserId = req.user?.userId;
   const result = await listsService.getListById(listId, requestingUserId);
   res.status(200).json({ data: result });
 }
@@ -155,7 +128,7 @@ export async function getListById(req: Request, res: Response): Promise<void> {
 export async function updateList(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
   const data = updateListSchema.parse(req.body);
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const result = await listsService.updateList(listId, userId, data);
   res.status(200).json({ data: result, message: 'List updated' });
 }
@@ -163,7 +136,7 @@ export async function updateList(req: Request, res: Response): Promise<void> {
 /** DELETE /api/v1/lists/:id */
 export async function deleteList(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.deleteList(listId, userId);
   res.status(200).json({ message: 'List deleted' });
 }
@@ -172,7 +145,7 @@ export async function deleteList(req: Request, res: Response): Promise<void> {
 export async function addListItem(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
   const data = addListItemSchema.parse(req.body);
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const result = await listsService.addListItem(listId, userId, data);
   res.status(201).json({ data: result, message: 'Added to list' });
 }
@@ -181,7 +154,7 @@ export async function addListItem(req: Request, res: Response): Promise<void> {
 export async function removeListItem(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
   const itemId = parseId(String(req.params['itemId']), 'item ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.removeListItem(listId, itemId, userId);
   res.status(200).json({ message: 'Removed from list' });
 }
@@ -189,7 +162,7 @@ export async function removeListItem(req: Request, res: Response): Promise<void>
 /** POST /api/v1/lists/:id/save */
 export async function saveList(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.saveList(listId, userId);
   res.status(200).json({ message: 'List saved' });
 }
@@ -197,7 +170,7 @@ export async function saveList(req: Request, res: Response): Promise<void> {
 /** DELETE /api/v1/lists/:id/save */
 export async function unsaveList(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.unsaveList(listId, userId);
   res.status(200).json({ message: 'List unsaved' });
 }
@@ -205,7 +178,7 @@ export async function unsaveList(req: Request, res: Response): Promise<void> {
 /** POST /api/v1/lists/:id/like */
 export async function likeList(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.likeList(listId, userId);
   res.status(200).json({ message: 'List liked' });
 }
@@ -213,7 +186,7 @@ export async function likeList(req: Request, res: Response): Promise<void> {
 /** DELETE /api/v1/lists/:id/like */
 export async function unlikeList(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await listsService.unlikeList(listId, userId);
   res.status(200).json({ message: 'List unliked' });
 }
@@ -221,7 +194,7 @@ export async function unlikeList(req: Request, res: Response): Promise<void> {
 /** POST /api/v1/lists/:id/icon (multipart/form-data, field: `icon`) */
 export async function uploadListIcon(req: Request, res: Response): Promise<void> {
   const listId = parseId(String(req.params['id']), 'list ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
 
   if (!req.file) {
     throw new AppError('No image file provided', 400);

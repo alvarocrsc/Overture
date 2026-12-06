@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
-import { Colors, TAB_BAR_BOTTOM_OFFSET, TAB_BAR_HEIGHT } from '@/src/lib/colors';
+import { Colors, TAB_BAR_HEIGHT } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
 import { useOverlayNavigator } from '@/src/context/OverlayNavigatorContext';
 
@@ -15,14 +15,14 @@ import FriendActivityCard from '@/src/components/home/FriendActivityCard';
 import FilmPosterCard from '@/src/components/home/FilmPosterCard';
 import { DividesCarousel } from '@/src/components/home/DividesCarousel';
 
-import { useNewFilms, useNewSeries } from '@/src/hooks/useNewReleases';
-import { useFriendsActivity } from '@/src/hooks/useFriendsActivity';
-import { useDivides } from '@/src/hooks/useDivides';
+import { useNewFilms, useNewSeries } from '@/src/hooks/use-new-releases';
+import { useFriendsActivity } from '@/src/hooks/use-friends-activity';
+import { useDivides } from '@/src/hooks/use-divides';
 
 // Placeholder backdrop from TMDB
 const PLACEHOLDER_BACKDROP = backdropUrl('/8EmbaG1ydsmMakFWwD0MeEudAgz.jpg', 'w1280');
 
-export default function HomeScreen() {
+export default function HomeScreen(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<'films' | 'series'>('films');
   const insets = useSafeAreaInsets();
   const overlay = useOverlayNavigator();

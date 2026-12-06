@@ -28,7 +28,7 @@ export default function MediaSearchItem({
   onLogPress,
   onWatchlistPress,
   onRemove,
-}: Props) {
+}: Props): React.JSX.Element {
   const [iconOffset, setIconOffset] = useState<{ x: number; y: number } | null>(null);
   const ICON_H = 9;
 
@@ -36,7 +36,7 @@ export default function MediaSearchItem({
   const isSeries = item.type === 'series';
   const subtitleLabel = isSeries ? 'CREATED BY' : 'DIRECTED BY';
   const creator =
-    item.type === 'film' ? item.director : (item as SeriesSearchResult).creator;
+    item.type === 'film' ? item.director : (item).creator;
   const yearLabel = item.year ?? 'UNRELEASED';
 
   return (

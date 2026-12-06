@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { TextInput as TextInputType } from 'react-native';
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
   Text,
-  TextInput as TextInputType,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,11 +24,11 @@ import FilterPills, { type FilterType } from '@/src/components/log/FilterPills';
 import SearchResultItem from '@/src/components/log/SearchResultItem';
 import SearchSkeleton from '@/src/components/log/SearchSkeleton';
 import MediaSearchItem from '@/src/components/log/MediaSearchItem';
-import { useSearch } from '@/src/hooks/useSearch';
-import { useRecentSearches } from '@/src/hooks/useRecentSearches';
-import { useTrending, type TrendingFilmRaw } from '@/src/hooks/useTrending';
-import { useWatchlistToggle } from '@/src/hooks/useWatchlist';
-import { useLoggedStatus } from '@/src/hooks/useLogged';
+import { useSearch } from '@/src/hooks/use-search';
+import { useRecentSearches } from '@/src/hooks/use-recent-searches';
+import { useTrending, type TrendingFilmRaw } from '@/src/hooks/use-trending';
+import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
+import { useLoggedStatus } from '@/src/hooks/use-logged';
 import type { FilmSearchResult, SearchResult } from '@/src/types/search.types';
 
 /**
@@ -37,7 +37,7 @@ import type { FilmSearchResult, SearchResult } from '@/src/types/search.types';
  * Figma frame: header, search bar, filter pills, recent searches
  * list (or live results when typing).
  */
-export default function LogScreen() {
+export default function LogScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ focus?: string }>();

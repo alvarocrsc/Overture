@@ -5,10 +5,10 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
-import { useTitleTrailer } from '@/src/hooks/useTitleTrailer';
-import { useFilmMyLogs } from '@/src/hooks/useFilmDetail';
-import { useSeriesMyLogs } from '@/src/hooks/useSeriesDetail';
-import { useWatchlistToggle } from '@/src/hooks/useWatchlist';
+import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
+import { useFilmMyLogs } from '@/src/hooks/use-film-detail';
+import { useSeriesMyLogs } from '@/src/hooks/use-series-detail';
+import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import { useRatingFormat } from '@/src/hooks/use-rating-format';
 import { formatRating } from '@/src/utils/rating-format.utils';
 import YoutubeBackgroundPlayer from '@/src/components/discover/YoutubeBackgroundPlayer';
@@ -57,7 +57,7 @@ export function ExpandedItem({
   const filmLogs = useFilmMyLogs(isFilm ? item.tmdbId : undefined);
   const seriesLogs = useSeriesMyLogs(isFilm ? undefined : item.tmdbId);
   const logs = isFilm ? filmLogs.data : seriesLogs.data;
-  const userRating = logs && logs.length > 0 ? logs[0]!.value : null;
+  const userRating = logs && logs.length > 0 ? logs[0].value : null;
 
   const watchlist = useWatchlistToggle(item.tmdbId, item.mediaType);
   const ratingFormat = useRatingFormat(item.mediaType);
@@ -89,7 +89,7 @@ export function ExpandedItem({
             style={[
               StyleSheet.absoluteFill,
               styles.playerLayer,
-              { opacity: isReady ? 1 : 0 },
+              !isReady && styles.playerHidden,
             ]}
             pointerEvents="none"
           >
@@ -191,6 +191,9 @@ const styles = StyleSheet.create({
   },
   playerLayer: {
     backgroundColor: '#000',
+  },
+  playerHidden: {
+    opacity: 0,
   },
   rankBadge: {
     position: 'absolute',

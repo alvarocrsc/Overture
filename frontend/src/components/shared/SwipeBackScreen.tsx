@@ -5,12 +5,12 @@ import Animated, {
   Easing,
   Extrapolation,
   interpolate,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const EDGE_HIT_SLOP = 30;
@@ -60,15 +60,14 @@ export const SwipeBackScreen = React.forwardRef<
         easing: Easing.out(Easing.cubic),
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [animateIn, translateX]);
 
   const triggerBack = useCallback((): void => {
     translateX.value = withTiming(
       SCREEN_WIDTH,
       { duration: SLIDE_OUT_DURATION, easing: Easing.out(Easing.cubic) },
       (finished) => {
-        if (finished) runOnJS(onNavigateBack)();
+        if (finished) scheduleOnRN(onNavigateBack);
       },
     );
   }, [translateX, onNavigateBack]);
@@ -95,7 +94,7 @@ export const SwipeBackScreen = React.forwardRef<
           SCREEN_WIDTH,
           { duration: COMMIT_DURATION, easing: Easing.out(Easing.cubic) },
           (finished) => {
-            if (finished) runOnJS(onNavigateBack)();
+            if (finished) scheduleOnRN(onNavigateBack);
           },
         );
       } else {

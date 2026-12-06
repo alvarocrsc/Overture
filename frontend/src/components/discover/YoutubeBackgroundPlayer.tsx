@@ -29,7 +29,7 @@ function YoutubeBackgroundPlayer({
   height,
   muted,
   onReady,
-}: Props) {
+}: Props): React.JSX.Element {
   const webViewRef = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
 

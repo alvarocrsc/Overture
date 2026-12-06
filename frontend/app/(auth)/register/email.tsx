@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import type { Href } from 'expo-router';
 import { z } from 'zod';
 import { InvisibleInput } from '@/src/components/auth/InvisibleInput';
 import { OnboardingScreen } from '@/src/components/auth/OnboardingScreen';
@@ -32,7 +31,7 @@ export default function RegisterEmailScreen(): React.JSX.Element {
 
   const handleContinue = (): void => {
     // Navigate to next step. Route will exist once password.tsx is created.
-    router.push('/(auth)/register/password' as unknown as Href);
+    router.push('/(auth)/register/password');
   };
 
   return (

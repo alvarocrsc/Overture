@@ -1,22 +1,18 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import type { Href } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthSheet } from '@/src/components/auth/AuthSheet';
 import { PrimaryButton } from '@/src/components/auth/PrimaryButton';
 import {
   Colors,
-  Dimensions,
   FontFamily,
   FontSize,
   LetterSpacing,
-  Radius,
-  Spacing,
 } from '@/src/lib/colors';
 
 const HAS_VIDEO = true;
-const VIDEO_SOURCE = require('@/assets/videos/welcome-bg.mp4');
+const VIDEO_SOURCE = require<number>('@/assets/videos/welcome-bg.mp4');
 
 /**
  * Welcome screen — first screen shown to unauthenticated users.
@@ -60,13 +56,13 @@ export default function WelcomeScreen(): React.JSX.Element {
             label="Register"
             onPress={() =>
               // Route will exist once email step is created (subsequent task).
-              router.push('/(auth)/register/email' as unknown as Href)
+              router.push('/(auth)/register/email')
             }
           />
         </View>
 
         {/* Legal */}
-        <Text style={[styles.legal, { marginBottom: 4 }]}>
+        <Text style={[styles.legal, styles.legalLead]}>
           {'By signing in, you agree to our '}
           <Text style={styles.legalBold}>Terms of Service</Text>
           {' and '}
@@ -78,7 +74,7 @@ export default function WelcomeScreen(): React.JSX.Element {
         <View style={[styles.signInRow, { paddingBottom: insets.bottom + 4 }]}>
           <Text style={styles.signInGray}>{'Already have an account? '}</Text>
           <Pressable
-            onPress={() => router.push('/(auth)/login' as unknown as Href)}
+            onPress={() => router.push('/(auth)/login')}
             hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
             accessible
             accessibilityRole="link"
@@ -93,6 +89,9 @@ export default function WelcomeScreen(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
+  legalLead: {
+    marginBottom: 4,
+  },
   root: {
     flex: 1,
     backgroundColor: Colors.background,

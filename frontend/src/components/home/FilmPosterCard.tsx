@@ -12,7 +12,7 @@ interface Props {
 /**
  * Simple 90×135 poster card used in horizontal carousels such as New Films/Series.
  */
-export default function FilmPosterCard({ posterPath, onPress }: Props) {
+export default function FilmPosterCard({ posterPath, onPress }: Props): React.JSX.Element {
   const uri = posterUrl(posterPath, 'w500');
 
   return (

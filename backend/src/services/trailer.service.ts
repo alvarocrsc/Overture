@@ -46,13 +46,49 @@ const RECHECK_NONE_AFTER_DAYS = 30;
 const MIN_TRAILER_SECONDS = 30;
 const MAX_TRAILER_SECONDS = 360;
 
-/**
- * Resolves the table a media type is cached in. `mediaType` is an internal
- * discriminator (never user input), so interpolating the resulting fixed
- * identifier into SQL is safe — table/column names cannot be parameterised.
- */
-function tableFor(mediaType: MediaType): 'films' | 'series' {
-  return mediaType === 'film' ? 'films' : 'series';
+async function readTrailerCache(
+  mediaType: MediaType,
+  localId: number,
+): Promise<TrailerCacheRow | undefined> {
+  const rows =
+    mediaType === 'film'
+      ? await query<TrailerCacheRow>(
+          `SELECT trailer_key, trailer_source, trailer_checked_at
+             FROM films
+            WHERE id = ? LIMIT 1`,
+          [localId],
+        )
+      : await query<TrailerCacheRow>(
+          `SELECT trailer_key, trailer_source, trailer_checked_at
+             FROM series
+            WHERE id = ? LIMIT 1`,
+          [localId],
+        );
+  return rows[0];
+}
+
+async function writeTrailerCache(
+  mediaType: MediaType,
+  localId: number,
+  trailerKey: string | null,
+  trailerSource: string,
+): Promise<void> {
+  const params = [trailerKey, trailerSource, localId];
+  if (mediaType === 'film') {
+    await execute(
+      `UPDATE films
+          SET trailer_key = ?, trailer_source = ?, trailer_checked_at = NOW()
+        WHERE id = ?`,
+      params,
+    );
+    return;
+  }
+  await execute(
+    `UPDATE series
+        SET trailer_key = ?, trailer_source = ?, trailer_checked_at = NOW()
+      WHERE id = ?`,
+    params,
+  );
 }
 
 /**
@@ -76,15 +112,7 @@ export async function resolveTrailer(
   title: string,
   year: string | null,
 ): Promise<TrailerResult | null> {
-  const table = tableFor(mediaType);
-
-  const cached = await query<TrailerCacheRow>(
-    `SELECT trailer_key, trailer_source, trailer_checked_at
-       FROM ${table}
-      WHERE id = ? LIMIT 1`,
-    [localId],
-  );
-  const row = cached[0];
+  const row = await readTrailerCache(mediaType, localId);
 
   if (row?.trailer_checked_at) {
     const ageMs = Date.now() - new Date(row.trailer_checked_at).getTime();
@@ -100,12 +128,7 @@ export async function resolveTrailer(
 
   const resolved = await runFallbackChain(mediaType, tmdbId, title, year);
 
-  await execute(
-    `UPDATE ${table}
-        SET trailer_key = ?, trailer_source = ?, trailer_checked_at = NOW()
-      WHERE id = ?`,
-    [resolved?.key ?? null, resolved?.source ?? 'none', localId],
-  );
+  await writeTrailerCache(mediaType, localId, resolved?.key ?? null, resolved?.source ?? 'none');
 
   return resolved ? { key: resolved.key, site: 'YouTube', name: title } : null;
 }

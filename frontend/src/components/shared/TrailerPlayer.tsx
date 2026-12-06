@@ -4,7 +4,7 @@ import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Colors, FontFamily, LetterSpacing, Radius } from '@/src/lib/colors';
-import { useTitleTrailer } from '@/src/hooks/useTitleTrailer';
+import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
 import type { MediaType } from '@/src/types/lists.types';
 
 interface TrailerPlayerProps {

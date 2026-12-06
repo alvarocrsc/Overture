@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { Colors, FontFamily, Spacing } from '@/src/lib/colors';
 
 export type FilterType = 'media' | 'cast' | 'members' | 'lists' | 'all';
@@ -22,7 +22,7 @@ interface Props {
   onSelect: (filter: FilterType) => void;
 }
 
-export default function FilterPills({ selected, onSelect }: Props) {
+export default function FilterPills({ selected, onSelect }: Props): React.JSX.Element {
   return (
     <ScrollView
       horizontal

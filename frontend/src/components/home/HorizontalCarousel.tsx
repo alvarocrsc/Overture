@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, StyleSheet, ViewStyle } from 'react-native';
+import type { ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Spacing } from '@/src/lib/colors';
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
  * Horizontal scrollable container for card carousels on the Home screen.
  * Applies standard left screen padding so cards align with section headers.
  */
-export default function HorizontalCarousel({ children, contentStyle }: Props) {
+export default function HorizontalCarousel({ children, contentStyle }: Props): React.JSX.Element {
   return (
     <ScrollView
       horizontal

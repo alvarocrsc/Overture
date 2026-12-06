@@ -2,11 +2,11 @@ import { useCallback } from 'react';
 import {
   Dimensions,
   FlatList,
-  Image,
   Pressable,
   StyleSheet,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import type { ListRenderItem } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { backdropUrl } from '@/src/lib/tmdb';
@@ -62,7 +62,7 @@ export function BackdropCarousel({
             <Image
               source={{ uri }}
               style={styles.image}
-              resizeMode="cover"
+              contentFit="cover"
             />
           ) : (
             <View style={styles.imageFallback} />

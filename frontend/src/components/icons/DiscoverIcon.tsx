@@ -6,7 +6,7 @@ interface Props {
   color?: string;
 }
 
-export default function DiscoverIcon({ size = 23, color = '#FFFFFF' }: Props) {
+export default function DiscoverIcon({ size = 23, color = '#FFFFFF' }: Props): React.JSX.Element {
   return (
     <Svg width={size} height={size} viewBox="0 0 23 23" fill="none">
       <Path

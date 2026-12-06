@@ -1,4 +1,4 @@
-import type { WatchlistItemRow } from '@/src/hooks/useWatchlist';
+import type { WatchlistItemRow } from '@/src/hooks/use-watchlist';
 import type { MediaType, NormalizedListItem } from '@/src/types/lists.types';
 
 /**

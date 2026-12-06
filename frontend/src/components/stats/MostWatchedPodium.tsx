@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import DotGrid from './DotGrid';
 import type { MostWatchedPerson } from '@/src/types/stats.types';

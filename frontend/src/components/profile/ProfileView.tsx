@@ -16,21 +16,21 @@ import RecentActivityRow from '@/src/components/profile/RecentActivityRow';
 import RatingDistributionChart from '@/src/components/profile/RatingDistributionChart';
 import MediaGrid from '@/src/components/profile/MediaGrid';
 
-import { useFollowActions } from '@/src/hooks/useFollowActions';
-import { useProfile, useMyProfile } from '@/src/hooks/useProfile';
-import { useUserFavorites } from '@/src/hooks/useUserFavorites';
-import { useRecentActivity } from '@/src/hooks/useRecentActivity';
-import { useRatingDistribution } from '@/src/hooks/useRatingDistribution';
+import { useFollowActions } from '@/src/hooks/use-follow-actions';
+import { useProfile, useMyProfile } from '@/src/hooks/use-profile';
+import { useUserFavorites } from '@/src/hooks/use-user-favorites';
+import { useRecentActivity } from '@/src/hooks/use-recent-activity';
+import { useRatingDistribution } from '@/src/hooks/use-rating-distribution';
 import {
   useUpdateFavorites,
   type FavoriteInput,
-} from '@/src/hooks/useUpdateFavorites';
-import { useUploadAvatar } from '@/src/hooks/useUploadAvatar';
+} from '@/src/hooks/use-update-favorites';
+import { useUploadAvatar } from '@/src/hooks/use-upload-avatar';
 import { useAuth } from '@/src/context/AuthContext';
 import { useOverlayNavigator } from '@/src/context/OverlayNavigatorContext';
 
 import type { UserProfile, UserFavorite } from '@/src/types/profile.types';
-import type { FilmResult } from '@/src/hooks/useFilms';
+import type { FilmResult } from '@/src/hooks/use-films';
 
 interface ProfileViewProps {
   isOwnProfile: boolean;
@@ -148,9 +148,8 @@ export default function ProfileView({
    * own profile (the banner only wires this when `isOwnProfile` is true).
    */
   const handleAvatarPress = async (): Promise<void> => {
-    const { status } =
-      await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
+    const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!granted) {
       Alert.alert(
         'Permission required',
         'Please allow access to your photo library to change your profile picture.',

@@ -37,7 +37,7 @@ export default function ListDetailScreen(): React.JSX.Element {
 
   const insets = useSafeAreaInsets();
   const listQ = useListDetail(listId);
-  const like = useLikeList(listId ?? 0);
+  const { toggle: toggleLike } = useLikeList(listId ?? 0);
 
   const [viewMode, setViewMode] = useState<ListViewMode>('posters');
 
@@ -70,7 +70,7 @@ export default function ListDetailScreen(): React.JSX.Element {
         <ListHeader
           list={list}
           items={items}
-          onLikePress={() => like.toggle(list.is_liked === 1)}
+          onLikePress={() => toggleLike(list.is_liked === 1)}
           // TODO(list-comments): open the list comments screen when it ships.
           onCommentPress={() => undefined}
           // TODO(list-share): wire up native share when implemented.
@@ -86,9 +86,7 @@ export default function ListDetailScreen(): React.JSX.Element {
         />
       </View>
     );
-    // `like` is stable enough for this memo; re-run on the values that matter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, items, viewMode]);
+  }, [list, items, viewMode, toggleLike]);
 
   if (listId == null) {
     return (

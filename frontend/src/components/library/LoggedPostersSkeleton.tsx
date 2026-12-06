@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { GAP, SCREEN_PADDING, usePosterCellSize } from './posterGridLayout';
+import { GAP, SCREEN_PADDING, usePosterCellSize } from './poster-grid-layout';
 
 const SKELETON_BG = '#1a1a1a';
 

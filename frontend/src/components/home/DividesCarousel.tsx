@@ -8,11 +8,11 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { runOnJS } from 'react-native-worklets';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import DividesCard from './DividesCard';
 import { posterUrl } from '@/src/lib/tmdb';
-import type { DividesRow } from '@/src/hooks/useDivides';
+import type { DividesRow } from '@/src/hooks/use-divides';
 
 const CARD_WIDTH = 250;      
 const CARD_HEIGHT = 169;     
@@ -29,7 +29,6 @@ const PEEK_2_HEIGHT_REST = 135;
 
 const PEEK_CARD_WIDTH_REST = POSTER_WIDTH;
 
-const SWIPE_THRESHOLD = 50;
 const CARD_BORDER_RADIUS = 10;
 const ANIMATION_DURATION = 340;
 interface DividesCarouselProps {
@@ -82,7 +81,7 @@ export function DividesCarousel({ items }: DividesCarouselProps): React.JSX.Elem
       .map((it) => posterUrl(it.poster_path, 'w500'))
       .filter((u): u is string => Boolean(u));
     if (urls.length > 0) {
-      Image.prefetch(urls, 'memory-disk');
+      void Image.prefetch(urls, 'memory-disk');
     }
   }, [items]);
 
@@ -94,7 +93,7 @@ export function DividesCarousel({ items }: DividesCarouselProps): React.JSX.Elem
   const tapGesture = Gesture.Tap().onEnd(() => {
     progress.value = withTiming(1, { duration: ANIMATION_DURATION }, (finished) => {
       if (finished) {
-        runOnJS(commitAdvance)();
+        scheduleOnRN(commitAdvance);
       }
     });
   });

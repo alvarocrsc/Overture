@@ -20,7 +20,7 @@ export default function ListSearchItem({
   onPress,
   onSavePress,
   onRemove,
-}: Props) {
+}: Props): React.JSX.Element {
   const cells: (string | null)[] = [...item.posterPaths];
   while (cells.length < 6) cells.push(null);
 

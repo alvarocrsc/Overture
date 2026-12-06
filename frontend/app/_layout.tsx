@@ -1,8 +1,10 @@
+import type React from 'react';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { StyleSheet } from 'react-native';
 import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -17,7 +19,7 @@ import {
   Geist_900Black,
 } from '@expo-google-fonts/geist';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { useColorScheme } from '@/components/use-color-scheme';
 import AuthProvider from '@/src/context/AuthContext';
 import ImportProvider from '@/src/context/ImportContext';
 import { OverlayNavigatorProvider } from '@/src/context/OverlayNavigatorContext';
@@ -37,11 +39,11 @@ export const unstable_settings = {
 };
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
+export default function RootLayout(): React.JSX.Element | null {
   const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    SpaceMono: require<number>('../assets/fonts/SpaceMono-Regular.ttf'),
     Geist_300Light,
     Geist_400Regular,
     Geist_500Medium,
@@ -58,7 +60,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (loaded) {
-      SplashScreen.hideAsync();
+      void SplashScreen.hideAsync();
     }
   }, [loaded]);
 
@@ -73,7 +75,7 @@ function RootLayoutNav() {
   const colorScheme = useColorScheme();
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={styles.root}>
       <QueryClientProvider client={queryClient}>
         <KeyboardProvider>
           <AuthProvider>
@@ -112,3 +114,9 @@ function RootLayoutNav() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});

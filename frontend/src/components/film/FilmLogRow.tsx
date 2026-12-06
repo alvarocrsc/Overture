@@ -28,7 +28,7 @@ function countWord(n: number): string {
 
 function countToText(n: number): string {
   const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-  return n < words.length ? words[n]! : String(n);
+  return n < words.length ? words[n] : String(n);
 }
 
 export default function FilmLogRow({

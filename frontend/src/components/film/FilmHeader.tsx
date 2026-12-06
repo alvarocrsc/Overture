@@ -1,12 +1,11 @@
 import React, { useMemo } from 'react';
 import {
-  ImageBackground,
-  Image,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -65,13 +64,14 @@ export default function FilmHeader({
   return (
     <View style={styles.container}>
       {backdropUri ? (
-        <ImageBackground source={{ uri: backdropUri }} style={styles.backdrop}>
+        <View style={styles.backdrop}>
+          <Image source={{ uri: backdropUri }} style={StyleSheet.absoluteFill} />
           <LinearGradient
             colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0)', Colors.background]}
             locations={[0, 0.5, 1]}
             style={StyleSheet.absoluteFill}
           />
-        </ImageBackground>
+        </View>
       ) : (
         <View style={[styles.backdrop, styles.backdropFallback]} />
       )}
@@ -109,7 +109,7 @@ export default function FilmHeader({
         <Image
           source={{ uri: logoUri }}
           style={styles.logo}
-          resizeMode="contain"
+          contentFit="contain"
         />
       ) : (
         <Text style={styles.fallbackTitle} numberOfLines={2}>

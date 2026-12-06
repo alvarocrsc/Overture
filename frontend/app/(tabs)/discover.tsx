@@ -16,7 +16,7 @@ import DiscoverSearchBar from '@/src/components/discover/DiscoverSearchBar';
 import SuggestionGrid from '@/src/components/discover/SuggestionGrid';
 import TrendingCarousel from '@/src/components/discover/TrendingCarousel';
 import type { TrendingFilm } from '@/src/components/discover/TrendingCard';
-import { useTrending } from '@/src/hooks/useTrending';
+import { useTrending } from '@/src/hooks/use-trending';
 
 /**
  * Discover screen — entry point for finding new content. Top section hosts
@@ -24,7 +24,7 @@ import { useTrending } from '@/src/hooks/useTrending';
  * cards; below that is a horizontally-scrolling "Trending this week"
  * carousel sourced from TMDB via the backend.
  */
-export default function DiscoverScreen() {
+export default function DiscoverScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { data: trendingRaw, isLoading: trendingLoading } = useTrending('films');
 
@@ -55,10 +55,6 @@ export default function DiscoverScreen() {
     tmdb_rating: f.tmdb_rating,
     director: null,
   }));
-
-  const suggestionPosters = trendingFilms
-    .map((f) => f.poster_path)
-    .filter((p): p is string => Boolean(p));
 
   return (
     <View style={styles.screen}>
@@ -97,7 +93,7 @@ export default function DiscoverScreen() {
             titleAccent="suggestions"
             subtitle="A few films we think you'll like"
           />
-          <SuggestionGrid posterPaths={suggestionPosters} />
+          <SuggestionGrid />
         </View>
 
         {/* ── Trending this week ── */}

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { requireAuthUserId } from '../middleware/auth';
 import * as ratingsService from '../services/ratings.service';
 import { AppError } from '../utils/app-error';
 import { createRatingSchema, updateRatingSchema } from '../validators/rating.validators';
@@ -20,7 +21,7 @@ function parseId(value: string, label: string): number {
 export async function createRating(req: Request, res: Response): Promise<void> {
   const data = createRatingSchema.parse(req.body);
   // req.user is set by verifyAccessToken; non-null guaranteed by middleware.
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const result = await ratingsService.createRating(userId, data);
   res.status(201).json({ data: result, message: 'Logged successfully' });
 }
@@ -29,7 +30,7 @@ export async function createRating(req: Request, res: Response): Promise<void> {
 export async function updateRating(req: Request, res: Response): Promise<void> {
   const ratingId = parseId(String(req.params['id']), 'rating ID');
   const data = updateRatingSchema.parse(req.body);
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const result = await ratingsService.updateRating(ratingId, userId, data);
   res.status(200).json({ data: result, message: 'Log updated' });
 }
@@ -37,14 +38,14 @@ export async function updateRating(req: Request, res: Response): Promise<void> {
 /** DELETE /api/v1/ratings/:id */
 export async function deleteRating(req: Request, res: Response): Promise<void> {
   const ratingId = parseId(String(req.params['id']), 'rating ID');
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   await ratingsService.deleteRating(ratingId, userId);
   res.status(200).json({ message: 'Log deleted' });
 }
 
 /** GET /api/v1/ratings/me/logged */
 export async function getLoggedMembership(req: Request, res: Response): Promise<void> {
-  const userId = req.user!.userId;
+  const userId = requireAuthUserId(req);
   const data = await ratingsService.getLoggedMembership(userId);
   res.status(200).json({ data });
 }
