@@ -1,7 +1,10 @@
+import { fetchUpstreamJson } from '../utils/upstream-fetch';
 import { requireEnv } from './env';
 
 export const TMDB_BASE_URL = requireEnv('TMDB_BASE_URL');
 export const TMDB_API_KEY = requireEnv('TMDB_API_KEY');
+
+const TMDB_TIMEOUT_MS = 10_000;
 
 /**
  * Performs an authenticated GET request to the TMDB API.
@@ -20,13 +23,9 @@ export async function tmdbFetch<T>(
     url.searchParams.set(key, value);
   }
 
-  const response = await fetch(url.toString());
-
-  if (!response.ok) {
-    throw new Error(
-      `TMDB request failed: ${response.status} ${response.statusText} — ${path}`,
-    );
-  }
-
-  return response.json() as Promise<T>;
+  const body = await fetchUpstreamJson(
+    { service: 'TMDB', url, label: path, timeoutMs: TMDB_TIMEOUT_MS },
+    'Not found on TMDB.',
+  );
+  return body as T;
 }

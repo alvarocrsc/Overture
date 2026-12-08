@@ -12,6 +12,7 @@ import { logError } from '../utils/log-error';
 import { createMemoryBudgetQueue } from '../utils/memory-budget-queue';
 import type { QueueTicket } from '../utils/memory-budget-queue';
 import { createRateLimiter } from '../utils/rate-limiter';
+import { fetchUpstream } from '../utils/upstream-fetch';
 import { openZipArchive } from '../utils/zip-archive';
 import type { ZipArchive, ZipReadLimits } from '../utils/zip-archive';
 
@@ -736,10 +737,12 @@ async function resolveFavoriteRef(token: string): Promise<FavoriteFilmRef | null
  * canonical letterboxd.com/film/<slug>/ page), or null if it can't be followed.
  */
 async function expandBoxdLink(shortUrl: string): Promise<string | null> {
-  const res = await fetch(shortUrl, {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(BOXD_LINK_TIMEOUT_MS),
-    headers: { 'User-Agent': IMPORT_USER_AGENT },
+  const res = await fetchUpstream({
+    service: 'boxd.it',
+    url: new URL(shortUrl),
+    label: shortUrl,
+    timeoutMs: BOXD_LINK_TIMEOUT_MS,
+    init: { redirect: 'manual', headers: { 'User-Agent': IMPORT_USER_AGENT } },
   });
   await res.body?.cancel();
   return res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
@@ -850,5 +853,6 @@ async function setStep(jobId: number, step: string): Promise<void> {
 
 /** Extracts a human-readable message from an unknown thrown value. */
 function describeError(err: unknown): string {
+  if (err instanceof AppError) return err.logDetail ?? err.message;
   return err instanceof Error ? err.message : String(err);
 }
