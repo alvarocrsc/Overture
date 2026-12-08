@@ -4,6 +4,7 @@ import checkFile from 'eslint-plugin-check-file';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { configs as tseslintConfigs } from 'typescript-eslint';
 import overture, {
+  errorResponseRestrictions,
   syntaxRestrictions,
   typescriptRules,
   uploadRestrictions,
@@ -24,6 +25,16 @@ const restrictedImports = [
   },
 ];
 
+const restrictedGlobals = [
+  {
+    name: 'fetch',
+    message:
+      'Call external services through fetchUpstream or fetchUpstreamJson from src/utils/upstream-fetch.ts: they apply a timeout and turn upstream failures into AppError 404 or 502.',
+  },
+];
+
+const upstreamFetchModule = 'src/utils/upstream-fetch.ts';
+
 const zipArchiveModule = 'src/utils/zip-archive.ts';
 
 const admZipRestriction = {
@@ -31,7 +42,11 @@ const admZipRestriction = {
   message: `Only ${zipArchiveModule} may import adm-zip. Open uploaded ZIPs with openZipArchive(filePath, limits) and read entries with readText(entryPath): it size-checks every entry before inflating.`,
 };
 
-const backendSyntaxRestrictions = [...syntaxRestrictions, ...uploadRestrictions];
+const backendSyntaxRestrictions = [
+  ...syntaxRestrictions,
+  ...uploadRestrictions,
+  ...errorResponseRestrictions,
+];
 
 const controllerRestrictions = [
   {
@@ -69,9 +84,12 @@ export default defineConfig([
       'overture/sql-limit-integer': 'error',
       'overture/sql-update-assign-if-sent': 'error',
       'overture/sql-import-job-status-guard': 'error',
+      'overture/sql-rating-threshold-param': 'error',
+      'overture/express-hide-powered-by': 'error',
       'overture/no-unchecked-zip-read': 'error',
       '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
       'no-restricted-syntax': ['error', ...backendSyntaxRestrictions],
+      'no-restricted-globals': ['error', ...restrictedGlobals],
       '@typescript-eslint/no-restricted-imports': [
         'error',
         { paths: [...restrictedImports, admZipRestriction] },
@@ -92,6 +110,10 @@ export default defineConfig([
   {
     files: [zipArchiveModule],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: restrictedImports }] },
+  },
+  {
+    files: [upstreamFetchModule],
+    rules: { 'no-restricted-globals': 'off' },
   },
   {
     files: ['src/utils/log-error.ts'],

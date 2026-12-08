@@ -49,6 +49,15 @@ export const apiErrorMessageRestrictions = [
   },
 ];
 
+export const errorResponseRestrictions = [
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(json|send)$/][callee.object.callee.property.name='status'][callee.object.arguments.0.value=500] MemberExpression[property.name='message']",
+    message:
+      "Answer an unexpected error with the generic 500 body { error: 'An unexpected error occurred' }; its real message stays in the logError output. Only AppError messages are written for clients.",
+  },
+];
+
 export const typescriptRules = {
   '@typescript-eslint/no-explicit-any': 'error',
   '@typescript-eslint/no-non-null-assertion': 'error',

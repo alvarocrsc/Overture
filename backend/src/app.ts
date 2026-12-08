@@ -20,6 +20,7 @@ import episodeRatingsRoutes from './routes/episode-ratings.routes';
 import { errorHandler } from './middleware/error-handler';
 
 const app = express();
+app.disable('x-powered-by');
 
 // ─── Core Middleware ────────────────────────────────────────────────────────
 

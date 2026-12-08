@@ -657,9 +657,7 @@ export interface DividesRow {
   best_rating: number;
   /** best_rating - worst_rating. */
   rating_spread: number;
-  /** Fraction of followed users who rated it >= 3.5 (0–1). */
   positive_percent: number;
-  /** Fraction of followed users who rated it <= 2.5 (0–1). */
   negative_percent: number;
   /** Username of the followed user who gave the lowest rating. */
   worst_username: string;
@@ -690,6 +688,10 @@ interface DividesExtremeRaterRow {
   worst_rank: number;
 }
 
+const DIVIDES_POSITIVE_MIN_RATING = 7;
+const DIVIDES_NEGATIVE_MAX_RATING = 5;
+const DIVIDES_MIN_RATING_SPREAD = 3;
+
 function fetchFilmDivides(viewerId: number, limit: number): Promise<DividesAggregateRow[]> {
   return query<DividesAggregateRow>(
     `SELECT
@@ -700,8 +702,8 @@ function fetchFilmDivides(viewerId: number, limit: number): Promise<DividesAggre
        COUNT(DISTINCT r.user_id)                             AS friend_count,
        MIN(r.value)                                          AS worst_rating,
        MAX(r.value)                                          AS best_rating,
-       SUM(CASE WHEN r.value >= 3.5 THEN 1 ELSE 0 END)       AS positive_count,
-       SUM(CASE WHEN r.value <= 2.5 THEN 1 ELSE 0 END)       AS negative_count
+       SUM(CASE WHEN r.value >= ? THEN 1 ELSE 0 END)         AS positive_count,
+       SUM(CASE WHEN r.value <= ? THEN 1 ELSE 0 END)         AS negative_count
      FROM ratings r
      JOIN films c ON c.id = r.film_id
      WHERE r.film_id IS NOT NULL
@@ -709,10 +711,16 @@ function fetchFilmDivides(viewerId: number, limit: number): Promise<DividesAggre
          SELECT following_id FROM follows WHERE follower_id = ?
        )
      GROUP BY c.id, c.tmdb_id, c.title, c.poster_path
-     HAVING friend_count >= 2 AND (MAX(r.value) - MIN(r.value)) >= 1.5
+     HAVING friend_count >= 2 AND (MAX(r.value) - MIN(r.value)) >= ?
      ORDER BY (MAX(r.value) - MIN(r.value)) DESC, friend_count DESC
      LIMIT ?`,
-    [viewerId, sqlInteger(limit)],
+    [
+      DIVIDES_POSITIVE_MIN_RATING,
+      DIVIDES_NEGATIVE_MAX_RATING,
+      viewerId,
+      DIVIDES_MIN_RATING_SPREAD,
+      sqlInteger(limit),
+    ],
   );
 }
 
@@ -726,8 +734,8 @@ function fetchSeriesDivides(viewerId: number, limit: number): Promise<DividesAgg
        COUNT(DISTINCT r.user_id)                             AS friend_count,
        MIN(r.value)                                          AS worst_rating,
        MAX(r.value)                                          AS best_rating,
-       SUM(CASE WHEN r.value >= 3.5 THEN 1 ELSE 0 END)       AS positive_count,
-       SUM(CASE WHEN r.value <= 2.5 THEN 1 ELSE 0 END)       AS negative_count
+       SUM(CASE WHEN r.value >= ? THEN 1 ELSE 0 END)         AS positive_count,
+       SUM(CASE WHEN r.value <= ? THEN 1 ELSE 0 END)         AS negative_count
      FROM ratings r
      JOIN series c ON c.id = r.series_id
      WHERE r.series_id IS NOT NULL
@@ -735,10 +743,16 @@ function fetchSeriesDivides(viewerId: number, limit: number): Promise<DividesAgg
          SELECT following_id FROM follows WHERE follower_id = ?
        )
      GROUP BY c.id, c.tmdb_id, c.title, c.poster_path
-     HAVING friend_count >= 2 AND (MAX(r.value) - MIN(r.value)) >= 1.5
+     HAVING friend_count >= 2 AND (MAX(r.value) - MIN(r.value)) >= ?
      ORDER BY (MAX(r.value) - MIN(r.value)) DESC, friend_count DESC
      LIMIT ?`,
-    [viewerId, sqlInteger(limit)],
+    [
+      DIVIDES_POSITIVE_MIN_RATING,
+      DIVIDES_NEGATIVE_MAX_RATING,
+      viewerId,
+      DIVIDES_MIN_RATING_SPREAD,
+      sqlInteger(limit),
+    ],
   );
 }
 
@@ -791,10 +805,6 @@ function fetchSeriesExtremeRaters(viewerId: number, seriesIds: number[]): Promis
 /**
  * Returns films or series whose ratings have the highest spread among the
  * viewer's followed users. Powers the Home → Divides Your Friends carousel.
- *
- * Selection criteria: at least 2 followed users rated the title, and the
- * spread between best and worst rating is at least 1.5 stars. Results are
- * ordered by spread (desc) then friend count (desc).
  *
  * @param viewerId The currently authenticated user.
  * @param type     'film' for film ratings, 'series' for series ratings.

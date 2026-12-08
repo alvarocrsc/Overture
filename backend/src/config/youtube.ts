@@ -1,7 +1,10 @@
+import { fetchUpstream, fetchUpstreamJson, readUpstreamJson } from '../utils/upstream-fetch';
+import type { UpstreamRequest } from '../utils/upstream-fetch';
 import { requireEnv } from './env';
 
 const YOUTUBE_BASE_URL = 'https://www.googleapis.com/youtube/v3';
 const YOUTUBE_API_KEY = requireEnv('YOUTUBE_API_KEY');
+const YOUTUBE_TIMEOUT_MS = 10_000;
 
 interface YoutubeSearchResult {
   items: Array<{
@@ -30,13 +33,13 @@ export async function youtubeSearch(searchQuery: string): Promise<YoutubeSearchR
     q: searchQuery,
   });
 
-  const response = await fetch(`${YOUTUBE_BASE_URL}/search?${params.toString()}`);
-
-  if (!response.ok) {
-    throw new Error(`YouTube API error: ${response.status}`);
-  }
-
-  return response.json() as Promise<YoutubeSearchResult>;
+  const body = await fetchUpstreamJson({
+    service: 'YouTube',
+    url: new URL(`${YOUTUBE_BASE_URL}/search?${params.toString()}`),
+    label: 'search',
+    timeoutMs: YOUTUBE_TIMEOUT_MS,
+  });
+  return body as YoutubeSearchResult;
 }
 
 /**
@@ -55,10 +58,16 @@ export async function youtubeVideoDetails(
     id: videoId,
   });
 
-  const response = await fetch(`${YOUTUBE_BASE_URL}/videos?${params.toString()}`);
+  const request: UpstreamRequest = {
+    service: 'YouTube',
+    url: new URL(`${YOUTUBE_BASE_URL}/videos?${params.toString()}`),
+    label: 'videos',
+    timeoutMs: YOUTUBE_TIMEOUT_MS,
+  };
+  const response = await fetchUpstream(request);
   if (!response.ok) return null;
 
-  const data = (await response.json()) as {
+  const data = (await readUpstreamJson(request, response)) as {
     items: Array<{ contentDetails: { duration: string } }>;
   };
   const iso = data.items[0]?.contentDetails.duration;
