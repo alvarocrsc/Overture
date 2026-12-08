@@ -23,9 +23,10 @@ export function errorHandler(
   // next is required for Express to recognise this as an error handler
   _next: NextFunction,
 ): void {
-  logError('Request failed', err);
-
   if (err instanceof AppError) {
+    if (err.statusCode >= 500) {
+      logError(`Request failed with ${err.statusCode}:`, err.logDetail ?? err.message);
+    }
     res.status(err.statusCode).json({ error: err.message });
     return;
   }
@@ -50,10 +51,23 @@ export function errorHandler(
     return;
   }
 
-  if (err instanceof Error) {
-    res.status(500).json({ error: err.message });
+  if (isExposedClientError(err)) {
+    res.status(err.status).json({ error: err.message });
     return;
   }
 
+  logError('Request failed', err);
   res.status(500).json({ error: 'An unexpected error occurred' });
+}
+
+function isExposedClientError(err: unknown): err is Error & { status: number } {
+  return (
+    err instanceof Error &&
+    'expose' in err &&
+    err.expose === true &&
+    'status' in err &&
+    typeof err.status === 'number' &&
+    err.status >= 400 &&
+    err.status < 500
+  );
 }
