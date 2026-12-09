@@ -15,6 +15,7 @@ export {
   syntaxRestrictions,
   typescriptRules,
   uploadRestrictions,
+  utcDateRestrictions,
 } from './shared.mjs';
 
 const plugin = {

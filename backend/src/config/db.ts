@@ -23,6 +23,9 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+  // mysql2 converts DATETIME and TIMESTAMP values with the process's timezone
+  // unless told otherwise, and the MySQL session runs in UTC.
+  timezone: 'Z',
 });
 
 export type Transaction = PoolConnection;
@@ -33,7 +36,6 @@ type SqlParam =
   | boolean
   | null
   | Buffer
-  | Date
   | SqlParam[]
   | { [key: string]: SqlParam };
 

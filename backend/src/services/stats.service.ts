@@ -124,73 +124,38 @@ export function resolvePeriod(raw: string | undefined): StatsPeriod {
   return 'all';
 }
 
-/**
-/**
- * Formats a Date as a local-timezone YYYY-MM-DD string.
- * Using toISOString() always gives the UTC date, which mismatches the local
- * dates returned by MySQL's DATE() function when the server is not in UTC.
- */
-function toLocalDateString(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+// Activity dates come from the MySQL session, which runs in UTC, so today and
+// every day step are counted in UTC calendar days too.
+function toUtcDateString(d: Date): string {
+  return d.toISOString().slice(0, 10);
 }
 
-/**
- * Computes current streak, longest streak, and last-7-days activity from
- * a sorted (DESC) list of distinct activity dates.
- * @param dates - ISO date strings (YYYY-MM-DD) ordered most-recent first.
- * @returns Streak data object.
- */
-function computeStreak(dates: string[]): StreakData {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+function shiftDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return toUtcDateString(d);
+}
 
+function computeStreak(dates: string[]): StreakData {
+  const today = toUtcDateString(new Date());
   const dateSet = new Set(dates);
 
-  // last_7_days: index 0 = today, index 6 = 6 days ago
-  const last7: boolean[] = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    last7.push(dateSet.has(toLocalDateString(d)));
-  }
+  const last7 = Array.from({ length: 7 }, (_, i) => dateSet.has(shiftDays(today, -i)));
 
-  // Current streak: consecutive days ending today or yesterday
+  const streakEnd = dateSet.has(today) ? today : shiftDays(today, -1);
   let current = 0;
-  const startOffset = dateSet.has(toLocalDateString(today)) ? 0 : 1;
-  const startDate = new Date(today);
-  startDate.setDate(startDate.getDate() - startOffset);
-
-  for (let i = 0; i < dates.length; i++) {
-    const expected = new Date(startDate);
-    expected.setDate(expected.getDate() - i);
-    if (dates[i] === toLocalDateString(expected)) {
-      current++;
-    } else {
-      break;
-    }
+  while (current < dates.length && dates[current] === shiftDays(streakEnd, -current)) {
+    current++;
   }
 
-  // Longest streak across all dates (already sorted DESC — reverse to ASC)
   const asc = [...dates].reverse();
   let longest = 0;
   let run = 0;
-  for (let i = 0; i < asc.length; i++) {
-    if (i === 0) {
-      run = 1;
-    } else {
-      const prev = new Date(asc[i - 1]);
-      prev.setDate(prev.getDate() + 1);
-      if (asc[i] === toLocalDateString(prev)) {
-        run++;
-      } else {
-        run = 1;
-      }
-    }
-    if (run > longest) longest = run;
-  }
+  asc.forEach((date, i) => {
+    const previous = asc[i - 1];
+    run = previous !== undefined && date === shiftDays(previous, 1) ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  });
 
   return { current, longest, last_7_days: last7 };
 }

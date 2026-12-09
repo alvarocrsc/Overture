@@ -8,6 +8,7 @@ import overture, {
   syntaxRestrictions,
   typescriptRules,
   uploadRestrictions,
+  utcDateRestrictions,
 } from '../tooling/eslint-plugin-overture/index.mjs';
 
 const restrictedImports = [
@@ -46,6 +47,7 @@ const backendSyntaxRestrictions = [
   ...syntaxRestrictions,
   ...uploadRestrictions,
   ...errorResponseRestrictions,
+  ...utcDateRestrictions,
 ];
 
 const controllerRestrictions = [
