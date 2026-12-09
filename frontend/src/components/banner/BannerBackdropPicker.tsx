@@ -1,21 +1,18 @@
 import React, { useCallback } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import BannerBackdropTile from '@/src/components/banner/BannerBackdropTile';
 import BannerEmptyMessage from '@/src/components/banner/BannerEmptyMessage';
 import BannerGrid from '@/src/components/banner/BannerGrid';
-import { GRID_GAP, PICKER_HEADER_GAP, REMOVE_BUTTON_SIZE, useBannerLayout } from '@/src/components/banner/banner-layout';
-import ChevronBackIcon from '@/src/components/icons/ChevronBackIcon';
-import GlassIconButton from '@/src/components/shared/GlassIconButton';
+import { useBannerLayout } from '@/src/components/banner/banner-layout';
 import { useTitleBackdrops } from '@/src/hooks/use-backdrop-options';
 import { getApiErrorMessage } from '@/src/lib/api';
-import { Colors, FontFamily, FontSize, LetterSpacing } from '@/src/lib/colors';
+import { Colors } from '@/src/lib/colors';
 import type { BannerBackdrop, PickedTitle } from '@/src/types/profile.types';
 
 interface BannerBackdropPickerProps {
   title: PickedTitle;
   selectedFilePath: string | null;
-  onBack: () => void;
   onSelect: (backdrop: BannerBackdrop) => void;
 }
 
@@ -28,7 +25,6 @@ function backdropKey(backdrop: BannerBackdrop): string {
 export default function BannerBackdropPicker({
   title,
   selectedFilePath,
-  onBack,
   onSelect,
 }: BannerBackdropPickerProps): React.JSX.Element {
   const { tileWidth, tileHeight } = useBannerLayout();
@@ -59,14 +55,6 @@ export default function BannerBackdropPicker({
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <GlassIconButton size={REMOVE_BUTTON_SIZE} onPress={onBack} accessibilityLabel="Back to titles">
-          <ChevronBackIcon size={REMOVE_BUTTON_SIZE} />
-        </GlassIconButton>
-        <Text style={styles.title} numberOfLines={1}>
-          {title.title}
-        </Text>
-      </View>
       <BannerGrid
         items={backdrops}
         keyOf={backdropKey}
@@ -82,20 +70,5 @@ const styles = StyleSheet.create({
   root: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: Colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: PICKER_HEADER_GAP,
-    paddingTop: GRID_GAP,
-    paddingHorizontal: GRID_GAP,
-  },
-  title: {
-    flexShrink: 1,
-    fontFamily: FontFamily.semiBold,
-    fontSize: FontSize.small,
-    color: Colors.white,
-    letterSpacing: LetterSpacing.snug,
-    includeFontPadding: false,
   },
 });

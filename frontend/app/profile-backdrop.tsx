@@ -51,7 +51,7 @@ export default function ProfileBackdropScreen(): React.JSX.Element {
   }, []);
 
   const search = useBannerSearch(resetToTopRated);
-  const { handleSearchChange, showPickedTitle, restoreTextBeforePick } = search;
+  const { handleSearchChange, showPickedTitle } = search;
   const banner = useBannerDraft(showSaveError);
   const { placeBackdrop } = banner;
   const optionsQ = useBackdropOptions(search.debouncedQuery);
@@ -76,16 +76,11 @@ export default function ProfileBackdropScreen(): React.JSX.Element {
   const handleTitlePress = useCallback(
     (option: BackdropOption): void => {
       Keyboard.dismiss();
-      setSelectedTitle({ mediaType: option.media_type, tmdbId: option.tmdb_id, title: option.title });
+      setSelectedTitle({ mediaType: option.media_type, tmdbId: option.tmdb_id });
       showPickedTitle(option.title);
     },
     [showPickedTitle],
   );
-
-  const handlePickerBack = useCallback((): void => {
-    setSelectedTitle(null);
-    restoreTextBeforePick();
-  }, [restoreTextBeforePick]);
 
   const handleBackdropSelect = useCallback(
     (backdrop: BannerBackdrop): void => {
@@ -104,13 +99,14 @@ export default function ProfileBackdropScreen(): React.JSX.Element {
     (option: BackdropOption): React.ReactElement => (
       <BannerTitleTile
         option={option}
+        backdropPath={tileBackdropPath(option, visitSeed)}
         width={tileWidth}
         height={tileHeight}
         scale={tileScale}
         onPress={handleTitlePress}
       />
     ),
-    [handleTitlePress, tileHeight, tileScale, tileWidth],
+    [handleTitlePress, tileHeight, tileScale, tileWidth, visitSeed],
   );
 
   const emptyTitles = (
@@ -167,7 +163,6 @@ export default function ProfileBackdropScreen(): React.JSX.Element {
           <BannerBackdropPicker
             title={selectedTitle}
             selectedFilePath={banner.editorDraft?.backdrop.filePath ?? null}
-            onBack={handlePickerBack}
             onSelect={handleBackdropSelect}
           />
         ) : null}

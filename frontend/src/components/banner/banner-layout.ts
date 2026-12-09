@@ -24,7 +24,6 @@ export const PINNED_BOTTOM_GAP = 7;
 
 export const GRID_GAP = 7;
 export const TILE_LOGO_INSET = 10;
-export const PICKER_HEADER_GAP = 10;
 
 const EDITOR_FIGMA_WIDTH = 360;
 const EDITOR_FIGMA_HEIGHT = 190;
