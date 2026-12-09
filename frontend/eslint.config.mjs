@@ -116,6 +116,15 @@ export default defineConfig([
         'error',
         { name: 'fetch', message: 'Send requests through the axios instance in src/lib/api.ts.' },
       ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Math',
+          property: 'random',
+          message:
+            'Random visuals must stay stable for the whole visit: pick with seededPick(items, visitSeed, key) from src/utils/seeded-pick.utils.ts, seeding once per screen with useState(Date.now). Math.random() in render reshuffles on every re-render, recycle and refetch.',
+        },
+      ],
       'check-file/filename-naming-convention': [
         'error',
         {
@@ -134,7 +143,7 @@ export default defineConfig([
     files: ['src/lib/api.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: nativeApiRestrictions }],
-      'no-restricted-syntax': ['error', ...syntaxRestrictions],
+      'no-restricted-syntax': ['error', ...syntaxRestrictions, ...imageLanguageRestrictions],
     },
   },
   {

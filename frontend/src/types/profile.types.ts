@@ -37,7 +37,6 @@ export interface BannerSource {
 export interface PickedTitle {
   mediaType: MediaType;
   tmdbId: number;
-  title: string;
 }
 
 export interface BannerDraft {
@@ -83,6 +82,7 @@ export interface BackdropOption {
   rating: number | null;
   logo_path: string | null;
   logo_aspect_ratio: number | null;
+  backdrop_candidates: string[];
 }
 
 export interface UserFavorite {

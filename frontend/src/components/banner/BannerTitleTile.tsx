@@ -14,6 +14,7 @@ const FALLBACK_TITLE_LINES = 2;
 
 interface BannerTitleTileProps {
   option: BackdropOption;
+  backdropPath: string;
   width: number;
   height: number;
   scale: number;
@@ -49,7 +50,14 @@ function TileLogo({ option, scale }: TileLogoProps): React.JSX.Element {
   );
 }
 
-function BannerTitleTile({ option, width, height, scale, onPress }: BannerTitleTileProps): React.JSX.Element {
+function BannerTitleTile({
+  option,
+  backdropPath,
+  width,
+  height,
+  scale,
+  onPress,
+}: BannerTitleTileProps): React.JSX.Element {
   return (
     <Pressable
       onPress={() => onPress(option)}
@@ -58,7 +66,7 @@ function BannerTitleTile({ option, width, height, scale, onPress }: BannerTitleT
       style={({ pressed }) => [styles.tile, { width, height }, pressed && styles.pressed]}
     >
       <Image
-        source={{ uri: backdropUrlFromPath(option.backdrop_path, 'w780') }}
+        source={{ uri: backdropUrlFromPath(backdropPath, 'w780') }}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         transition={TILE_FADE_MS}

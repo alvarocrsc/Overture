@@ -21,12 +21,17 @@ import { useBannerDraft } from '@/src/hooks/use-banner-draft';
 import { useBannerSearch } from '@/src/hooks/use-banner-search';
 import { getApiErrorMessage } from '@/src/lib/api';
 import { Colors } from '@/src/lib/colors';
+import { seededPick } from '@/src/utils/seeded-pick.utils';
 import type { BackdropOption, BannerBackdrop, PickedTitle } from '@/src/types/profile.types';
 
 const NO_OPTIONS: readonly BackdropOption[] = [];
 
 function titleKey(option: BackdropOption): string {
   return `${option.media_type}-${option.tmdb_id}`;
+}
+
+function tileBackdropPath(option: BackdropOption, visitSeed: number): string {
+  return seededPick(option.backdrop_candidates, visitSeed, titleKey(option)) ?? option.backdrop_path;
 }
 
 function showSaveError(error: Error): void {
@@ -37,6 +42,7 @@ export default function ProfileBackdropScreen(): React.JSX.Element {
   const navigation = useNavigation();
   const { searchSideMargin, tileWidth, tileHeight, tileScale } = useBannerLayout();
   const gridRef = useRef<FlatList<BackdropOption>>(null);
+  const [visitSeed] = useState(Date.now);
   const [selectedTitle, setSelectedTitle] = useState<PickedTitle | null>(null);
 
   const resetToTopRated = useCallback((): void => {
