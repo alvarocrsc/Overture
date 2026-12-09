@@ -58,6 +58,15 @@ export const errorResponseRestrictions = [
   },
 ];
 
+export const utcDateRestrictions = [
+  {
+    selector:
+      'CallExpression[callee.property.name=/^(get|set)(FullYear|Year|Month|Date|Day|Hours|Minutes)$/]',
+    message:
+      "Use the UTC methods (getUTCDate, setUTCDate, getUTCHours…), toISOString(), or compute the date in SQL: local-time Date methods follow the machine's timezone, so a backend run locally and the UTC container disagree.",
+  },
+];
+
 export const typescriptRules = {
   '@typescript-eslint/no-explicit-any': 'error',
   '@typescript-eslint/no-non-null-assertion': 'error',

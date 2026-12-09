@@ -98,6 +98,7 @@ export default defineConfig([
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
       'react-native/no-inline-styles': 'error',
+      'overture/no-await-in-loop': 'error',
       'no-restricted-syntax': ['error', ...syntaxRestrictions, ...apiErrorMessageRestrictions],
       '@typescript-eslint/no-restricted-imports': [
         'error',

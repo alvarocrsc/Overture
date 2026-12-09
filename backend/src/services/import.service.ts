@@ -1,13 +1,14 @@
 import { randomUUID } from 'crypto';
 import { CsvError, parse } from 'csv-parse/sync';
 import fs from 'fs';
-import { query, execute } from '../config/db';
+import { query, execute, executeMany, withTransaction } from '../config/db';
 import { tmdbFetch } from '../config/tmdb';
 import * as tmdbService from './tmdb.service';
-import { upsertFilm } from './films.service';
+import { upsertFilms } from './films.service';
 import type { ImportJob } from '../models/import-job.model';
 import type { TmdbSearchResponse } from '../types/tmdb.types';
 import { AppError } from '../utils/app-error';
+import { mapWithConcurrency } from '../utils/concurrency';
 import { logError } from '../utils/log-error';
 import { createMemoryBudgetQueue } from '../utils/memory-budget-queue';
 import type { QueueTicket } from '../utils/memory-budget-queue';
@@ -74,6 +75,13 @@ const importQueue = createMemoryBudgetQueue({
 });
 
 const waitForTmdbSlot = createRateLimiter(IMPORT_TMDB_REQUESTS_PER_SECOND);
+
+// Rows run one at a time on purpose: rows of the same film must reuse the film
+// memo, the "already logged" and review-matching checks read rows that earlier
+// rows wrote, and a job holds at most one pool connection.
+const SEQUENTIAL_ROWS = 1;
+
+const MAX_FAVORITE_FILMS = 4;
 
 type CsvRow = Record<string, string>;
 
@@ -373,7 +381,7 @@ async function processImportJob(
   //    malformed profile must never fail the whole import.
   await setStep(jobId, 'profile');
   try {
-    await importProfile(ctx, profileRows);
+    await importProfile(ctx, profileRows, errors);
   } catch (err) {
     errors.push(`profile: ${describeError(err)}`);
   }
@@ -388,7 +396,7 @@ async function processImportJob(
   let ratingsNew = 0;
   let ratingsDuplicate = 0;
   let ratingsErrored = 0;
-  for (const row of ratingsRows) {
+  await mapWithConcurrency(ratingsRows, SEQUENTIAL_ROWS, async (row) => {
     try {
       const outcome = await importRatingRow(ctx, row);
       if (outcome === 'imported') ratingsNew += 1;
@@ -397,7 +405,7 @@ async function processImportJob(
       ratingsErrored += 1;
       errors.push(`ratings: ${row['Name']} (${row['Year']}): ${describeError(err)}`);
     }
-  }
+  });
 
   // 3. watchlist.csv (counted).
   await setStep(jobId, 'watchlist');
@@ -407,16 +415,16 @@ async function processImportJob(
   await setStep(jobId, 'likes');
   await runCountedSource(ctx, 'likes', likedRows, importLikedFilmRow, errors);
 
-  // 5. reviews.csv — attach to an existing rating. Best-effort: review import
-  //    failures are never surfaced to the user.
+  // 5. reviews.csv — attach to an existing rating. Best-effort: a review that
+  //    fails is recorded in error_log and never fails the import.
   await setStep(jobId, 'reviews');
-  for (const row of reviewsRows) {
+  await mapWithConcurrency(reviewsRows, SEQUENTIAL_ROWS, async (row) => {
     try {
       await importReviewRow(ctx, row);
-    } catch {
-      // Swallow — reviews are a nice-to-have layered on top of ratings.
+    } catch (err) {
+      errors.push(`reviews: ${row['Name']} (${row['Year']}): ${describeError(err)}`);
     }
-  }
+  });
 
   // One-line, human-readable summary of what each CSV contributed, stored at
   // the head of error_log so an under-delivering import is diagnosable from the
@@ -450,7 +458,7 @@ async function runCountedSource(
   importer: (ctx: ImportContext, row: Record<string, string>) => Promise<RowOutcome>,
   errors: string[],
 ): Promise<void> {
-  for (const row of rows) {
+  await mapWithConcurrency(rows, SEQUENTIAL_ROWS, async (row) => {
     try {
       const outcome = await importer(ctx, row);
       if (outcome === 'imported') {
@@ -471,7 +479,7 @@ async function runCountedSource(
         [ctx.jobId, 'processing'],
       );
     }
-  }
+  });
 }
 
 // ─── Row importers ────────────────────────────────────────────────────────────
@@ -635,6 +643,7 @@ interface FavoriteFilmRef {
 async function importProfile(
   ctx: ImportContext,
   rows: Record<string, string>[],
+  errors: string[],
 ): Promise<void> {
   const [profile] = rows;
   if (!profile) return;
@@ -648,7 +657,7 @@ async function importProfile(
     await execute(`UPDATE users SET bio = ? WHERE id = ?`, [bio, ctx.userId]);
   }
 
-  await importFavoriteFilms(ctx, profile['Favorite Films']);
+  await importFavoriteFilms(ctx, profile['Favorite Films'], errors);
 }
 
 /**
@@ -660,32 +669,34 @@ async function importProfile(
 async function importFavoriteFilms(
   ctx: ImportContext,
   raw: string | undefined,
+  errors: string[],
 ): Promise<void> {
   const tokens = parseFavoriteTokens(raw);
   if (tokens.length === 0) return;
 
-  const filmIds: number[] = [];
-  for (const token of tokens) {
-    if (filmIds.length === 4) break;
+  const resolved = await mapWithConcurrency(tokens, MAX_FAVORITE_FILMS, async (token) => {
     try {
       const ref = await resolveFavoriteRef(token);
-      if (!ref) continue;
-      const filmId = await resolveFilm(ctx, ref.name, ref.year);
-      if (!filmIds.includes(filmId)) filmIds.push(filmId);
-    } catch {
-      // A favourite that can't be matched is simply skipped.
+      return ref ? await resolveFilm(ctx, ref.name, ref.year) : null;
+    } catch (err) {
+      errors.push(`favourites: ${token}: ${describeError(err)}`);
+      return null;
     }
-  }
+  });
+  const filmIds = [...new Set(resolved.filter((id): id is number => id !== null))].slice(
+    0,
+    MAX_FAVORITE_FILMS,
+  );
   if (filmIds.length === 0) return;
 
-  await execute(`DELETE FROM user_favorites WHERE user_id = ?`, [ctx.userId]);
-  for (const [index, filmId] of filmIds.entries()) {
-    await execute(
-      `INSERT INTO user_favorites (user_id, film_id, series_id, position)
-       VALUES (?, ?, NULL, ?)`,
-      [ctx.userId, filmId, index + 1],
+  await withTransaction(async (tx) => {
+    await execute(`DELETE FROM user_favorites WHERE user_id = ?`, [ctx.userId], tx);
+    await executeMany(
+      `INSERT INTO user_favorites (user_id, film_id, series_id, position) VALUES ?`,
+      [filmIds.map((filmId, index) => [ctx.userId, filmId, null, index + 1])],
+      tx,
     );
-  }
+  });
 }
 
 /** Splits the "Favorite Films" cell into its comma-separated entries. */
@@ -819,7 +830,7 @@ async function tmdbSearch(name: string, year: string | undefined): Promise<numbe
 /**
  * Ensures a local films row exists for a TMDB id (fetching full detail so
  * runtime_min is populated for stats) and returns its local id. Reuses the
- * canonical films.service.upsertFilm so the cache stays consistent.
+ * canonical films.service.upsertFilms so the cache stays consistent.
  */
 async function cacheFilm(tmdbId: number): Promise<number> {
   const [existing] = await query<{ id: number }>(
@@ -830,7 +841,7 @@ async function cacheFilm(tmdbId: number): Promise<number> {
 
   await waitForTmdbSlot();
   const detail = await tmdbService.getFilmById(tmdbId);
-  await upsertFilm(detail);
+  await upsertFilms([detail]);
 
   const [inserted] = await query<{ id: number }>(
     `SELECT id FROM films WHERE tmdb_id = ? LIMIT 1`,

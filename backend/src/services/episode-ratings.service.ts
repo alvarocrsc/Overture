@@ -1,4 +1,4 @@
-import { query, execute, assignIfSent } from '../config/db';
+import { query, execute, executeMany, assignIfSent } from '../config/db';
 import { AppError } from '../utils/app-error';
 import {
   ensureSeasonEpisodesCached,
@@ -456,19 +456,21 @@ async function upsertEpisodeReview(
     review.id,
   ]);
 
-  for (let position = 0; position < backdropPaths.length; position++) {
-    const path = backdropPaths[position];
-    if (path === undefined) continue;
-    await execute(
+  if (backdropPaths.length > 0) {
+    await executeMany(
       `INSERT INTO review_media
          (episode_review_id, media_type, source, source_id, url, preview_url, position)
-       VALUES (?, 'image', 'tmdb', ?, ?, ?, ?)`,
+       VALUES ?`,
       [
-        review.id,
-        path,
-        `https://image.tmdb.org/t/p/w1280${path}`,
-        `https://image.tmdb.org/t/p/w780${path}`,
-        position,
+        backdropPaths.map((path, position) => [
+          review.id,
+          'image',
+          'tmdb',
+          path,
+          `https://image.tmdb.org/t/p/w1280${path}`,
+          `https://image.tmdb.org/t/p/w780${path}`,
+          position,
+        ]),
       ],
     );
   }

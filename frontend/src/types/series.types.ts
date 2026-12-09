@@ -99,15 +99,6 @@ export interface SeriesWatchlistedByRow {
   avatar_url: string | null;
 }
 
-export interface SeriesMyLogRow {
-  id: number;
-  value: number;
-  watched_on: string | null;
-  is_rewatch: boolean;
-  review_id: number | null;
-  created_at: string;
-}
-
 export interface SeriesDisplayPrefs {
   custom_poster_path: string | null;
   custom_backdrop_path: string | null;

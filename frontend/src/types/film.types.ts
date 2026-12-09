@@ -132,16 +132,6 @@ export interface FilmWatchlistedByRow {
   avatar_url: string | null;
 }
 
-/** A single rating row in the authenticated user's log history for a film. */
-export interface FilmMyLogRow {
-  id: number;
-  value: number;
-  watched_on: string | null;
-  is_rewatch: boolean;
-  review_id: number | null;
-  created_at: string;
-}
-
 /** Custom display paths the authenticated user has saved for a title. */
 export interface FilmDisplayPrefs {
   custom_poster_path: string | null;

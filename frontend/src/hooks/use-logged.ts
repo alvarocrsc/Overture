@@ -7,6 +7,7 @@ import { useAuth } from '@/src/context/AuthContext';
 export interface LoggedMembershipRow {
   tmdb_id: number;
   media_type: 'film' | 'series';
+  latest_rating: number;
 }
 
 export const LOGGED_MEMBERSHIP_KEY = ['logged', 'membership'] as const;
@@ -55,4 +56,14 @@ export function useLoggedStatus(
       ) ?? false
     );
   }, [data, isSuccess, tmdbId, mediaType, fallback]);
+}
+
+export function useLatestRating(tmdbId: number, mediaType: 'film' | 'series'): number | null {
+  const { data } = useLoggedMembership();
+  return useMemo<number | null>(
+    () =>
+      data?.find((m) => m.tmdb_id === tmdbId && m.media_type === mediaType)?.latest_rating ??
+      null,
+    [data, tmdbId, mediaType],
+  );
 }

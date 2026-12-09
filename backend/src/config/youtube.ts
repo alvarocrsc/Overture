@@ -1,5 +1,4 @@
-import { fetchUpstream, fetchUpstreamJson, readUpstreamJson } from '../utils/upstream-fetch';
-import type { UpstreamRequest } from '../utils/upstream-fetch';
+import { fetchUpstreamJson } from '../utils/upstream-fetch';
 import { requireEnv } from './env';
 
 const YOUTUBE_BASE_URL = 'https://www.googleapis.com/youtube/v3';
@@ -42,38 +41,30 @@ export async function youtubeSearch(searchQuery: string): Promise<YoutubeSearchR
   return body as YoutubeSearchResult;
 }
 
-/**
- * Fetches basic video details (duration) to sanity-check a search result before
- * accepting it as a trailer. Costs 1 quota unit.
- *
- * @param videoId - The YouTube video ID to inspect.
- * @returns The video's duration in seconds, or null if it could not be resolved.
- */
-export async function youtubeVideoDetails(
-  videoId: string,
-): Promise<{ durationSeconds: number } | null> {
+interface YoutubeVideosResult {
+  items: Array<{
+    id: string;
+    contentDetails: { duration: string };
+  }>;
+}
+
+export async function youtubeVideoDurations(
+  videoIds: readonly string[],
+): Promise<Map<string, number>> {
   const params = new URLSearchParams({
     key: YOUTUBE_API_KEY,
     part: 'contentDetails',
-    id: videoId,
+    id: videoIds.join(','),
   });
 
-  const request: UpstreamRequest = {
+  const body = await fetchUpstreamJson({
     service: 'YouTube',
     url: new URL(`${YOUTUBE_BASE_URL}/videos?${params.toString()}`),
     label: 'videos',
     timeoutMs: YOUTUBE_TIMEOUT_MS,
-  };
-  const response = await fetchUpstream(request);
-  if (!response.ok) return null;
-
-  const data = (await readUpstreamJson(request, response)) as {
-    items: Array<{ contentDetails: { duration: string } }>;
-  };
-  const iso = data.items[0]?.contentDetails.duration;
-  if (!iso) return null;
-
-  return { durationSeconds: parseIsoDuration(iso) };
+  });
+  const { items } = body as YoutubeVideosResult;
+  return new Map(items.map((item) => [item.id, parseIsoDuration(item.contentDetails.duration)]));
 }
 
 /**

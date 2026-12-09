@@ -1,4 +1,4 @@
-const SQL_HELPERS = new Set(['query', 'queryMany', 'execute']);
+const SQL_HELPERS = new Set(['query', 'queryMany', 'execute', 'executeMany']);
 
 export function sqlHelperName(callExpression) {
   const { callee } = callExpression;

@@ -6,8 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
 import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
-import { useFilmMyLogs } from '@/src/hooks/use-film-detail';
-import { useSeriesMyLogs } from '@/src/hooks/use-series-detail';
+import { useLatestRating } from '@/src/hooks/use-logged';
 import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import { useRatingFormat } from '@/src/hooks/use-rating-format';
 import { formatRating } from '@/src/utils/rating-format.utils';
@@ -23,6 +22,7 @@ interface ExpandedItemProps {
   width: number;
   /** Whether this row is the active/visible one — only then plays its trailer. */
   active: boolean;
+  trailerEnabled: boolean;
   /** Whether trailer audio is muted (shared globally across the list). */
   isMuted: boolean;
   onMuteToggle: () => void;
@@ -39,6 +39,7 @@ export function ExpandedItem({
   item,
   width,
   active,
+  trailerEnabled,
   isMuted,
   onMuteToggle,
   onPress,
@@ -48,16 +49,9 @@ export function ExpandedItem({
   const [isReady, setIsReady] = useState(false);
 
   const isFilm = item.mediaType === 'film';
-  // Fetch the trailer key eagerly (not gated by `active`) so it is ready to
-  // play the instant the card becomes the visible one — mirroring the
-  // Discover trending carousel. The backdrop stays visible until then.
-  const { data: trailerKey } = useTitleTrailer(item.mediaType, item.tmdbId);
+  const { data: trailerKey } = useTitleTrailer(item.mediaType, item.tmdbId, trailerEnabled);
 
-  // Both my-logs hooks are always called; the inactive one stays disabled.
-  const filmLogs = useFilmMyLogs(isFilm ? item.tmdbId : undefined);
-  const seriesLogs = useSeriesMyLogs(isFilm ? undefined : item.tmdbId);
-  const logs = isFilm ? filmLogs.data : seriesLogs.data;
-  const userRating = logs && logs.length > 0 ? logs[0].value : null;
+  const userRating = useLatestRating(item.tmdbId, item.mediaType);
 
   const watchlist = useWatchlistToggle(item.tmdbId, item.mediaType);
   const ratingFormat = useRatingFormat(item.mediaType);

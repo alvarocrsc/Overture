@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import * as filmsService from '../services/films.service';
 import { AppError } from '../utils/app-error';
+import { tmdbListPageQuerySchema } from '../validators/film.validators';
 
 /**
  * Parses the :tmdbId route parameter and throws a 400 AppError if it is not a
@@ -18,7 +19,7 @@ function parseTmdbId(req: Request): number {
 
 /** GET /api/v1/films/trending */
 export async function getTrendingFilms(req: Request, res: Response): Promise<void> {
-  const page = Math.max(1, Number(req.query['page']) || 1);
+  const { page } = tmdbListPageQuerySchema.parse(req.query);
   const userId = req.user?.userId ?? null;
   const result = await filmsService.getTrendingFilms(page, userId);
   res.status(200).json(result);
@@ -26,7 +27,7 @@ export async function getTrendingFilms(req: Request, res: Response): Promise<voi
 
 /** GET /api/v1/films/top-rated */
 export async function getTopRatedFilms(req: Request, res: Response): Promise<void> {
-  const page = Math.max(1, Number(req.query['page']) || 1);
+  const { page } = tmdbListPageQuerySchema.parse(req.query);
   const userId = req.user?.userId ?? null;
   const result = await filmsService.getTopRatedFilms(page, userId);
   res.status(200).json(result);

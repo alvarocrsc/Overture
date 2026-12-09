@@ -7,7 +7,6 @@ import type {
   FilmCredits,
   FilmWatchedByRow,
   FilmWatchlistedByRow,
-  FilmMyLogRow,
   FilmDisplayPrefs,
 } from '@/src/types/film.types';
 
@@ -26,7 +25,6 @@ export const filmKeys = {
   credits: (tmdbId: number) => ['film', tmdbId, 'credits'] as const,
   watchedBy: (tmdbId: number) => ['film', tmdbId, 'watched-by'] as const,
   watchlistedBy: (tmdbId: number) => ['film', tmdbId, 'watchlisted-by'] as const,
-  myLogs: (tmdbId: number) => ['film', tmdbId, 'my-logs'] as const,
   displayPrefs: (tmdbId: number) => ['film', tmdbId, 'display-prefs'] as const,
 };
 
@@ -140,26 +138,6 @@ export function useWantToWatch(
     queryFn: async (): Promise<FilmWatchlistedByRow[]> => {
       const res = await api.get<ApiEnvelope<FilmWatchlistedByRow[]>>(
         `/films/${tmdbId}/watchlisted-by`,
-      );
-      return res.data.data;
-    },
-    enabled: tmdbId != null,
-    staleTime: FIVE_MIN_MS,
-  });
-}
-
-/**
- * Fetches all of the authenticated user's ratings for a film, including
- * rewatches, ordered by most recent first. Requires authentication.
- */
-export function useFilmMyLogs(
-  tmdbId: number | undefined,
-): UseQueryResult<FilmMyLogRow[]> {
-  return useQuery({
-    queryKey: tmdbId != null ? filmKeys.myLogs(tmdbId) : ['film', 'none', 'my-logs'],
-    queryFn: async (): Promise<FilmMyLogRow[]> => {
-      const res = await api.get<ApiEnvelope<FilmMyLogRow[]>>(
-        `/films/${tmdbId}/my-logs`,
       );
       return res.data.data;
     },

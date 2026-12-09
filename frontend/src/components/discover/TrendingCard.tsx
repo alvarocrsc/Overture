@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
-import { useFilmTrailer } from '@/src/hooks/use-film-trailer';
+import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
 import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import YoutubeBackgroundPlayer from './YoutubeBackgroundPlayer';
 
@@ -25,6 +25,7 @@ interface Props {
   /** Width of the card. Computed by the parent carousel from screen width. */
   cardWidth: number;
   active?: boolean;
+  trailerEnabled?: boolean;
   muted?: boolean;
   onToggleMute?: () => void;
   onPress?: () => void;
@@ -41,13 +42,14 @@ export default function TrendingCard({
   film,
   cardWidth,
   active = false,
+  trailerEnabled = false,
   muted = true,
   onToggleMute,
   onPress,
 }: Props): React.JSX.Element {
   const backdropHeight = Math.round(cardWidth * BACKDROP_ASPECT);
   const [isReady, setIsReady] = useState(false);
-  const { data: trailerKey } = useFilmTrailer(film?.tmdb_id);
+  const { data: trailerKey } = useTitleTrailer('film', film?.tmdb_id, trailerEnabled);
   const watchlist = useWatchlistToggle(film?.tmdb_id ?? 0, 'film');
 
   useEffect(() => {

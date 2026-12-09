@@ -53,7 +53,7 @@ export default function FavoritesEditorDrawer({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isSearching = debouncedQuery.trim().length >= 2;
-  const topRated = useTopRatedFilms();
+  const topRated = useTopRatedFilms(visible);
   const search = useSearchFilms(isSearching ? debouncedQuery : '');
   const activeQuery = isSearching ? search : topRated;
 

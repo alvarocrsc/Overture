@@ -7,7 +7,6 @@ import type {
   SeriesCredits,
   SeriesWatchedByRow,
   SeriesWatchlistedByRow,
-  SeriesMyLogRow,
   SeriesDisplayPrefs,
 } from '@/src/types/series.types';
 
@@ -27,7 +26,6 @@ export const seriesKeys = {
   credits: (tmdbId: number) => ['series', tmdbId, 'credits'] as const,
   watchedBy: (tmdbId: number) => ['series', tmdbId, 'watched-by'] as const,
   watchlistedBy: (tmdbId: number) => ['series', tmdbId, 'watchlisted-by'] as const,
-  myLogs: (tmdbId: number) => ['series', tmdbId, 'my-logs'] as const,
   displayPrefs: (tmdbId: number) => ['series', tmdbId, 'display-prefs'] as const,
 };
 
@@ -132,24 +130,6 @@ export function useSeriesWantToWatch(
     queryFn: async (): Promise<SeriesWatchlistedByRow[]> => {
       const res = await api.get<ApiEnvelope<SeriesWatchlistedByRow[]>>(
         `/series/${tmdbId}/watchlisted-by`,
-      );
-      return res.data.data;
-    },
-    enabled: tmdbId != null,
-    staleTime: FIVE_MIN_MS,
-  });
-}
-
-/** Fetches the authenticated user's ratings for a series. */
-export function useSeriesMyLogs(
-  tmdbId: number | undefined,
-): UseQueryResult<SeriesMyLogRow[]> {
-  return useQuery({
-    queryKey:
-      tmdbId != null ? seriesKeys.myLogs(tmdbId) : ['series', 'none', 'my-logs'],
-    queryFn: async (): Promise<SeriesMyLogRow[]> => {
-      const res = await api.get<ApiEnvelope<SeriesMyLogRow[]>>(
-        `/series/${tmdbId}/my-logs`,
       );
       return res.data.data;
     },

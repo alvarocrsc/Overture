@@ -51,14 +51,14 @@ async function fetchTopRatedFilms(page: number): Promise<PaginatedFilmsResult> {
   return res.data;
 }
 
-/**
- * Fetches top-rated films with infinite pagination.
- * Each call to fetchNextPage loads the next TMDB page.
- */
-export function useTopRatedFilms(): FilmPagesResult {
+const TOP_RATED_STALE_MS = 24 * 60 * 60 * 1000;
+
+export function useTopRatedFilms(enabled = true): FilmPagesResult {
   return useInfiniteQuery({
     queryKey: ['films', 'top-rated'],
     queryFn: ({ pageParam }) => fetchTopRatedFilms(pageParam),
+    enabled,
+    staleTime: TOP_RATED_STALE_MS,
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
       lastPage.page < lastPage.total_pages ? lastPage.page + 1 : undefined,

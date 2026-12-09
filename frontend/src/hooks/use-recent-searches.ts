@@ -127,7 +127,6 @@ interface RecentSearches {
   removeItem: (rowId: number) => void;
   clearAll: () => void;
   recordTap: (result: SearchResult) => void;
-  invalidate: () => void;
 }
 
 export function useRecentSearches(): RecentSearches {
@@ -142,7 +141,7 @@ export function useRecentSearches(): RecentSearches {
     },
   });
 
-  const remove = useMutation({
+  const { mutate: removeItem } = useMutation({
     mutationFn: async (rowId: number): Promise<void> => {
       await api.delete(`/search/recent/${rowId}`);
     },
@@ -151,7 +150,7 @@ export function useRecentSearches(): RecentSearches {
     },
   });
 
-  const clear = useMutation({
+  const { mutate: clearAll } = useMutation({
     mutationFn: async (): Promise<void> => {
       await api.delete('/search/recent');
     },
@@ -160,7 +159,7 @@ export function useRecentSearches(): RecentSearches {
     },
   });
 
-  const record = useMutation({
+  const { mutate: recordTap } = useMutation({
     mutationFn: async (result: SearchResult): Promise<void> => {
       await api.post('/search/recent', toRecordPayload(result));
     },
@@ -172,12 +171,9 @@ export function useRecentSearches(): RecentSearches {
   return {
     data: query.data ?? [],
     isLoading: query.isLoading,
-    removeItem: (rowId: number) => remove.mutate(rowId),
-    clearAll: () => clear.mutate(),
-    recordTap: (result: SearchResult) => record.mutate(result),
-    invalidate: () => {
-      void qc.invalidateQueries({ queryKey: RECENT_SEARCHES_KEY });
-    },
+    removeItem,
+    clearAll,
+    recordTap,
   };
 }
 

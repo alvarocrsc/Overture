@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -47,16 +47,8 @@ export default function LogScreen(): React.JSX.Element {
   const [filter, setFilter] = useState<FilterType>('media');
 
   const { data: results = [], isPending: searchPending } = useSearch(query, filter);
-  const { data: recents, removeItem, clearAll, invalidate, recordTap } = useRecentSearches();
+  const { data: recents, removeItem, clearAll, recordTap } = useRecentSearches();
   const { data: trending = [] } = useTrending('films');
-
-  // Refresh recent searches whenever the user returns to this screen
-  // (e.g. after tapping a result and navigating back).
-  useFocusEffect(
-    useCallback(() => {
-      invalidate();
-    }, [invalidate]),
-  );
 
   useEffect(() => {
     if (params.focus === 'true') {

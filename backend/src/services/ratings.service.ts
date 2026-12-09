@@ -1,4 +1,4 @@
-import { query, execute, sqlInteger, assignIfSent } from '../config/db';
+import { query, execute, executeMany, sqlInteger, assignIfSent } from '../config/db';
 import { AppError } from '../utils/app-error';
 import * as filmsService from './films.service';
 import * as seriesService from './series.service';
@@ -168,16 +168,23 @@ export async function createRating(
       );
     }
 
-    // Persist any TMDB backdrops attached to the review as review_media rows.
     const paths = data.review.backdrop_paths ?? [];
-    for (const [i, path] of paths.entries()) {
-      const url = `https://image.tmdb.org/t/p/w1280${path}`;
-      const previewUrl = `https://image.tmdb.org/t/p/w780${path}`;
-      await execute(
+    if (paths.length > 0) {
+      await executeMany(
         `INSERT INTO review_media
            (review_id, media_type, source, source_id, url, preview_url, position)
-         VALUES (?, 'image', 'tmdb', ?, ?, ?, ?)`,
-        [reviewId, path, url, previewUrl, i],
+         VALUES ?`,
+        [
+          paths.map((path, position) => [
+            reviewId,
+            'image',
+            'tmdb',
+            path,
+            `https://image.tmdb.org/t/p/w1280${path}`,
+            `https://image.tmdb.org/t/p/w780${path}`,
+            position,
+          ]),
+        ],
       );
     }
   }
@@ -311,39 +318,39 @@ export async function deleteRating(ratingId: number, userId: number): Promise<vo
 export interface LoggedMembershipRow {
   tmdb_id: number;
   media_type: 'film' | 'series';
+  latest_rating: number;
 }
 
-/**
- * Returns a lightweight list of every (tmdb_id, media_type) the user has
- * logged at least once. Used as the single source of truth for the
- * "logged" tick icon across search, recents and trending surfaces.
- *
- * @param userId - The authenticated user's id.
- */
 export async function getLoggedMembership(
   userId: number,
 ): Promise<LoggedMembershipRow[]> {
   const rows = await query<{
     film_tmdb_id: number | null;
     series_tmdb_id: number | null;
+    latest_rating: number | string;
   }>(
-    `SELECT DISTINCT
-            f.tmdb_id AS film_tmdb_id,
-            s.tmdb_id AS series_tmdb_id
-       FROM ratings r
-       LEFT JOIN films  f ON r.film_id   = f.id
-       LEFT JOIN series s ON r.series_id = s.id
-      WHERE r.user_id = ?`,
+    `SELECT film_tmdb_id, series_tmdb_id, latest_rating
+       FROM (SELECT f.tmdb_id AS film_tmdb_id,
+                    s.tmdb_id AS series_tmdb_id,
+                    r.value   AS latest_rating,
+                    ROW_NUMBER() OVER (PARTITION BY r.film_id, r.series_id
+                                       ORDER BY r.created_at DESC, r.id DESC) AS recency
+               FROM ratings r
+               LEFT JOIN films  f ON r.film_id   = f.id
+               LEFT JOIN series s ON r.series_id = s.id
+              WHERE r.user_id = ?) logged
+      WHERE recency = 1`,
     [userId],
   );
 
   return rows
     .map<LoggedMembershipRow | null>((r) => {
+      const latestRating = Number(r.latest_rating);
       if (r.film_tmdb_id != null) {
-        return { tmdb_id: r.film_tmdb_id, media_type: 'film' };
+        return { tmdb_id: r.film_tmdb_id, media_type: 'film', latest_rating: latestRating };
       }
       if (r.series_tmdb_id != null) {
-        return { tmdb_id: r.series_tmdb_id, media_type: 'series' };
+        return { tmdb_id: r.series_tmdb_id, media_type: 'series', latest_rating: latestRating };
       }
       return null;
     })

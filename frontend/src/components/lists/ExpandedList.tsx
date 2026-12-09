@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { ExpandedItem } from '@/src/components/lists/ExpandedItem';
+import { shouldFetchTrailer } from '@/src/hooks/use-title-trailer';
 import type { NormalizedListItem } from '@/src/types/lists.types';
 
 /** Horizontal screen padding from Figma. */
@@ -65,6 +66,8 @@ export function ExpandedList({
     },
   ).current;
 
+  const activeIndex = items.findIndex((item) => item.itemId === activeItemId);
+
   return (
     <FlatList
       data={items}
@@ -75,11 +78,12 @@ export function ExpandedList({
       ItemSeparatorComponent={() => <View style={{ height: ITEM_GAP }} />}
       viewabilityConfig={viewabilityConfig}
       onViewableItemsChanged={onViewableItemsChanged}
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
         <ExpandedItem
           item={item}
           width={itemWidth}
           active={item.itemId === activeItemId}
+          trailerEnabled={shouldFetchTrailer(index, activeIndex)}
           isMuted={isMuted}
           onMuteToggle={toggleMute}
           onPress={() => onItemPress(item)}

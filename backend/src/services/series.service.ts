@@ -1,10 +1,17 @@
-import { query, queryMany, execute, sqlInteger } from '../config/db';
+import { query, queryMany, execute, executeMany, sqlInteger, withTransaction } from '../config/db';
+import type { Transaction } from '../config/db';
 import * as tmdbService from './tmdb.service';
-import { resolveTrailer, releaseYear, type TrailerResult } from './trailer.service';
+import { getTitleCredits, toCreditValues } from './credits.service';
+import type { TitleCredits } from './credits.service';
+import { upsertGenres } from './genres.service';
+import type { TmdbGenre } from './genres.service';
+import { getTitleTrailer } from './trailer.service';
+import type { TrailerResult } from './trailer.service';
 import { cacheSeasonsFromSeriesPayload } from './season-cache.service';
 import { AppError } from '../utils/app-error';
+import { createUpstreamCache } from '../utils/upstream-cache';
 import type { Series } from '../models/series.model';
-import type { TmdbSeries, TmdbImage } from '../types/tmdb.types';
+import type { TmdbSeries, TmdbSeriesDetail, TmdbImage } from '../types/tmdb.types';
 
 /** A Series row enriched with its genre list. Genre IDs are TMDB genre IDs. */
 export interface SeriesWithGenres extends Series {
@@ -21,50 +28,63 @@ export interface SeriesImagesResponse {
   logos: TmdbImage[];
 }
 
-/** Credits response normalised to a consistent shape for both DB and TMDB sources. */
-export interface SeriesCreditsResponse {
-  directors: Array<{
-    person_tmdb_id: number;
-    person_name: string;
-    profile_path: string | null;
-    popularity: number | null;
-  }>;
-  cast: Array<{
-    person_tmdb_id: number;
-    person_name: string;
-    character_name: string | null;
-    cast_order: number | null;
-    profile_path: string | null;
-    popularity: number | null;
-  }>;
-  /**
-   * Full crew across every season, plus a synthesised entry per show creator
-   * (job === 'Creator', sourced from /tv/{id}.created_by). Sorted with
-   * Creator first, then by department importance and TMDB popularity.
-   */
-  crew: Array<{
-    person_tmdb_id: number;
-    person_name: string;
-    job: string;
-    department: string;
-    profile_path: string | null;
-    popularity: number | null;
-  }>;
+type SeriesListName = 'trending' | 'on-the-air';
+
+const HOUR_MS = 60 * 60 * 1000;
+
+const SERIES_LIST_TTL_MS: Record<SeriesListName, number> = {
+  trending: HOUR_MS,
+  'on-the-air': 6 * HOUR_MS,
+};
+
+const SERIES_LIST_CACHE_BYTES = 1024 * 1024;
+
+const seriesLists = createUpstreamCache<SeriesListName, readonly TmdbSeries[]>({
+  name: 'TMDB series list',
+  maxBytes: SERIES_LIST_CACHE_BYTES,
+  keyOf: (list) => list,
+  ttlMsOf: (list) => SERIES_LIST_TTL_MS[list],
+  load: loadSeriesList,
+});
+
+const seriesImports = new Map<number, Promise<SeriesWithGenres>>();
+
+function seriesRow(series: TmdbSeries | TmdbSeriesDetail): Array<string | number | null> {
+  const detail = 'number_of_seasons' in series ? series : null;
+  return [
+    series.id,
+    series.name,
+    series.original_name ?? null,
+    series.overview ?? null,
+    series.poster_path ?? null,
+    series.backdrop_path ?? null,
+    series.first_air_date || null,
+    detail?.last_air_date ?? null,
+    detail?.number_of_seasons ?? null,
+    detail?.number_of_episodes ?? null,
+    series.episode_run_time?.[0] ?? null,
+    detail?.status ?? null,
+    series.original_language ?? null,
+    series.vote_average ?? null,
+    series.popularity ?? null,
+  ];
 }
 
-/**
- * Upserts a single TmdbSeries into the local series table.
- * Uses COALESCE to preserve an already-cached episode_runtime when the incoming
- * episode_run_time array is empty (list endpoints often omit it).
- * @param series - The TMDB series object to cache.
- */
-export async function upsertSeries(series: TmdbSeries): Promise<void> {
-  const episodeRuntime = series.episode_run_time?.[0] ?? null;
-  await execute(
+// List endpoints carry no season counts, status or runtime, so a NULL never
+// overwrites a value a detail response already cached. Rows go in tmdb_id
+// order so two concurrent batches lock them in the same order.
+export async function upsertSeriesBatch(
+  series: ReadonlyArray<TmdbSeries | TmdbSeriesDetail>,
+  tx?: Transaction,
+): Promise<void> {
+  if (series.length === 0) return;
+  const rows = [...series].sort((a, b) => a.id - b.id).map(seriesRow);
+  await executeMany(
     `INSERT INTO series
        (tmdb_id, title, original_title, overview, poster_path, backdrop_path,
-        first_air_date, original_language, tmdb_rating, tmdb_popularity)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        first_air_date, last_air_date, seasons_count, episodes_count,
+        episode_runtime, status, original_language, tmdb_rating, tmdb_popularity)
+     VALUES ?
      ON DUPLICATE KEY UPDATE
        title             = VALUES(title),
        original_title    = VALUES(original_title),
@@ -72,32 +92,20 @@ export async function upsertSeries(series: TmdbSeries): Promise<void> {
        poster_path       = VALUES(poster_path),
        backdrop_path     = VALUES(backdrop_path),
        first_air_date    = VALUES(first_air_date),
+       last_air_date     = COALESCE(VALUES(last_air_date), last_air_date),
+       seasons_count     = COALESCE(VALUES(seasons_count), seasons_count),
+       episodes_count    = COALESCE(VALUES(episodes_count), episodes_count),
+       episode_runtime   = COALESCE(VALUES(episode_runtime), episode_runtime),
+       status            = COALESCE(VALUES(status), status),
        original_language = VALUES(original_language),
        tmdb_rating       = VALUES(tmdb_rating),
        tmdb_popularity   = VALUES(tmdb_popularity),
-       episode_runtime   = COALESCE(?, episode_runtime),
        cached_at         = NOW()`,
-    [
-      series.id,
-      series.name,
-      series.original_name ?? null,
-      series.overview ?? null,
-      series.poster_path ?? null,
-      series.backdrop_path ?? null,
-      series.first_air_date || null,
-      series.original_language ?? null,
-      series.vote_average ?? null,
-      series.popularity ?? null,
-      episodeRuntime,
-    ],
+    [rows],
+    tx,
   );
 }
 
-/**
- * Loads the genres for a locally cached series, returning them with TMDB genre IDs.
- * @param seriesId - The local DB series ID.
- * @returns An array of { id (tmdb_genre_id), name } objects.
- */
 async function loadGenresForSeries(
   seriesId: number,
 ): Promise<Array<{ id: number; name: string }>> {
@@ -110,67 +118,35 @@ async function loadGenresForSeries(
   );
 }
 
-/**
- * Fetches the trending TV series for the current week, upserts them into the
- * local series cache, and returns the TMDB response directly.
- * @returns An array of TmdbSeries objects.
- */
-export async function getTrendingSeries(
-  userId: number | null = null,
-): Promise<TmdbSeries[]> {
-  const series = await tmdbService.getTrendingSeries();
-  for (const s of series) {
-    await upsertSeries(s);
-  }
-  return applySeriesDisplayPrefs(series, userId);
+async function loadSeriesList(list: SeriesListName): Promise<readonly TmdbSeries[]> {
+  const series =
+    list === 'trending' ? await tmdbService.getTrendingSeries() : await tmdbService.getNewSeries();
+  await upsertSeriesBatch(series);
+  return series;
 }
 
-/**
- * Fetches TV series currently on the air, upserts them into the local series
- * cache, and returns the TMDB response directly.
- * @returns An array of TmdbSeries objects.
- */
-export async function getNewSeries(
-  userId: number | null = null,
-): Promise<TmdbSeries[]> {
-  const series = await tmdbService.getNewSeries();
-  for (const s of series) {
-    await upsertSeries(s);
-  }
-  return applySeriesDisplayPrefs(series, userId);
+export async function getTrendingSeries(userId: number | null = null): Promise<TmdbSeries[]> {
+  return applySeriesDisplayPrefs(await seriesLists('trending'), userId);
 }
 
-/**
- * Searches TMDB for TV series matching the query, upserts results into the
- * local series cache, and returns the TMDB response directly.
- * @param searchQuery - The user-provided search term.
- * @returns An array of TmdbSeries objects.
- */
+export async function getNewSeries(userId: number | null = null): Promise<TmdbSeries[]> {
+  return applySeriesDisplayPrefs(await seriesLists('on-the-air'), userId);
+}
+
 export async function searchSeries(
   searchQuery: string,
   userId: number | null = null,
 ): Promise<TmdbSeries[]> {
-  const { results: series } = await tmdbService.searchSeries(searchQuery);
-  for (const s of series) {
-    await upsertSeries(s);
-  }
-  return applySeriesDisplayPrefs(series, userId);
+  const { results } = await tmdbService.searchSeries(searchQuery);
+  await upsertSeriesBatch(results);
+  return applySeriesDisplayPrefs(results, userId);
 }
 
-/**
- * Overlays the authenticated user's saved custom poster / backdrop overrides
- * onto a list of TmdbSeries results, keyed by TMDB id. No-ops when userId is
- * null or the list is empty.
- * @param items - The TMDB series to enrich.
- * @param userId - Authenticated user ID, or null.
- * @returns A new array of series with poster_path / backdrop_path overridden
- *          where the user has saved a custom selection.
- */
 export async function applySeriesDisplayPrefs<T extends TmdbSeries>(
-  items: T[],
+  items: readonly T[],
   userId: number | null,
 ): Promise<T[]> {
-  if (userId === null || items.length === 0) return items;
+  if (userId === null || items.length === 0) return [...items];
   const tmdbIds = items.map((s) => s.id);
   const rows = await queryMany<{
     tmdb_id: number;
@@ -183,7 +159,6 @@ export async function applySeriesDisplayPrefs<T extends TmdbSeries>(
      WHERE p.user_id = ? AND s.tmdb_id IN (?)`,
     [userId, tmdbIds],
   );
-  if (rows.length === 0) return items;
   const map = new Map(rows.map((r) => [r.tmdb_id, r]));
   return items.map((s) => {
     const override = map.get(s.id);
@@ -196,13 +171,8 @@ export async function applySeriesDisplayPrefs<T extends TmdbSeries>(
   });
 }
 
-/**
- * Returns full details for a series. Serves from the local cache when fresh
- * (< 7 days old); otherwise fetches from TMDB, upserts the series, genres, and
- * credits into the local DB, then returns the enriched result.
- * @param tmdbId - The TMDB series ID.
- * @returns A SeriesWithGenres object.
- */
+// A series counts as cached only once a detail import gave it its season
+// count; list endpoints write rows without one.
 export async function getSeriesById(tmdbId: number): Promise<SeriesWithGenres> {
   const [cached] = await query<Series>(
     `SELECT id, tmdb_id, title, original_title, overview, poster_path,
@@ -220,129 +190,39 @@ export async function getSeriesById(tmdbId: number): Promise<SeriesWithGenres> {
     const genres = await loadGenresForSeries(cached.id);
     return { ...cached, genres };
   }
+  return importSeries(tmdbId);
+}
 
-  // Stale or missing — fetch full detail + credits from TMDB in parallel.
+function importSeries(tmdbId: number): Promise<SeriesWithGenres> {
+  const running = seriesImports.get(tmdbId);
+  if (running) return running;
+  const started = runSeriesImport(tmdbId).finally(() => {
+    seriesImports.delete(tmdbId);
+  });
+  seriesImports.set(tmdbId, started);
+  return started;
+}
+
+async function runSeriesImport(tmdbId: number): Promise<SeriesWithGenres> {
   const [detail, credits] = await Promise.all([
     tmdbService.getSeriesById(tmdbId),
-    tmdbService.getSeriesCredits(tmdbId),
+    getTitleCredits('series', tmdbId),
   ]);
 
-  // Upsert the series row with all detail fields.
-  const episodeRuntime = detail.episode_run_time?.[0] ?? null;
-  await execute(
-    `INSERT INTO series
-       (tmdb_id, title, original_title, overview, poster_path, backdrop_path,
-        first_air_date, last_air_date, seasons_count, episodes_count,
-        episode_runtime, status, original_language, tmdb_rating, tmdb_popularity)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE
-       title             = VALUES(title),
-       original_title    = VALUES(original_title),
-       overview          = VALUES(overview),
-       poster_path       = VALUES(poster_path),
-       backdrop_path     = VALUES(backdrop_path),
-       first_air_date    = VALUES(first_air_date),
-       last_air_date     = VALUES(last_air_date),
-       seasons_count     = VALUES(seasons_count),
-       episodes_count    = VALUES(episodes_count),
-       episode_runtime   = VALUES(episode_runtime),
-       status            = VALUES(status),
-       original_language = VALUES(original_language),
-       tmdb_rating       = VALUES(tmdb_rating),
-       tmdb_popularity   = VALUES(tmdb_popularity),
-       cached_at         = NOW()`,
-    [
-      detail.id,
-      detail.name,
-      detail.original_name ?? null,
-      detail.overview ?? null,
-      detail.poster_path ?? null,
-      detail.backdrop_path ?? null,
-      detail.first_air_date || null,
-      detail.last_air_date ?? null,
-      detail.number_of_seasons ?? null,
-      detail.number_of_episodes ?? null,
-      episodeRuntime,
-      detail.status ?? null,
-      detail.original_language ?? null,
-      detail.vote_average ?? null,
-      detail.popularity ?? null,
-    ],
-  );
-
-  const [inserted] = await query<{ id: number }>(
-    `SELECT id FROM series WHERE tmdb_id = ?`,
-    [tmdbId],
-  );
-  if (!inserted) {
-    throw new AppError('Series cache write failed unexpectedly', 500);
-  }
-  const seriesId = inserted.id;
-
-  // Season summaries ride along in the detail response, so caching them here
-  // costs no extra TMDB call. Episodes stay lazy — one call per season, only
-  // when a season is actually opened.
-  await cacheSeasonsFromSeriesPayload(seriesId, detail.seasons);
-
-  // Upsert genres, then (re-)link series_genres.
-  for (const genre of detail.genres) {
-    await execute(
-      `INSERT INTO genres (name, tmdb_genre_id) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE name = VALUES(name)`,
-      [genre.name, genre.id],
-    );
-  }
-
-  await execute(`DELETE FROM series_genres WHERE series_id = ?`, [seriesId]);
-
-  for (const genre of detail.genres) {
-    const [genreRow] = await query<{ id: number }>(
-      `SELECT id FROM genres WHERE tmdb_genre_id = ?`,
-      [genre.id],
-    );
-    if (genreRow) {
-      await execute(
-        `INSERT IGNORE INTO series_genres (series_id, genre_id) VALUES (?, ?)`,
-        [seriesId, genreRow.id],
-      );
+  const seriesId = await withTransaction(async (tx) => {
+    await upsertSeriesBatch([detail], tx);
+    const [row] = await query<{ id: number }>(`SELECT id FROM series WHERE tmdb_id = ?`, [tmdbId], tx);
+    if (!row) {
+      throw new AppError('Series cache write failed unexpectedly', 500);
     }
-  }
-
-  // Cache credits: all directors and full cast.
-  await execute(`DELETE FROM series_credits WHERE series_id = ?`, [seriesId]);
-
-  const directors = credits.crew.filter((m) => m.job === 'Director');
-  const cast = credits.cast;
-
-  for (const director of directors) {
-    await execute(
-      `INSERT INTO series_credits
-         (series_id, person_tmdb_id, person_name, role, profile_path, popularity)
-       VALUES (?, ?, ?, 'director', ?, ?)`,
-      [seriesId, director.id, director.name, director.profile_path ?? null, director.popularity ?? null],
-    );
-  }
-
-  for (const actor of cast) {
-    await execute(
-      `INSERT INTO series_credits
-         (series_id, person_tmdb_id, person_name, role, character_name,
-          profile_path, popularity, cast_order)
-       VALUES (?, ?, ?, 'actor', ?, ?, ?, ?)`,
-      [
-        seriesId,
-        actor.id,
-        actor.name,
-        actor.character ?? null,
-        actor.profile_path ?? null,
-        actor.popularity ?? null,
-        actor.order ?? null,
-      ],
-    );
-  }
+    await cacheSeasonsFromSeriesPayload(row.id, detail.seasons, tx);
+    await replaceSeriesGenres(row.id, detail.genres, tx);
+    await replaceSeriesCredits(row.id, credits, tx);
+    return row.id;
+  });
 
   return {
-    id: inserted.id,
+    id: seriesId,
     tmdb_id: detail.id,
     title: detail.name,
     original_title: detail.original_name ?? null,
@@ -353,7 +233,7 @@ export async function getSeriesById(tmdbId: number): Promise<SeriesWithGenres> {
     last_air_date: detail.last_air_date ?? null,
     seasons_count: detail.number_of_seasons ?? null,
     episodes_count: detail.number_of_episodes ?? null,
-    episode_runtime: episodeRuntime,
+    episode_runtime: detail.episode_run_time?.[0] ?? null,
     status: detail.status ?? null,
     original_language: detail.original_language ?? null,
     tmdb_rating: detail.vote_average ?? null,
@@ -363,34 +243,45 @@ export async function getSeriesById(tmdbId: number): Promise<SeriesWithGenres> {
   };
 }
 
-/**
- * Returns the best available trailer for a series, or null when none exists.
- *
- * Mirrors the film trailer path: it delegates to the shared resolver, which
- * runs the full coverage fallback chain (TMDB official → any trailer → teaser
- * → YouTube search) and caches the outcome on the series row. The series is
- * cached locally first so the resolver has a row to read from and write back to.
- *
- * @param tmdbId - The TMDB series ID.
- * @returns A TrailerResult or null.
- */
-export async function getSeriesTrailer(tmdbId: number): Promise<TrailerResult | null> {
-  const series = await getSeriesById(tmdbId);
-  return resolveTrailer(
-    'series',
-    series.id,
-    tmdbId,
-    series.title,
-    releaseYear(series.first_air_date),
+async function replaceSeriesGenres(
+  seriesId: number,
+  genres: readonly TmdbGenre[],
+  tx: Transaction,
+): Promise<void> {
+  await upsertGenres(genres, tx);
+  await execute(`DELETE FROM series_genres WHERE series_id = ?`, [seriesId], tx);
+  if (genres.length === 0) return;
+  await executeMany(
+    `INSERT INTO series_genres (series_id, genre_id)
+     SELECT ?, id FROM genres WHERE tmdb_genre_id IN (?)`,
+    [seriesId, genres.map((genre) => genre.id)],
+    tx,
   );
 }
 
-/**
- * Fetches image assets for a series from TMDB and categorises backdrops by
- * language: titled (iso_639_1 = 'en') and clean (iso_639_1 = null).
- * @param tmdbId - The TMDB series ID.
- * @returns A SeriesImagesResponse with categorised image arrays.
- */
+async function replaceSeriesCredits(
+  seriesId: number,
+  credits: TitleCredits,
+  tx: Transaction,
+): Promise<void> {
+  await execute(`DELETE FROM series_credits WHERE series_id = ?`, [seriesId], tx);
+  const rows = toCreditValues(seriesId, credits);
+  if (rows.length === 0) return;
+  await executeMany(
+    `INSERT INTO series_credits
+       (series_id, person_tmdb_id, person_name, role, character_name,
+        profile_path, popularity, cast_order)
+     VALUES ?
+     ON DUPLICATE KEY UPDATE id = id`,
+    [rows],
+    tx,
+  );
+}
+
+export function getSeriesTrailer(tmdbId: number): Promise<TrailerResult | null> {
+  return getTitleTrailer('series', tmdbId, importSeries);
+}
+
 export async function getSeriesImages(tmdbId: number): Promise<SeriesImagesResponse> {
   const images = await tmdbService.getSeriesImages(tmdbId);
   return {
@@ -401,162 +292,8 @@ export async function getSeriesImages(tmdbId: number): Promise<SeriesImagesRespo
   };
 }
 
-/**
- * Returns credits for a series. Always fetches season-aggregated cast and
- * crew from TMDB's /tv/{id}/aggregate_credits (the regular /credits endpoint
- * returns the most recent season only and is empty for many shows). Also
- * pulls /tv/{id} so the show creators can be surfaced under the Crew tab as
- * synthesised entries with job === 'Creator'.
- *
- * The local series_credits cache is refreshed with the top-billed actors so
- * downstream features (carousels, recommendations) can keep querying it; the
- * cache cannot store arbitrary crew jobs because series_credits.role is an
- * ENUM('director','actor','writer'), so the full crew is always returned
- * straight from TMDB rather than persisted.
- *
- * @param tmdbId - The TMDB series ID.
- * @returns A SeriesCreditsResponse with directors, cast, and full crew arrays.
- */
-export async function getSeriesCredits(tmdbId: number): Promise<SeriesCreditsResponse> {
-  const [series] = await query<{ id: number }>(
-    `SELECT id FROM series WHERE tmdb_id = ?`,
-    [tmdbId],
-  );
-
-  const [credits, detail] = await Promise.all([
-    tmdbService.getSeriesAggregateCredits(tmdbId),
-    tmdbService.getSeriesById(tmdbId),
-  ]);
-
-  // Flatten aggregate crew: TMDB reports one entry per person with a `jobs`
-  // array; we expand into one row per (person, job) so the UI can show, say,
-  // both "Writer" and "Executive Producer" for the same person.
-  const flatCrew = credits.crew.flatMap((member) =>
-    member.jobs.map((j) => ({
-      id: member.id,
-      name: member.name,
-      profile_path: member.profile_path,
-      department: member.department,
-      popularity: member.popularity,
-      job: j.job,
-      episode_count: j.episode_count,
-    })),
-  );
-
-  // Synthesise a Creator entry per show creator. created_by is the canonical
-  // source for "Created by" on TMDB and is missing from the credits endpoints.
-  const creators = (detail.created_by ?? []).map((c) => ({
-    id: c.id,
-    name: c.name,
-    profile_path: c.profile_path,
-    department: 'Creators',
-    popularity: null as number | null,
-    job: 'Creator',
-    episode_count: 0,
-  }));
-
-  // Deduplicate: if a creator also appears in flatCrew under a real job, keep
-  // both rows so the UI shows "Creator" plus their other credits.
-  const allCrew = [...creators, ...flatCrew];
-
-  // Department priority places Creators/Directors first so the Crew tab leads
-  // with the most prominent collaborators.
-  const departmentRank: Record<string, number> = {
-    Creators: 0,
-    Directing: 1,
-    Writing: 2,
-    Production: 3,
-    Editing: 4,
-    Camera: 5,
-    Sound: 6,
-    Art: 7,
-    'Visual Effects': 8,
-    'Costume & Make-Up': 9,
-    Lighting: 10,
-    Crew: 11,
-    Actors: 99,
-  };
-  const sortedCrew = allCrew.sort((a, b) => {
-    const ra = departmentRank[a.department] ?? 50;
-    const rb = departmentRank[b.department] ?? 50;
-    if (ra !== rb) return ra - rb;
-    return (b.popularity ?? 0) - (a.popularity ?? 0);
-  });
-
-  // Pick the most appearances-per-character as the displayed character name.
-  const cast = credits.cast.map((member) => {
-    const primaryRole = member.roles.slice().sort(
-      (a, b) => b.episode_count - a.episode_count,
-    )[0];
-    return {
-      id: member.id,
-      name: member.name,
-      profile_path: member.profile_path,
-      character: primaryRole?.character ?? null,
-      order: member.order,
-      popularity: member.popularity,
-    };
-  });
-
-  const directorsTmdb = flatCrew.filter((m) => m.job === 'Director');
-
-  if (series) {
-    // Refresh director/actor cache rows so other features (carousels,
-    // recommendations) still return populated lists.
-    await execute(`DELETE FROM series_credits WHERE series_id = ?`, [series.id]);
-
-    for (const director of directorsTmdb) {
-      await execute(
-        `INSERT INTO series_credits
-           (series_id, person_tmdb_id, person_name, role, profile_path, popularity)
-         VALUES (?, ?, ?, 'director', ?, ?)`,
-        [series.id, director.id, director.name, director.profile_path ?? null, director.popularity ?? null],
-      );
-    }
-
-    for (const actor of cast) {
-      await execute(
-        `INSERT INTO series_credits
-           (series_id, person_tmdb_id, person_name, role, character_name,
-            profile_path, popularity, cast_order)
-         VALUES (?, ?, ?, 'actor', ?, ?, ?, ?)`,
-        [
-          series.id,
-          actor.id,
-          actor.name,
-          actor.character ?? null,
-          actor.profile_path ?? null,
-          actor.popularity ?? null,
-          actor.order ?? null,
-        ],
-      );
-    }
-  }
-
-  return {
-    directors: directorsTmdb.map((m) => ({
-      person_tmdb_id: m.id,
-      person_name: m.name,
-      profile_path: m.profile_path ?? null,
-      popularity: m.popularity ?? null,
-    })),
-    cast: cast.map((m) => ({
-      person_tmdb_id: m.id,
-      person_name: m.name,
-      character_name: m.character ?? null,
-      cast_order: m.order ?? null,
-      profile_path: m.profile_path ?? null,
-      popularity: m.popularity ?? null,
-    })),
-    crew: sortedCrew.map((m) => ({
-      person_tmdb_id: m.id,
-      person_name: m.name,
-      job: m.job,
-      department: m.department,
-      profile_path: m.profile_path ?? null,
-      popularity: m.popularity ?? null,
-    })),
-  };
+export function getSeriesCredits(tmdbId: number): Promise<TitleCredits> {
+  return getTitleCredits('series', tmdbId);
 }
 
 // ─── Detail enrichment ───────────────────────────────────────────────────────

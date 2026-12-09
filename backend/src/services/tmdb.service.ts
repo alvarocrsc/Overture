@@ -179,15 +179,6 @@ export async function getSeriesImages(tmdbId: number): Promise<TmdbImageResult> 
 }
 
 /**
- * Fetches cast and crew credits for a TV series from TMDB.
- * @param tmdbId - The TMDB series ID.
- * @returns A TmdbCreditsResult containing cast and crew arrays.
- */
-export async function getSeriesCredits(tmdbId: number): Promise<TmdbCreditsResult> {
-  return tmdbFetch<TmdbCreditsResult>(`/tv/${tmdbId}/credits`);
-}
-
-/**
  * Fetches season-aggregated cast and crew for a TV series. This is the
  * authoritative source for "everyone who appeared in the show" — the regular
  * /tv/{id}/credits endpoint frequently returns an empty or truncated cast for

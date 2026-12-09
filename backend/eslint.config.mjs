@@ -8,6 +8,7 @@ import overture, {
   syntaxRestrictions,
   typescriptRules,
   uploadRestrictions,
+  utcDateRestrictions,
 } from '../tooling/eslint-plugin-overture/index.mjs';
 
 const restrictedImports = [
@@ -46,6 +47,7 @@ const backendSyntaxRestrictions = [
   ...syntaxRestrictions,
   ...uploadRestrictions,
   ...errorResponseRestrictions,
+  ...utcDateRestrictions,
 ];
 
 const controllerRestrictions = [
@@ -80,11 +82,13 @@ export default defineConfig([
     },
     rules: {
       ...typescriptRules,
+      'overture/no-await-in-loop': 'error',
       'overture/no-dynamic-sql': 'error',
       'overture/sql-limit-integer': 'error',
       'overture/sql-update-assign-if-sent': 'error',
       'overture/sql-import-job-status-guard': 'error',
       'overture/sql-rating-threshold-param': 'error',
+      'overture/sql-transaction-handle': 'error',
       'overture/express-hide-powered-by': 'error',
       'overture/no-unchecked-zip-read': 'error',
       '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],

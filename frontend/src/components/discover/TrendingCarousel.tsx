@@ -5,6 +5,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { shouldFetchTrailer } from '@/src/hooks/use-title-trailer';
 import { CARD_GAP, SCREEN_PADDING_H, useLayout } from '@/src/lib/layout';
 import TrendingCard, { type TrendingFilm } from './TrendingCard';
 
@@ -90,6 +91,7 @@ export default function TrendingCarousel({
             film={film}
             cardWidth={cardWidth}
             active={i === activeIndex}
+            trailerEnabled={shouldFetchTrailer(i, activeIndex)}
             muted={muted}
             onToggleMute={toggleMute}
             onPress={() => onCardPress(film)}
