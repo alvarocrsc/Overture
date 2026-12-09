@@ -1,9 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Colors } from '@/src/lib/colors';
 import { GAP, SCREEN_PADDING, usePosterCellSize } from './poster-grid-layout';
-
-const SKELETON_BG = '#1a1a1a';
 
 interface PosterSkeletonCellProps {
   width: number;
@@ -61,7 +60,7 @@ const styles = StyleSheet.create({
   },
   poster: {
     borderRadius: 5,
-    backgroundColor: SKELETON_BG,
+    backgroundColor: Colors.skeleton,
   },
   ratingArea: {
     flex: 1,
@@ -71,6 +70,6 @@ const styles = StyleSheet.create({
     height: 8,
     width: '70%',
     borderRadius: 4,
-    backgroundColor: SKELETON_BG,
+    backgroundColor: Colors.skeleton,
   },
 });

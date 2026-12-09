@@ -14,9 +14,13 @@ export function posterUrl(path: string | null | undefined, size: PosterSize = 'o
   return posterUrlFromPath(path, size);
 }
 
+export function backdropUrlFromPath(path: string, size: BackdropSize = 'w780'): string {
+  return `${IMAGE_BASE_URL}/${size}${path}`;
+}
+
 export function backdropUrl(path: string | null | undefined, size: BackdropSize = 'w780'): string | null {
   if (!path) return null;
-  return `${IMAGE_BASE_URL}/${size}${path}`;
+  return backdropUrlFromPath(path, size);
 }
 
 export function stillUrl(
@@ -32,7 +36,25 @@ export function originalImageUrl(path: string | null | undefined): string | null
   return `${IMAGE_BASE_URL}/original${path}`;
 }
 
+const LOGO_WIDTHS: readonly (readonly [LogoSize, number])[] = [
+  ['w45', 45],
+  ['w92', 92],
+  ['w154', 154],
+  ['w185', 185],
+  ['w300', 300],
+  ['w500', 500],
+];
+
+export function logoSizeForWidth(pixelWidth: number): LogoSize {
+  const fitting = LOGO_WIDTHS.find(([, width]) => width >= pixelWidth);
+  return fitting ? fitting[0] : 'original';
+}
+
+export function logoUrlFromPath(path: string, size: LogoSize = 'w185'): string {
+  return `${IMAGE_BASE_URL}/${size}${path}`;
+}
+
 export function logoUrl(path: string | null | undefined, size: LogoSize = 'w185'): string | null {
   if (!path) return null;
-  return `${IMAGE_BASE_URL}/${size}${path}`;
+  return logoUrlFromPath(path, size);
 }

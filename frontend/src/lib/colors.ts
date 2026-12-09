@@ -18,6 +18,12 @@ export const Colors = {
   bannerBackground: '#292929',
   importTrack: '#d9d9d9',
   rulerTick: '#8c8c8c',
+  black: '#000000',
+  cropTint: 'rgba(0,0,0,0.61)',
+  hintText: '#777777',
+  skeleton: '#1a1a1a',
+  imageFallback: '#1f1f1f',
+  titleShadow: 'rgba(0,0,0,0.7)',
 } as const;
 
 export const FontFamily = {
@@ -39,10 +45,12 @@ export const FontSize = {
   small: 13,
   tiny: 11,
   micro: 10,
+  screenTitle: 23,
 } as const;
 
 export const LetterSpacing = {
   tight: -1,
+  snug: -0.5,
 } as const;
 
 export const Spacing = {
@@ -58,6 +66,11 @@ export const Radius = {
   poster: 6,
   searchBar: 50,
   avatar: 100,
+  pill: 100,
+  bannerTile: 7,
+  cropEditor: 10,
+  cropFrame: 5,
+  searchFilled: 12,
 } as const;
 
 export const TAB_BAR_HEIGHT = 55;

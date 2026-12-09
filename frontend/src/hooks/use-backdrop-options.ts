@@ -1,12 +1,22 @@
 import {
+  skipToken,
   useInfiniteQuery,
+  useQuery,
   type UseInfiniteQueryResult,
+  type UseQueryResult,
 } from '@tanstack/react-query';
 
 import api from '@/src/lib/api';
-import type { BackdropOption } from '@/src/types/profile.types';
+import type { MediaType } from '@/src/types/lists.types';
+import type { BackdropOption, BannerBackdrop } from '@/src/types/profile.types';
 
 const PAGE_SIZE = 20;
+
+const TITLE_BACKDROPS_STALE_MS = 24 * 60 * 60 * 1000;
+
+interface TitleBackdropsResponse {
+  data: BannerBackdrop[];
+}
 
 interface BackdropOptionsPage {
   data: BackdropOption[];
@@ -45,5 +55,29 @@ export function useBackdropOptions(
       lastPage.has_more ? lastPage.page + 1 : undefined,
     staleTime: 60 * 1000,
     select: (data) => ({ items: data.pages.flatMap((p) => p.data) }),
+  });
+}
+
+export async function fetchTitleBackdrops(
+  mediaType: MediaType,
+  tmdbId: number,
+): Promise<BannerBackdrop[]> {
+  const res = await api.get<TitleBackdropsResponse>(
+    `/users/me/backdrop-options/${mediaType}/${tmdbId}/backdrops`,
+  );
+  return res.data.data;
+}
+
+export function useTitleBackdrops(
+  mediaType: MediaType | null,
+  tmdbId: number | null,
+): UseQueryResult<BannerBackdrop[]> {
+  return useQuery({
+    queryKey: ['title-backdrops', mediaType, tmdbId],
+    queryFn:
+      mediaType !== null && tmdbId !== null
+        ? (): Promise<BannerBackdrop[]> => fetchTitleBackdrops(mediaType, tmdbId)
+        : skipToken,
+    staleTime: TITLE_BACKDROPS_STALE_MS,
   });
 }

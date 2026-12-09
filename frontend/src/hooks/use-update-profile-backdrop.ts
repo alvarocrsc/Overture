@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import {
   useMutation,
   useQueryClient,
@@ -5,36 +6,43 @@ import {
 } from '@tanstack/react-query';
 
 import api from '@/src/lib/api';
-import type { BackdropOption, UserProfile } from '@/src/types/profile.types';
+import { useAuth } from '@/src/context/AuthContext';
+import type { SaveProfileBannerPayload, UserProfile } from '@/src/types/profile.types';
 
 interface ProfileResponse {
   data: UserProfile;
 }
 
-export type ProfileBackdropSelection = Pick<
-  BackdropOption,
-  'tmdb_id' | 'media_type'
-> | null;
+export async function saveProfileBanner(payload: SaveProfileBannerPayload): Promise<UserProfile> {
+  const res = await api.put<ProfileResponse>('/users/me/profile-banner', payload);
+  return res.data.data;
+}
 
-export function useUpdateProfileBackdrop(): UseMutationResult<
-  UserProfile,
-  Error,
-  ProfileBackdropSelection
-> {
+export async function clearProfileBanner(): Promise<UserProfile> {
+  const res = await api.delete<ProfileResponse>('/users/me/profile-banner');
+  return res.data.data;
+}
+
+function useStoreMyProfile(): (profile: UserProfile) => void {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const userId = user?.id;
 
-  return useMutation({
-    mutationFn: async (
-      selection: ProfileBackdropSelection,
-    ): Promise<UserProfile> => {
-      const res = await api.put<ProfileResponse>('/users/me', {
-        profile_backdrop_tmdb_id: selection?.tmdb_id ?? null,
-        ...(selection ? { profile_backdrop_media_type: selection.media_type } : {}),
-      });
-      return res.data.data;
-    },
-    onSuccess: () => {
+  return useCallback(
+    (profile: UserProfile): void => {
+      queryClient.setQueryData(['profile', 'me', userId], profile);
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
-  });
+    [queryClient, userId],
+  );
+}
+
+export function useSaveProfileBanner(): UseMutationResult<UserProfile, Error, SaveProfileBannerPayload> {
+  const storeMyProfile = useStoreMyProfile();
+  return useMutation({ mutationFn: saveProfileBanner, onSuccess: storeMyProfile });
+}
+
+export function useClearProfileBanner(): UseMutationResult<UserProfile, Error, void> {
+  const storeMyProfile = useStoreMyProfile();
+  return useMutation({ mutationFn: clearProfileBanner, onSuccess: storeMyProfile });
 }
