@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import { FontFamily } from '@/src/lib/colors';
 import { posterUrlFromPath } from '@/src/lib/tmdb';
 
-// Hardcoded posters for the "Weekly discovery" 
 const IMG_HER            = posterUrlFromPath('/eCOtqtfvn7mxGl6nfmq4b1exJRc.jpg', 'w342');
 const IMG_HOURGLASS      = posterUrlFromPath('/wV6LsDuRHPGbQqRsaAAu3xHgflW.jpg', 'w342');
 const IMG_EYES_WIDE_SHUT = posterUrlFromPath('/knEIz1eNGl5MQDbrEAVWA7iRqF9.jpg', 'w342');

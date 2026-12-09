@@ -1,16 +1,10 @@
 import Svg, { Path } from 'react-native-svg';
 
 interface Props {
-  /** Icon height in pixels; width is derived to preserve the 7:6 aspect ratio. */
   size?: number;
-  /** Fill colour. Defaults to white. */
   color?: string;
 }
 
-/**
- * The Letterboxd-style "liked" heart, traced from assets/icons/like.svg.
- * Shown beside a logged title's rating when the user has liked it.
- */
 export function LikeIcon({ size = 9, color = '#fff' }: Props): React.JSX.Element {
   const width = (size * 7) / 6;
   return (

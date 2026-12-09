@@ -6,36 +6,21 @@ import { backdropUrl } from '@/src/lib/tmdb';
 
 interface TagStyle {
   text: string;
-  /** Pill background color. */
   bg: string;
-  /** Pill text color. */
   color: string;
 }
 
 interface Props {
-  /** Small uppercase label at the top of the card (e.g. "FILMS LOGGED"). */
   label: string;
-  /** Large primary value (e.g. "313", "39,546"). */
   value: string;
-  /** TMDB backdrop file_path used as the card background image. */
   backdropPath: string;
-  /** Card height. Defaults to 100. Use 65 for the third row. */
   height?: number;
-  /** Optional node rendered inline to the right of the value (e.g. star icon). */
   adornment?: React.ReactNode;
-  /** Compact variant — smaller value text for the third row of cards. */
   compact?: boolean;
-  /** Solid-color pill rendered at the bottom of the card. */
   tag?: TagStyle;
-  /** Plain text (no pill) shown at the bottom of the card. */
   footer?: string;
 }
 
-/**
- * A single stat card in the overview grid.
- * Label, value, and optional tag/footer are stacked with a 9px gap and
- * centred both horizontally and vertically inside the card — matching Figma.
- */
 export default function StatCard({
   label,
   value,
@@ -57,12 +42,10 @@ export default function StatCard({
       <View style={styles.overlay} />
 
       <View style={styles.content}>
-        {/* Label */}
         <Text style={[styles.label]} numberOfLines={1}>
           {label}
         </Text>
 
-        {/* Value + optional inline adornment */}
         <View style={styles.valueRow}>
           <Text style={[styles.value, compact && styles.valueCompact]} numberOfLines={1}>
             {value}
@@ -70,7 +53,6 @@ export default function StatCard({
           {adornment}
         </View>
 
-        {/* Pill tag */}
         {tag ? (
           <View style={[styles.tag, { backgroundColor: tag.bg }]}>
             <Text style={[styles.tagText, { color: tag.color }]} numberOfLines={1}>
@@ -98,14 +80,12 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.5)',
   },
-  // ── Centered content column ───────────────────────────────────────────────
   content: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: -4,
   },
-  // ── Label ─────────────────────────────────────────────────────────────────
   label: {
     fontFamily: FontFamily.medium,
     fontSize: 11.5,
@@ -113,7 +93,6 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
     textAlign: 'center',
   },
-  // ── Value ─────────────────────────────────────────────────────────────────
   valueRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -128,7 +107,6 @@ const styles = StyleSheet.create({
   valueCompact: {
     fontSize: 24,
   },
-  // ── Tag pill ─────────────────────────────────────────────────────────────
   tag: {
     height: 14,
     paddingHorizontal: 8,
@@ -142,7 +120,6 @@ const styles = StyleSheet.create({
     fontSize: 8,
     letterSpacing: -0.2,
   },
-  // ── Footer plain text ─────────────────────────────────────────────────────
   footer: {
     fontFamily: FontFamily.medium,
     fontSize: 10.5,

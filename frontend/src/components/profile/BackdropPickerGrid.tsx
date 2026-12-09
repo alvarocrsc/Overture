@@ -20,19 +20,8 @@ import type { BackdropOption } from '@/src/types/profile.types';
 
 const COLUMNS = 2;
 const GAP = 10;
-/** TMDB backdrops are 16:9, so cells are sized to the source aspect ratio. */
 const ASPECT_RATIO = 16 / 9;
 
-/**
- * Identity of a backdrop option. Films and series have independent TMDB id
- * sequences, so the media type is part of the key — without it a series could
- * be ticked because an unrelated film shares its id.
- *
- * @param mediaType - The option's type; null for a banner saved before the
- *                    media type was stored, which resolved films first.
- * @param tmdbId - The option's TMDB id.
- * @returns A stable key identifying the option.
- */
 export function backdropOptionKey(
   mediaType: 'film' | 'series' | null,
   tmdbId: number,
@@ -49,10 +38,6 @@ interface BackdropCellProps {
   onSelect: (option: BackdropOption) => void;
 }
 
-/**
- * One selectable backdrop. Memoised and fed primitive props so the list can
- * recycle rows without re-rendering every visible cell as the user scrolls.
- */
 const BackdropCell = React.memo(function BackdropCell({
   option,
   width,
@@ -125,13 +110,10 @@ const BackdropCell = React.memo(function BackdropCell({
 
 interface BackdropPickerGridProps {
   items: BackdropOption[];
-  /** Key of the option currently saved as the banner, from {@link backdropOptionKey}. */
   selectedKey: string | null;
-  /** Key of the option being saved right now, shown with a spinner. */
   pendingKey: string | null;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
-  /** Fetches the next page; guarded internally against duplicate calls. */
   onLoadMore: () => void;
   onSelect: (option: BackdropOption) => void;
   ListHeaderComponent?: React.ReactElement | null;
@@ -139,12 +121,6 @@ interface BackdropPickerGridProps {
   contentContainerStyle?: StyleProp<ViewStyle>;
 }
 
-/**
- * Two-column infinite grid of banner options.
- *
- * Purely presentational — paging and persistence are driven by the callbacks,
- * so the same grid serves both the rated-titles list and search results.
- */
 export default function BackdropPickerGrid({
   items,
   selectedKey,

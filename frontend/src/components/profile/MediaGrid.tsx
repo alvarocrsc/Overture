@@ -37,9 +37,8 @@ interface MediaGridProps {
   onPressLists?: () => void;
 }
 
-const CARD_ASPECT = 100 / 170; // preserve original height/width ratio
+const CARD_ASPECT = 100 / 170;
 
-// Backdrop paths for each card.
 const BG = {
   films: '/3nv2TEz2u178xPXzdKlZdUh5uOI.jpg',
   series: '/1vpmGGDaW4aUGKCfQTV0ygAPtBu.jpg',
@@ -104,10 +103,6 @@ function MediaCard({
   );
 }
 
-/**
- * 2-column 3-row "Your Media" grid with backdrop images. Each card
- * navigates to a different screen when pressed.
- */
 export default function MediaGrid({
   films,
   series,

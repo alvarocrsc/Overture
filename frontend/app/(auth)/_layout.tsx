@@ -1,10 +1,6 @@
 import { Stack } from 'expo-router';
 import { Colors } from '@/src/lib/colors';
 
-/**
- * Stack layout for the (auth) group.
- * All auth screens share a dark background and no visible header.
- */
 export default function AuthLayout(): React.JSX.Element {
   return (
     <Stack

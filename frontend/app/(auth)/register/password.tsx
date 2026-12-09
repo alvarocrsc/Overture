@@ -12,7 +12,6 @@ import {
   LetterSpacing,
 } from '@/src/lib/colors';
 
-/** Returns true when the password satisfies all four requirements. */
 function isPasswordStrong(value: string): boolean {
   return (
     value.length >= 8 &&
@@ -22,11 +21,6 @@ function isPasswordStrong(value: string): boolean {
   );
 }
 
-/**
- * Register step 2 — password.
- * Shows a live PasswordHint below the input. Continue is only enabled
- * once all four strength criteria are met.
- */
 export default function RegisterPasswordScreen(): React.JSX.Element {
   const { password, setPassword } = useRegister();
   const [localPassword, setLocalPassword] = useState(password);

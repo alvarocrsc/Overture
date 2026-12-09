@@ -6,13 +6,6 @@ interface FavoritesResponse {
   data: UserFavorite[];
 }
 
-/**
- * Fetches a user's pinned 4 favorites.
- *
- * @param userId - When omitted, fetches the authenticated user's favorites
- *                 from `/users/me/favorites`. When provided, fetches the
- *                 target user's favorites from `/users/:id/favorites`.
- */
 export function useUserFavorites(
   userId?: number,
 ): UseQueryResult<UserFavorite[]> {

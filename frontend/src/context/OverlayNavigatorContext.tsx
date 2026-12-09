@@ -67,12 +67,6 @@ interface OverlayNavigatorProviderProps {
   children: React.ReactNode;
 }
 
-/**
- * Provider for the global overlay-based detail-screen navigator.
- * Wraps the entire app at the root layout level. The overlay stack is
- * rendered by `<OverlayHost />`, which must be a sibling of the main
- * router stack.
- */
 export function OverlayNavigatorProvider({
   children,
 }: OverlayNavigatorProviderProps): React.JSX.Element {
@@ -206,10 +200,6 @@ export function OverlayNavigatorProvider({
   );
 }
 
-/**
- * Hook used by screens and components to present and dismiss overlays.
- * Throws when called outside `<OverlayNavigatorProvider>`.
- */
 export function useOverlayNavigator(): OverlayNavigatorValue {
   const ctx = useContext(OverlayContext);
   if (!ctx) {
@@ -220,10 +210,6 @@ export function useOverlayNavigator(): OverlayNavigatorValue {
   return ctx;
 }
 
-/**
- * Internal hook used only by `<OverlayHost />`. Exposes the registration
- * and removal callbacks alongside the public API.
- */
 export function useInternalOverlayNavigator(): InternalOverlayValue {
   const ctx = useContext(OverlayContext);
   if (!ctx) {

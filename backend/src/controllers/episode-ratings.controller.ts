@@ -8,7 +8,6 @@ import {
   updateEpisodeRatingSchema,
 } from '../validators/episode-rating.validators';
 
-/** Parses and validates the `:tmdbId` route param. */
 function parseTmdbId(req: Request): number {
   const tmdbId = Number(req.params['tmdbId']);
   if (!Number.isInteger(tmdbId) || tmdbId <= 0) {
@@ -17,7 +16,6 @@ function parseTmdbId(req: Request): number {
   return tmdbId;
 }
 
-/** Parses and validates the `:seasonNumber` route param. */
 function parseSeasonNumber(req: Request): number {
   const seasonNumber = Number(req.params['seasonNumber']);
   if (!Number.isInteger(seasonNumber) || seasonNumber <= 0) {
@@ -26,7 +24,6 @@ function parseSeasonNumber(req: Request): number {
   return seasonNumber;
 }
 
-/** Parses and validates the `:id` route param. */
 function parseId(req: Request): number {
   const id = Number(req.params['id']);
   if (!Number.isInteger(id) || id <= 0) {
@@ -35,11 +32,6 @@ function parseId(req: Request): number {
   return id;
 }
 
-/**
- * Resolves which ratings a read should reflect. Defaults to the caller's own
- * ratings when signed in, and is forced to the app-wide average otherwise —
- * an anonymous caller has no personal ratings to show.
- */
 function resolveSource(req: Request): {
   source: RatingSource;
   userId: number | null;
@@ -49,7 +41,6 @@ function resolveSource(req: Request): {
   return { source: req.query['type'] === 'app' ? 'app' : 'user', userId };
 }
 
-/** GET /api/v1/series/:tmdbId/seasons */
 export async function getSeasonSummaries(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const { source, userId } = resolveSource(req);
@@ -62,7 +53,6 @@ export async function getSeasonSummaries(req: Request, res: Response): Promise<v
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/episode-ratings */
 export async function getEpisodeRatingsGrid(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const { source, userId } = resolveSource(req);
@@ -75,7 +65,6 @@ export async function getEpisodeRatingsGrid(req: Request, res: Response): Promis
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/season/:seasonNumber */
 export async function getSeasonEpisodes(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const seasonNumber = parseSeasonNumber(req);
@@ -91,7 +80,6 @@ export async function getSeasonEpisodes(req: Request, res: Response): Promise<vo
   res.status(200).json({ data });
 }
 
-/** POST /api/v1/series/:tmdbId/season/:seasonNumber/log-all */
 export async function logEntireSeason(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const seasonNumber = parseSeasonNumber(req);
@@ -107,7 +95,6 @@ export async function logEntireSeason(req: Request, res: Response): Promise<void
   res.status(200).json({ data, message: 'Season logged' });
 }
 
-/** POST /api/v1/episode-ratings */
 export async function createEpisodeRating(req: Request, res: Response): Promise<void> {
   const data = createEpisodeRatingSchema.parse(req.body);
   if (!req.user) throw new AppError('Authentication required', 401);
@@ -119,7 +106,6 @@ export async function createEpisodeRating(req: Request, res: Response): Promise<
   res.status(201).json({ data: result, message: 'Episode logged' });
 }
 
-/** PUT /api/v1/episode-ratings/:id */
 export async function updateEpisodeRating(req: Request, res: Response): Promise<void> {
   const id = parseId(req);
   const data = updateEpisodeRatingSchema.parse(req.body);
@@ -133,7 +119,6 @@ export async function updateEpisodeRating(req: Request, res: Response): Promise<
   res.status(200).json({ data: result, message: 'Episode rating updated' });
 }
 
-/** DELETE /api/v1/episode-ratings/:id */
 export async function deleteEpisodeRating(req: Request, res: Response): Promise<void> {
   const id = parseId(req);
   if (!req.user) throw new AppError('Authentication required', 401);

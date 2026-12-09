@@ -24,7 +24,6 @@ function formatDecimal(n: number | string | null | undefined, digits: number): s
 export default function StatsOverviewGrid({ overview, time }: Props): React.JSX.Element {
   return (
     <View style={styles.container}>
-      {/* Row 1 */}
       <View style={styles.row}>
         <StatCard
           label="FILMS LOGGED"
@@ -40,7 +39,6 @@ export default function StatsOverviewGrid({ overview, time }: Props): React.JSX.
         />
       </View>
 
-      {/* Row 2 */}
       <View style={styles.row}>
         <StatCard
           label="MINUTES WATCHED"
@@ -56,7 +54,6 @@ export default function StatsOverviewGrid({ overview, time }: Props): React.JSX.
         />
       </View>
 
-      {/* Row 3 */}
       <View style={styles.row}>
         <StatCard
           compact

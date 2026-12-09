@@ -4,9 +4,6 @@ import type { FilterType } from './FilterPills';
 
 const SKELETON_BG = '#1a1a1a';
 
-/**
- * Skeleton row for film/series/trending items. 
- */
 function MediaSkeleton() {
   return (
     <View style={styles.mediaRow}>
@@ -20,9 +17,6 @@ function MediaSkeleton() {
   );
 }
 
-/**
- * Skeleton row for cast & crew or members.
- */
 function PersonSkeleton() {
   return (
     <View style={styles.personRow}>
@@ -35,9 +29,6 @@ function PersonSkeleton() {
   );
 }
 
-/**
- * Skeleton row for user-curated lists.
- */
 function ListSkeleton() {
   return (
     <View style={styles.listRow}>

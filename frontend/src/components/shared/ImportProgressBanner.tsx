@@ -24,13 +24,10 @@ import {
 } from '@/src/lib/colors';
 import type { ImportJob, ImportStep } from '@/src/types/import.types';
 
-// The Letterboxd mark, extracted from assets/icons/letterboxd.svg.
 const letterboxdLogo = require<number>('../../../assets/icons/letterboxd.png');
 
-/** How long the banner lingers (filled to 100%) after the import finishes. */
 const DISMISS_DELAY_MS = 3500;
 
-/** User-facing status line for each backend stage. */
 const STEP_MESSAGES: Record<ImportStep, string> = {
   preparing: 'Preparing your import…',
   profile: 'Setting up your profile…',
@@ -42,11 +39,6 @@ const STEP_MESSAGES: Record<ImportStep, string> = {
   interrupted: 'Server restarted. Import again.',
 };
 
-/**
- * The status line under the title. Prefers the backend's reported stage; falls
- * back to a generic, progress-derived message when the backend doesn't yet
- * report `current_step`.
- */
 function statusMessage(job: ImportJob | null): string {
   if (!job) return STEP_MESSAGES.preparing;
   if (job.status === 'completed') return 'Import complete!';
@@ -59,11 +51,6 @@ function statusMessage(job: ImportJob | null): string {
   return 'Importing your films…';
 }
 
-/**
- * Fraction of work done (0–1). Counts every processed row — imported, skipped
- * or failed — so the bar still reaches 100% on a re-import where most rows
- * already existed. Completed jobs always read as full.
- */
 function progressFraction(job: ImportJob | null): number {
   if (!job) return 0;
   if (job.status === 'completed') return 1;
@@ -72,13 +59,6 @@ function progressFraction(job: ImportJob | null): number {
   return Math.min(processed / job.total_items, 1);
 }
 
-/**
- * Floating, app-wide banner that mirrors the live Letterboxd import job — its
- * percentage, current stage, and a progress bar. It sits at the top of the
- * screen, is non-interactive so the user can keep using the app underneath, and
- * dismisses itself a few seconds after the import finishes. Renders nothing
- * when no import is being tracked.
- */
 export default function ImportProgressBanner(): React.JSX.Element | null {
   const insets = useSafeAreaInsets();
   const { job, isTracking, clearTracking } = useImport();
@@ -87,17 +67,12 @@ export default function ImportProgressBanner(): React.JSX.Element | null {
   const isTerminal = status === 'completed' || status === 'failed';
   const isFailed = status === 'failed';
 
-  // Linger on the finished state, then dismiss so the banner "lasts until the
-  // import has completed".
   useEffect(() => {
     if (!isTerminal) return;
     const timer = setTimeout(clearTracking, DISMISS_DELAY_MS);
     return () => clearTimeout(timer);
   }, [isTerminal, clearTracking]);
 
-  // Glide the fill toward the latest fraction. The long, linear timing makes the
-  // bar crawl continuously between the 2s polls instead of snapping to each new
-  // value, so a jump like 44%→56% reads as smooth, progressive motion.
   const fraction = progressFraction(job);
   const fillWidth = useSharedValue(0);
   useEffect(() => {
@@ -111,8 +86,6 @@ export default function ImportProgressBanner(): React.JSX.Element | null {
     width: `${fillWidth.value * 100}%`,
   }));
 
-  // Drive the percentage label off the same animated value so it counts up in
-  // lockstep with the bar, re-rendering only when the rounded value changes.
   const [shownPercent, setShownPercent] = useState(0);
   useAnimatedReaction(
     () => Math.round(fillWidth.value * 100),
@@ -169,7 +142,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     backgroundColor: Colors.bannerBackground,
     borderRadius: Radius.button,
-    // Lift the card off whatever screen is behind it.
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -192,9 +164,6 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     letterSpacing: LetterSpacing.tight,
     includeFontPadding: false,
-    // title → detail line gap. Paired with midRow.marginBottom (13) this also
-    // lands the percentage on the banner's vertical centre, level with the
-    // logo: the 10px difference equals title lineHeight (16) − track height (6).
     marginBottom: -5,
   },
   titleAccent: {

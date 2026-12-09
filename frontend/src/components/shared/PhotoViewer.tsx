@@ -30,66 +30,32 @@ import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import { backdropUrl, type BackdropSize } from '@/src/lib/tmdb';
 import type { TmdbImage } from '@/src/types/film.types';
 
-/**
- * Full resolution, so zooming reveals real detail and the shared copy is the
- * best available. The share service reuses whatever this downloads rather than
- * fetching the image a second time.
- */
 const VIEWER_IMAGE_SIZE: BackdropSize = 'original';
 
-/**
- * Shown until the full-resolution image arrives. Deliberately the same size the
- * photos grid renders, so it is already in cache and the viewer opens on a
- * picture rather than on nothing.
- */
 const PREVIEW_IMAGE_SIZE: BackdropSize = 'w780';
 
-/** Fade timings for opening and dissolving the viewer. */
 const ENTER_DURATION = 220;
 const EXIT_DURATION = 200;
 
-/** Scale the viewer grows from as it fades in. */
 const ENTER_SCALE = 0.94;
 
-/** Drag distance (px) or downward velocity past which a swipe dismisses. */
 const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 800;
 
-/** Movement needed before the dismiss drag takes over from horizontal paging. */
 const PAN_ACTIVATION_SLOP = 12;
 
-/** Resistance applied to upward drags, which do not dismiss. */
 const UPWARD_DRAG_RESISTANCE = 0.3;
 
 const PRESS_SPRING = { damping: 15, stiffness: 400 } as const;
 const RELEASE_SPRING = { damping: 20, stiffness: 260 } as const;
 
 interface PhotoViewerProps {
-  /** Every image for the title, in the same order as the grid. */
   images: TmdbImage[];
-  /** Index of the image that was tapped; the carousel opens on it. */
   initialIndex: number;
   onClose: () => void;
-  /** Opens the share sheet for an image (share / save to gallery). */
   onShare: (tmdbFilePath: string) => void;
 }
 
-/**
- * Full-screen image viewer: a paged horizontal carousel across all of a title's
- * images, opened from the photos grid.
- *
- * Swipe horizontally to move between images, swipe down to dismiss, and
- * long-press (or use the share button) to share or save one.
- *
- * The viewer fades in and grows slightly on open. During a dismiss drag only the
- * image follows the finger — the top controls and the backdrop stay exactly
- * where they are — and on release everything dissolves together to reveal the
- * photos grid behind it. Exiting is a pure fade, so the image dissolves from
- * wherever it was dragged to rather than snapping or sliding away.
- *
- * Mounted only while open — the parent renders it conditionally — so it always
- * opens on the tapped image.
- */
 export default function PhotoViewer({
   images,
   initialIndex,
@@ -99,20 +65,12 @@ export default function PhotoViewer({
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(initialIndex);
-  /**
-   * True while the current image is pinched in. Paging and swipe-to-dismiss are
-   * suspended so drags pan the image instead of moving the carousel.
-   */
   const [isZoomed, setIsZoomed] = useState(false);
 
-  /** 0 while hidden, 1 while fully open — drives the fade in and the dissolve. */
   const progress = useSharedValue(0);
-  /** Grows to 1 on open and stays there, so exiting is a pure fade. */
   const enterScale = useSharedValue(ENTER_SCALE);
-  /** Vertical offset from the dismiss drag. Applies to the image only. */
   const dragY = useSharedValue(0);
 
-  // Kept in a ref so the momentum handler never closes over a stale width.
   const widthRef = useRef(width);
   widthRef.current = width;
 
@@ -121,7 +79,6 @@ export default function PhotoViewer({
     enterScale.value = withTiming(1, { duration: ENTER_DURATION });
   }, [progress, enterScale]);
 
-  /** Dissolves the viewer, then unmounts it via the parent. */
   const close = useCallback((): void => {
     progress.value = withTiming(0, { duration: EXIT_DURATION }, (finished) => {
       if (finished) scheduleOnRN(onClose);
@@ -135,9 +92,6 @@ export default function PhotoViewer({
     [],
   );
 
-  // Stable, so flipping zoom state does not hand the list a new renderer and
-  // re-render every page mid-pinch. Paired with ZoomableImage being memoised,
-  // the pages stay untouched while zooming.
   const renderItem = useCallback(
     ({ item }: { item: TmdbImage }): React.JSX.Element => (
       <ZoomableImage
@@ -146,8 +100,6 @@ export default function PhotoViewer({
         filePath={item.file_path}
         width={width}
         height={height}
-        // TMDB reports each image's intrinsic size; the ratio is what bounds
-        // panning to the picture's own edges.
         aspectRatio={item.width / item.height}
         onZoomChange={setIsZoomed}
         onLongPress={onShare}
@@ -156,8 +108,6 @@ export default function PhotoViewer({
     [width, height, onShare],
   );
 
-  // Uniform, full-width pages: the offset maths is exact, so the carousel can
-  // jump straight to the tapped image without measuring.
   const getItemLayout = useCallback(
     (_data: ArrayLike<TmdbImage> | null | undefined, itemIndex: number) => ({
       length: width,
@@ -167,10 +117,6 @@ export default function PhotoViewer({
     [width],
   );
 
-  // Vertical drags dismiss; horizontal ones are left to the carousel's paging.
-  // Suspended while zoomed, where drags belong to panning the image. Limited to
-  // one finger so the vertical component of a two-finger pinch cannot start a
-  // dismiss while the user is zooming in from fit scale.
   const dismissGesture = Gesture.Pan()
     .enabled(!isZoomed)
     .maxPointers(1)
@@ -188,8 +134,6 @@ export default function PhotoViewer({
         event.velocityY > DISMISS_VELOCITY;
 
       if (shouldDismiss) {
-        // Dissolve in place: `dragY` is deliberately left alone so the image
-        // fades from where the finger released it.
         progress.value = withTiming(0, { duration: EXIT_DURATION }, (finished) => {
           if (finished) scheduleOnRN(onClose);
         });
@@ -198,10 +142,8 @@ export default function PhotoViewer({
       dragY.value = withSpring(0, RELEASE_SPRING);
     });
 
-  /** Backdrop and chrome: fade only, so a drag never moves them. */
   const fadeStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 
-  /** The image alone follows the finger. */
   const imageStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ translateY: dragY.value }, { scale: enterScale.value }],
@@ -217,8 +159,6 @@ export default function PhotoViewer({
       onRequestClose={close}
       statusBarTranslucent
     >
-      {/* A native Modal renders outside the app's root view, so gesture-handler
-          needs its own root here for the dismiss gesture to receive touches. */}
       <GestureHandlerRootView style={styles.root}>
         <StatusBar style="light" />
         <Animated.View
@@ -242,8 +182,6 @@ export default function PhotoViewer({
               />
             </Animated.View>
 
-            {/* Outside the dragging container: the controls hold their position
-                while the image is pulled, and dissolve with everything else. */}
             <Animated.View
               style={[styles.topBar, { top: insets.top + 8 }, fadeStyle]}
             >
@@ -281,11 +219,6 @@ interface ShareButtonProps {
   onPress: () => void;
 }
 
-/**
- * Share control for the viewer. It stays live while the share sheet is open —
- * the only feedback is the icon swelling under the finger and settling back on
- * release, so a slow download never leaves the button looking disabled.
- */
 function ShareButton({ onPress }: ShareButtonProps): React.JSX.Element {
   const scale = useSharedValue(1);
 

@@ -14,13 +14,9 @@ import { Colors, FontFamily, FontSize } from '@/src/lib/colors';
 type ActiveTab = 'films' | 'series';
 
 interface Props {
-  /** TMDB backdrop image URL for the header background. */
   backdropUri?: string | null;
-  /** Currently selected content type. */
   activeTab: ActiveTab;
-  /** Called when the user switches between Films and Series. */
   onTabChange: (tab: ActiveTab) => void;
-  /** Called when the notification bell is pressed. */
   onNotificationPress?: () => void;
 }
 
@@ -33,11 +29,6 @@ const TOGGLE_PILL_FILMS_X = 4;
 const TOGGLE_PILL_SERIES_X = 108;
 const HEADER_HEIGHT = 322;
 
-/**
- * Full-width header for the Home screen. Shows a TMDB backdrop image,
- * a gradient overlay blending into the screen background, the "Home" title,
- * a notification bell, and a Films/Series content-type toggle.
- */
 export default function HomeHeader({
   backdropUri,
   activeTab,
@@ -58,7 +49,6 @@ export default function HomeHeader({
 
   return (
     <View style={styles.header}>
-      {/* Backdrop image */}
       {backdropUri ? (
         <Image
           source={{ uri: backdropUri }}
@@ -75,7 +65,6 @@ export default function HomeHeader({
         style={StyleSheet.absoluteFill}
       />
 
-      {/* Title row */}
       <View style={[styles.titleRow, { paddingTop: insets.top + 12 }]}>
         <Text style={styles.homeTitle}>Home</Text>
         <Pressable
@@ -87,9 +76,7 @@ export default function HomeHeader({
         </Pressable>
       </View>
 
-      {/* Films / Series toggle */}
       <View style={styles.toggleContainer}>
-        {/* Animated background pill */}
         <Animated.View style={[styles.togglePill, togglePillStyle]} />
 
         <Pressable

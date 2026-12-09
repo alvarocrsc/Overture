@@ -18,7 +18,6 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
-/** React Query key factory for series detail queries. */
 export const seriesKeys = {
   detail: (tmdbId: number) => ['series', tmdbId] as const,
   images: (tmdbId: number) => ['series', tmdbId, 'images'] as const,
@@ -29,7 +28,6 @@ export const seriesKeys = {
   displayPrefs: (tmdbId: number) => ['series', tmdbId, 'display-prefs'] as const,
 };
 
-/** Fetches the full series detail (cached record + per-user enrichment). */
 export function useSeriesDetail(
   tmdbId: number | undefined,
 ): UseQueryResult<SeriesDetail> {
@@ -44,7 +42,6 @@ export function useSeriesDetail(
   });
 }
 
-/** Fetches the categorised image assets for a series. */
 export function useSeriesImages(
   tmdbId: number | undefined,
 ): UseQueryResult<SeriesImages> {
@@ -62,7 +59,6 @@ export function useSeriesImages(
   });
 }
 
-/** Fetches the app-wide rating distribution + average for a series. */
 export function useSeriesDistribution(
   tmdbId: number | undefined,
 ): UseQueryResult<SeriesDistribution> {
@@ -82,7 +78,6 @@ export function useSeriesDistribution(
   });
 }
 
-/** Fetches cast and creators for a series. */
 export function useSeriesCredits(
   tmdbId: number | undefined,
 ): UseQueryResult<SeriesCredits> {
@@ -100,7 +95,6 @@ export function useSeriesCredits(
   });
 }
 
-/** Fetches up to 20 users who have logged this series. */
 export function useSeriesWatchedBy(
   tmdbId: number | undefined,
 ): UseQueryResult<SeriesWatchedByRow[]> {
@@ -118,7 +112,6 @@ export function useSeriesWatchedBy(
   });
 }
 
-/** Fetches up to 20 users who have this series in their watchlist. */
 export function useSeriesWantToWatch(
   tmdbId: number | undefined,
 ): UseQueryResult<SeriesWatchlistedByRow[]> {
@@ -138,7 +131,6 @@ export function useSeriesWantToWatch(
   });
 }
 
-/** Fetches the authenticated user's saved display prefs for a series. */
 export function useSeriesDisplayPrefs(
   tmdbId: number | undefined,
 ): UseQueryResult<SeriesDisplayPrefs | null> {

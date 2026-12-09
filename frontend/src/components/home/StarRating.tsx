@@ -5,13 +5,9 @@ import { HalfStarIcon } from '@/src/components/icons/HalfStarIcon';
 import { Colors } from '@/src/lib/colors';
 
 interface StarRatingProps {
-  /** Rating value between 0 and 5, in 0.5 increments. */
   rating: number;
-  /** Star icon size in pixels. Defaults to 14. */
   size?: number;
-  /** Star fill colour. Defaults to accentBlue. */
   color?: string;
-  /** Gap between stars in pixels. Defaults to 0.9. */
   gap?: number;
 }
 

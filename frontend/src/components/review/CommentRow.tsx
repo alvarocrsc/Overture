@@ -4,7 +4,6 @@ import { UserAvatar } from '@/src/components/shared/UserAvatar';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import { timeAgo } from '@/src/lib/time-ago';
 
-/** Minimal comment shape this row needs — matches backend `ReviewComment`. */
 export interface CommentRowData {
   id: number;
   user_id: number | null;

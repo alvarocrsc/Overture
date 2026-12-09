@@ -35,11 +35,6 @@ const loginSchema = z.object({
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
-/**
- * Login screen — shown when the user taps "Sign in" from Welcome.
- * Top half: same looping muted background video.
- * Bottom half: AuthSheet with email + password inputs and a Sign in CTA.
- */
 export default function LoginScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { login } = useAuth();
@@ -101,7 +96,6 @@ export default function LoginScreen(): React.JSX.Element {
 
   return (
     <View style={styles.root}>
-      {/* ── Background video — tap anywhere here to dismiss keyboard ── */}
       <Pressable
         style={styles.videoContainer}
         onPress={Keyboard.dismiss}
@@ -117,12 +111,10 @@ export default function LoginScreen(): React.JSX.Element {
         )}
       </Pressable>
 
-      {/* ── Bottom sheet — lifts above keyboard when active ──── */}
       <AuthSheet style={sheetStyle}>
         <Text style={styles.heading}>Sign in</Text>
         <Text style={styles.subtitle}>Your watchlist has been waiting.</Text>
 
-        {/* Email */}
         <View style={styles.inputWrapper}>
           <Controller
             control={control}
@@ -142,7 +134,6 @@ export default function LoginScreen(): React.JSX.Element {
           ) : null}
         </View>
 
-        {/* Password */}
         <View style={styles.inputWrapper}>
           <Controller
             control={control}
@@ -162,7 +153,6 @@ export default function LoginScreen(): React.JSX.Element {
           ) : null}
         </View>
 
-        {/* Submit */}
         <View style={styles.buttonRow}>
           <PrimaryButton
             label="Sign in"
@@ -171,7 +161,6 @@ export default function LoginScreen(): React.JSX.Element {
           />
         </View>
 
-        {/* Legal / sign-up link */}
         <Text style={[styles.legal, styles.legalLead]}>
           {'By signing in, you agree to our '}
           <Text style={styles.legalBold}>Terms of Service</Text>

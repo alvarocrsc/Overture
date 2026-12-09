@@ -6,16 +6,9 @@ import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
 import type { ListSummary } from '@/src/types/lists.types';
 
-// ---------------------------------------------------------------------------
-// Figma measurements (node 1394:221 "Fav Posters" row, "Lists list (Dark)")
-// ---------------------------------------------------------------------------
-/** Row total height from Figma. */
 const ROW_HEIGHT = 42;
-/** Thumbnail width from Figma. */
 const THUMB_W = 50;
-/** Horizontal gap between thumbnail right edge and text left edge (62 - 50 = 12). */
 const THUMB_TEXT_GAP = 12;
-/** Thumbnail corner radius from Figma. */
 const THUMB_RADIUS = 3;
 
 interface UserListRowProps {
@@ -23,20 +16,11 @@ interface UserListRowProps {
   onPress: () => void;
 }
 
-/**
- * A single row in the user's lists screen, showing the list's thumbnail,
- * title, item count + "LIST BY" meta line, and owner name.
- *
- * Layout matches the Figma frame "Lists list (Dark)" (node 1394:221).
- */
 export function UserListRow({ list, onPress }: UserListRowProps): React.JSX.Element {
   const thumbUri = list.icon_url
     ? list.icon_url
     : backdropUrl(list.cover_backdrop_path, 'w300');
 
-  // Format count label — prefer "N FILMS" style if there's only one
-  // media type. The exact split is not available in the summary, so we
-  // show the total count as "N TITLES" which is safe for mixed lists.
   const countLabel =
     list.items_count === 0
       ? '0 TITLES'
@@ -47,7 +31,6 @@ export function UserListRow({ list, onPress }: UserListRowProps): React.JSX.Elem
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       onPress={onPress}
     >
-      {/* Thumbnail */}
       <View style={styles.thumb}>
         {thumbUri ? (
           <Image
@@ -61,21 +44,17 @@ export function UserListRow({ list, onPress }: UserListRowProps): React.JSX.Elem
         )}
       </View>
 
-      {/* Text column */}
       <View style={styles.textCol}>
-        {/* Title — Geist ExtraBold 17px white tracking -1, centered at top ~7px */}
         <Text style={styles.title} numberOfLines={1}>
           {list.title}
         </Text>
 
-        {/* Meta line — count (accentBlue) + " · LIST BY" (white) */}
         <Text style={styles.meta} numberOfLines={1}>
           <Text style={styles.metaCount}>{countLabel}</Text>
           <Text style={styles.metaDot}> · </Text>
           <Text style={styles.metaLabel}>LIST BY</Text>
         </Text>
 
-        {/* Owner name — Geist Light 10.5px white */}
         <Text style={styles.owner} numberOfLines={1}>
           {list.owner_username}
         </Text>
@@ -89,7 +68,6 @@ const styles = StyleSheet.create({
     height: ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    // Left offset of 4px matches Figma (rows at x=4 within 350px content area).
     marginLeft: 4,
   },
   pressed: {
@@ -110,8 +88,6 @@ const styles = StyleSheet.create({
   textCol: {
     flex: 1,
     marginLeft: THUMB_TEXT_GAP,
-    // 42px tall container — distribute text vertically to match Figma positions.
-    // Title centre at 7px, meta centre at 21.5px, owner centre at 36.5px.
     justifyContent: 'space-between',
     paddingVertical: 3,
   },

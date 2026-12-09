@@ -24,10 +24,6 @@ interface DividesResponse {
   data: DividesRow[];
 }
 
-/**
- * Fetches the titles that most divide the viewer's followed users for the
- * requested media type. Powers the Home → Divides Your Friends carousel.
- */
 export function useDivides(type: 'film' | 'series'): UseQueryResult<DividesRow[]> {
   return useQuery({
     queryKey: ['divides', type],

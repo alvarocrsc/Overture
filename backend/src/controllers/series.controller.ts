@@ -2,12 +2,6 @@ import type { Request, Response } from 'express';
 import * as seriesService from '../services/series.service';
 import { AppError } from '../utils/app-error';
 
-/**
- * Parses the :tmdbId route parameter and throws a 400 AppError if it is not a
- * valid integer.
- * @param req - The Express request object.
- * @returns The numeric TMDB ID.
- */
 function parseTmdbId(req: Request): number {
   const id = Number(req.params['tmdbId']);
   if (isNaN(id)) {
@@ -16,21 +10,18 @@ function parseTmdbId(req: Request): number {
   return id;
 }
 
-/** GET /api/v1/series/trending */
 export async function getTrendingSeries(req: Request, res: Response): Promise<void> {
   const userId = req.user?.userId ?? null;
   const data = await seriesService.getTrendingSeries(userId);
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/new-releases */
 export async function getNewSeriesReleases(req: Request, res: Response): Promise<void> {
   const userId = req.user?.userId ?? null;
   const data = await seriesService.getNewSeries(userId);
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/search */
 export async function searchSeries(req: Request, res: Response): Promise<void> {
   const { q } = req.query;
   if (!q || typeof q !== 'string' || q.trim() === '') {
@@ -41,7 +32,6 @@ export async function searchSeries(req: Request, res: Response): Promise<void> {
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId — optionally authenticated for per-user enrichment. */
 export async function getSeriesById(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const userId = req.user?.userId ?? null;
@@ -49,14 +39,12 @@ export async function getSeriesById(req: Request, res: Response): Promise<void> 
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/distribution */
 export async function getSeriesDistribution(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const data = await seriesService.getSeriesRatingDistribution(tmdbId);
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/watched-by */
 export async function getSeriesWatchedBy(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const userId = req.user?.userId ?? null;
@@ -64,7 +52,6 @@ export async function getSeriesWatchedBy(req: Request, res: Response): Promise<v
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/watchlisted-by */
 export async function getSeriesWatchlistedBy(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const userId = req.user?.userId ?? null;
@@ -72,7 +59,6 @@ export async function getSeriesWatchlistedBy(req: Request, res: Response): Promi
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/my-logs */
 export async function getSeriesMyLogs(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   if (!req.user) throw new AppError('Authentication required', 401);
@@ -80,7 +66,6 @@ export async function getSeriesMyLogs(req: Request, res: Response): Promise<void
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/display-prefs */
 export async function getSeriesDisplayPrefs(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   if (!req.user) throw new AppError('Authentication required', 401);
@@ -88,7 +73,6 @@ export async function getSeriesDisplayPrefs(req: Request, res: Response): Promis
   res.status(200).json({ data });
 }
 
-/** PUT /api/v1/series/:tmdbId/display-prefs */
 export async function updateSeriesDisplayPrefs(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   if (!req.user) throw new AppError('Authentication required', 401);
@@ -119,28 +103,24 @@ export async function updateSeriesDisplayPrefs(req: Request, res: Response): Pro
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/images */
 export async function getSeriesImages(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const data = await seriesService.getSeriesImages(tmdbId);
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/credits */
 export async function getSeriesCredits(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const data = await seriesService.getSeriesCredits(tmdbId);
   res.status(200).json({ data });
 }
 
-/** GET /api/v1/series/:tmdbId/trailer */
 export async function getSeriesTrailer(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   const data = await seriesService.getSeriesTrailer(tmdbId);
   res.status(200).json({ data });
 }
 
-/** POST /api/v1/series/:tmdbId/like */
 export async function likeSeries(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   if (!req.user) throw new AppError('Authentication required', 401);
@@ -148,7 +128,6 @@ export async function likeSeries(req: Request, res: Response): Promise<void> {
   res.status(200).json({ message: 'Series liked' });
 }
 
-/** DELETE /api/v1/series/:tmdbId/like */
 export async function unlikeSeries(req: Request, res: Response): Promise<void> {
   const tmdbId = parseTmdbId(req);
   if (!req.user) throw new AppError('Authentication required', 401);

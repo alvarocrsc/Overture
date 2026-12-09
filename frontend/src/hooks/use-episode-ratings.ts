@@ -16,11 +16,6 @@ import type {
 
 const ONE_MINUTE_MS = 60 * 1000;
 
-/**
- * Query keys for the episode ratings feature, nested under the series they
- * belong to so a single invalidation of `['series', tmdbId]` refreshes the
- * grid, the carousel and any open season list at once.
- */
 export const episodeRatingKeys = {
   seasons: (tmdbId: number, source: RatingSource) =>
     ['series', tmdbId, 'seasons', source] as const,
@@ -30,7 +25,6 @@ export const episodeRatingKeys = {
     ['series', tmdbId, 'season', seasonNumber, source] as const,
 };
 
-/** Season summaries for the carousel. */
 export function useSeasonSummaries(
   tmdbId: number,
   source: RatingSource,
@@ -42,7 +36,6 @@ export function useSeasonSummaries(
   });
 }
 
-/** Sparse cells for the ratings grid, plus the watch-progress pointer. */
 export function useEpisodeRatingsGrid(
   tmdbId: number,
   source: RatingSource,
@@ -54,11 +47,6 @@ export function useEpisodeRatingsGrid(
   });
 }
 
-/**
- * Episodes of one season. Idle until a season is actually expanded, which is
- * what keeps the server-side episode caching lazy — one TMDB call per season,
- * only when opened.
- */
 export function useSeasonEpisodes(
   tmdbId: number,
   seasonNumber: number | null,
@@ -81,7 +69,6 @@ export function useSeasonEpisodes(
   });
 }
 
-/** Bulk-logs a whole season, then refreshes every view of this series. */
 export function useLogEntireSeason(
   tmdbId: number,
 ): UseMutationResult<{ loggedCount: number }, Error, number> {

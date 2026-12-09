@@ -7,41 +7,22 @@ import { Colors } from '@/src/lib/colors';
 import { backdropUrl, posterUrl } from '@/src/lib/tmdb';
 import type { NormalizedListItem } from '@/src/types/lists.types';
 
-/** Aspect ratio of the collage container, taken from Figma (174×146). */
 const ASPECT = 146 / 174;
-/** Number of backdrops shown in the collage grid (2 columns × 3 rows). */
 const COLLAGE_COUNT = 6;
 const COLLAGE_COLUMNS = 2;
 const COLLAGE_ROWS = 3;
 
-/**
- * Resolves the best preview image URI for a list item, preferring the
- * landscape backdrop and falling back to the poster so a cell is never empty.
- */
 function itemImageUri(item: NormalizedListItem): string | null {
   return backdropUrl(item.backdropPath, 'w300') ?? posterUrl(item.posterPath, 'w342');
 }
 
 interface ListThumbnailProps {
-  /** Custom uploaded icon URL. Takes precedence over the collage. */
   iconUrl: string | null;
-  /** Normalized list items used to build the collage. */
   items: NormalizedListItem[];
-  /** Rendered width in pixels. Height is derived from the Figma aspect ratio. */
   width: number;
-  /** Corner radius. Defaults to 5 (Figma). */
   borderRadius?: number;
 }
 
-/**
- * Renders a list's visual thumbnail.
- *
- * Resolution order:
- * 1. `iconUrl` set → single uploaded image.
- * 2. ≥ 6 items → a 2×3 collage of the first six items (backdrop, poster fallback).
- * 3. 1–5 items → the first available image, full-bleed.
- * 4. 0 items → a dark placeholder with a list glyph.
- */
 export function ListThumbnail({
   iconUrl,
   items,
@@ -64,8 +45,6 @@ export function ListThumbnail({
     );
   }
 
-  // Build cell images from the first six items, preferring backdrops and
-  // falling back to posters so every populated cell renders.
   const cellUris = items
     .slice(0, COLLAGE_COUNT)
     .map(itemImageUri)

@@ -17,12 +17,6 @@ export interface WatchlistMembershipRow {
 
 export const WATCHLIST_MEMBERSHIP_KEY = ['watchlist', 'membership'] as const;
 
-/**
- * A full watchlist entry joined with its film/series data. Mirrors the backend
- * `WatchlistRow` shape and carries everything the shared list components need
- * to render the watchlist exactly like a list (poster, backdrop, overview,
- * year and director/creator credit for the expanded view).
- */
 export interface WatchlistItemRow {
   id: number;
   priority: number;
@@ -54,10 +48,8 @@ interface WatchlistPageResponse {
   limit: number;
 }
 
-/** Query key for the full watchlist listing (all entries). */
 export const WATCHLIST_ITEMS_KEY = ['watchlist', 'items'] as const;
 
-/** Backend clamps `limit` to 100, so page through until every entry is loaded. */
 const WATCHLIST_PAGE_SIZE = 100;
 
 async function fetchWatchlistPage(page: number): Promise<WatchlistPageResponse> {
@@ -76,15 +68,6 @@ async function fetchAllWatchlistItems(): Promise<WatchlistItemRow[]> {
   return [first, ...rest].flatMap((page) => page.data);
 }
 
-/**
- * Loads the current user's full watchlist (all entries, priority-ordered).
- *
- * Keyed under `['watchlist', 'items']` so it is invalidated by the same
- * `['watchlist']` cache busts every save / unsave control already fires —
- * bookmarking a title anywhere refreshes the watchlist screen automatically.
- *
- * Disabled when the user is not signed in.
- */
 export function useWatchlistItems(): UseQueryResult<WatchlistItemRow[]> {
   const { user } = useAuth();
   return useQuery({
@@ -95,14 +78,6 @@ export function useWatchlistItems(): UseQueryResult<WatchlistItemRow[]> {
   });
 }
 
-/**
- * Loads the lightweight watchlist membership table for the current user.
- * This is the single source of truth used by every "save to watchlist"
- * surface in the app — film/series detail headers, Discover trending,
- * Log search results, and Log recent searches.
- *
- * Disabled when the user is not signed in.
- */
 export function useWatchlistMembership(): UseQueryResult<WatchlistMembershipRow[]> {
   const { user } = useAuth();
   return useQuery({
@@ -130,17 +105,6 @@ interface ToggleResult {
   isPending: boolean;
 }
 
-/**
- * Returns the shared watchlist state + a toggle function for a single
- * (tmdbId, mediaType) pair. Used by every save / unsave control in the
- * app so a toggle in one surface is reflected in every other surface
- * immediately via the shared `['watchlist','membership']` cache.
- *
- * @param tmdbId - TMDB id of the title.
- * @param mediaType - 'film' or 'series'.
- * @param fallback - Optional initial state (e.g. from the detail
- *   endpoint) used until the membership query has loaded.
- */
 export function useWatchlistToggle(
   tmdbId: number,
   mediaType: 'film' | 'series',

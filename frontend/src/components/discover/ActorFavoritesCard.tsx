@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { Image } from 'expo-image';
 import { FontFamily } from '@/src/lib/colors';
 
-// Actor profile images from TMDB.
 const TMDB_IMG = 'https://image.tmdb.org/t/p/w185';
 const IMG_RYAN_GOSLING = `${TMDB_IMG}/8q9lfuv1tdF3JxMm5hEo6Ie0QPY.jpg`;
 const IMG_ZENDAYA      = `${TMDB_IMG}/3mBb2craX3adj73FJZpslqV61v7.jpg`;

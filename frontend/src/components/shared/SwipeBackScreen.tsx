@@ -23,29 +23,15 @@ const PARALLAX_FACTOR = 0.25;
 const BACKDROP_COLOR = '#1e1e1e';
 
 export interface SwipeBackScreenHandle {
-  /** Plays the slide-out animation then calls onNavigateBack. */
   triggerBack: () => void;
 }
 
 interface SwipeBackScreenProps {
-  /**
-   * Called once the slide-out animation finishes. Perform router.replace,
-   * router.back, or any other navigation here.
-   */
   onNavigateBack: () => void;
   animateIn?: boolean;
   children: React.ReactNode;
 }
 
-/**
- * Wraps a screen with an iOS-style swipe-from-left-edge dismissal gesture.
- *
- * Usage:
- *   const ref = useRef<SwipeBackScreenHandle>(null);
- *   <SwipeBackScreen ref={ref} onNavigateBack={navigateBack}>
- *     <Content onPressBack={() => ref.current?.triggerBack()} />
- *   </SwipeBackScreen>
- */
 export const SwipeBackScreen = React.forwardRef<
   SwipeBackScreenHandle,
   SwipeBackScreenProps
@@ -146,7 +132,6 @@ export const SwipeBackScreen = React.forwardRef<
           </Animated.View>
         )}
 
-        {/* Main screen content */}
         <Animated.View style={[styles.content, contentStyle]}>
           {children}
         </Animated.View>

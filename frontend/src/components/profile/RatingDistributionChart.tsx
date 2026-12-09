@@ -27,26 +27,16 @@ const BAR_GAP = (BARS_WIDTH - BAR_WIDTH * 10) / 9;
 const MAX_BAR_HEIGHT = 60;
 const MIN_BAR_HEIGHT = 1;
 
-// The profile distribution mixes films and series, so it has no single media
-// type. It is labelled with the film format, the app's primary media.
 const PROFILE_SCALE_MEDIA = 'film' as const;
 
 const DOT_ROWS = 11;
 const DOT_SPACING = 17;
 
-/**
- * Vertical bar chart of the user's full rating distribution
- * (10 buckets, 0.5–5.0). Drag horizontally to highlight a bucket
- * and reveal the exact count above the bar.
- */
 export default function RatingDistributionChart({
   distribution,
 }: RatingDistributionChartProps): React.JSX.Element {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  // Bucketed rather than used raw: the API omits ratings nobody gave, so
-  // indexing the raw array positionally would line bars up against the wrong
-  // ratings.
   const bins = useMemo(() => toRatingBins(distribution), [distribution]);
 
   const max = useMemo<number>(
@@ -90,13 +80,11 @@ export default function RatingDistributionChart({
             inset={6}
           />
 
-          {/* Header text top-right */}
           <View style={styles.header} pointerEvents="none">
             <Text style={styles.headerSmall}>Rating</Text>
             <Text style={styles.headerLarge}>DISTRIBUTION</Text>
           </View>
 
-          {/* Bars */}
           <View style={styles.bars} pointerEvents="none">
             {bins.map((d, i) => {
               const ratio = d.count / max;
@@ -119,12 +107,10 @@ export default function RatingDistributionChart({
             })}
           </View>
 
-          {/* Star scale below */}
           <View style={styles.scaleLeft} pointerEvents="none">
             <RatingDisplay value={2} mediaType={PROFILE_SCALE_MEDIA} size={10} />
           </View>
 
-          {/* Right scale: stars fixed at baseline; count floats above them */}
           <View style={styles.scaleRight} pointerEvents="none">
             {activeIndex !== null && bins[activeIndex] != null ? (
               <Text style={styles.activeCount}>

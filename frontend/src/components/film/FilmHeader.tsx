@@ -76,7 +76,6 @@ export default function FilmHeader({
         <View style={[styles.backdrop, styles.backdropFallback]} />
       )}
 
-      {/* Top nav row */}
       <View style={[styles.topRow, { top: topInset + 16 }]}>
         <Pressable
           onPress={onPressBack ?? (() => router.back())}
@@ -101,10 +100,8 @@ export default function FilmHeader({
         </Pressable>
       </View>
 
-      {/* Poster (right side) — tap to enlarge over a blurred backdrop. */}
       <ZoomablePoster posterPath={posterPath} style={styles.poster} />
 
-      {/* Logo (centre, bottom area) */}
       {logoUri ? (
         <Image
           source={{ uri: logoUri }}
@@ -117,7 +114,6 @@ export default function FilmHeader({
         </Text>
       )}
 
-      {/* Meta row */}
       <View style={styles.metaRow} pointerEvents="none">
         <Text style={styles.metaText} numberOfLines={1}>
           {year ? `${year}  ·  ` : ''}
@@ -129,7 +125,6 @@ export default function FilmHeader({
         </Text>
       </View>
 
-      {/* Action pills */}
       <View style={styles.actionRow}>
         <ActionPill
           icon={film.is_logged ? 'refresh-outline' : 'add'}

@@ -13,15 +13,8 @@ import {
   LetterSpacing,
 } from '@/src/lib/colors';
 
-/** Validates username: 3-20 chars, lowercase letters, digits, underscores only. */
 const USERNAME_REGEX = /^[a-z0-9_]{3,20}$/;
 
-/**
- * Register step 3 — username.
- * Calls useAuth().register() to create the account.
- * On success navigates to profile-picture.
- * On API error (e.g. 409 conflict) shows the error in-place without navigating.
- */
 export default function RegisterUsernameScreen(): React.JSX.Element {
   const { email, password, username, setUsername } = useRegister();
   const { register } = useAuth();

@@ -8,12 +8,9 @@ interface Props {
   decades: DecadeEntry[];
 }
 
-// Container dimensions — same width as every full-bleed stats section.
 const CONTAINER_W = 390;
-// Tallest bar (77) + decade label (~20) + bottom padding (18) + title row (~32)
 const CONTAINER_H = 150;
 
-// Static bar dimensions per Figma node 729:201 (most-watched → smallest last).
 const BAR_DIMENSIONS = [
   { width: 118, height: 77 },
   { width: 97, height: 56 },
@@ -22,17 +19,9 @@ const BAR_DIMENSIONS = [
 
 const BAR_COLORS = [Colors.accentBlue, '#4D9EE8', '#80BBEF'];
 
-// Dot grid — same spec as TopGenres.
 const DOT_ROWS = 9;
 const DOT_SPACING = 17;
 
-/**
- * Stepped bar chart of the user's top 3 decades.
- * Decade labels sit above each bar in the bar's own color.
- * The percentage is centered inside the bar.
- * Bar dimensions are fixed (Figma) — never derived from data.
- * A dotted grid spans the background.
- */
 export default function TopDecades({ decades }: Props): React.JSX.Element {
   const top = decades.slice(0, 3);
   const total = decades.reduce((acc, d) => acc + Number(d.count ?? 0), 0);
@@ -54,7 +43,6 @@ export default function TopDecades({ decades }: Props): React.JSX.Element {
           const pct = total > 0 ? Math.round((Number(d.count ?? 0) / total) * 100) : 0;
           return (
             <View key={d.decade} style={styles.barWrapper}>
-              {/* Decade label above the bar, colored to match bar */}
               <Text style={[styles.decadeLabel, { color: barColor }]}>
                 {d.decade}
               </Text>
@@ -75,7 +63,6 @@ export default function TopDecades({ decades }: Props): React.JSX.Element {
         })}
       </View>
 
-      {/* Title — identical style to TopGenres "Your top GENRES" */}
       <View style={styles.titleBlock}>
         <Text style={styles.titleSmall}>Your top</Text>
         <Text style={styles.titleLarge}>DECADES</Text>

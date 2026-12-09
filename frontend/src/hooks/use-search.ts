@@ -145,10 +145,6 @@ function mapRow(row: AnyApiRow): SearchResult {
   }
 }
 
-/**
- * Debounced search hook. Fires GET /search?q=&type= 400ms after the
- * user stops typing, only when the query is at least 2 chars.
- */
 interface SearchState {
   data: SearchResult[] | undefined;
   isPending: boolean;

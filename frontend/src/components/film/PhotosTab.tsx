@@ -21,11 +21,6 @@ interface PhotosTabProps {
 const COLUMNS = 2;
 const GAP = 8;
 
-/**
- * A title's images as a two-column grid. Tapping a tile opens a full-screen
- * carousel across every image; long-pressing one opens the share sheet, from
- * which it can be saved to the photo library or sent on.
- */
 export default function PhotosTab({ images }: PhotosTabProps): React.JSX.Element {
   const items: TmdbImage[] = useMemo(() => {
     if (!images) return [];
@@ -38,9 +33,6 @@ export default function PhotosTab({ images }: PhotosTabProps): React.JSX.Element
     });
   }, [images]);
 
-  // Index of the image the viewer is open on, or null when it is closed.
-  // Rendering the viewer only while open guarantees it opens on the tapped
-  // image rather than wherever it was last left.
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const share = useImageShare();
 

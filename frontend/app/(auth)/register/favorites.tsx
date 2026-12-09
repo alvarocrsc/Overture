@@ -37,40 +37,24 @@ import {
 
 const HOME_ROUTE = '/home';
 
-/**
- * Register step 5 — pick 4 favourite films.
- * Shows trending films by default with infinite lazy loading.
- * Typing in the search bar switches to debounced search results.
- * Tap a poster to toggle it in/out of the 4 slots.
- * Skip and Continue both navigate home after clearing register state.
- */
 export default function RegisterFavoritesScreen(): React.JSX.Element {
   const { favoriteFilmIds, toggleFavorite, reset } = useRegister();
   const updateFavorites = useUpdateFavorites();
   const insets = useSafeAreaInsets();
 
-  // Raw query drives the TextInput; debouncedQuery drives the search hook.
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  // Starts at 0; updated to the true measured header height as soon as onLayout fires.
   const [headerHeight, setHeaderHeight] = useState(0);
-  // Persists film objects for selected favorites across query switches (search ↔ top-rated).
   const [selectedFilms, setSelectedFilms] = useState<Map<number, FilmResult>>(new Map());
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 
 
-  // Shared values and scroll handler for the collapsing header animation.
   const scrollY = useSharedValue(0);
-  // titleHeight drives animated styles and is kept in sync with titleHeightRef.
   const titleHeight = useSharedValue(0);
-  // collapsedH and expandedH are the measured heights used for the container.
   const collapsedH = useSharedValue(0);
   const expandedH = useSharedValue(0);
-  // Guards header height animation until the first scroll event fires, preventing
-  // a height-0 flash on mount while expandedH is still being measured.
   const hasScrolled = useSharedValue(false);
-  // Drives the Continue button opacity/translation (0 = hidden, 1 = visible).
   const continueVisible = useSharedValue(0);
 
   useEffect(() => {
@@ -138,7 +122,6 @@ export default function RegisterFavoritesScreen(): React.JSX.Element {
 
   const activeQuery = isSearchMode ? search : topRated;
 
-  // Flatten all loaded pages into a single array.
   const films = useMemo(
     () => activeQuery.data?.pages.flatMap((p) => p.data) ?? [],
     [activeQuery.data],
@@ -185,7 +168,6 @@ export default function RegisterFavoritesScreen(): React.JSX.Element {
     });
   };
 
-  /** Toggles a film in/out of the 4 favorites, keeping selectedFilms in sync. */
   const handleToggle = useCallback(
     (film: FilmResult): void => {
       const isSelected = favoriteFilmIds.includes(film.tmdb_id);
@@ -288,12 +270,6 @@ export default function RegisterFavoritesScreen(): React.JSX.Element {
       hideTopBar
     >
       <View style={styles.container}>
-        {/*
-         * Animated fixed header — its height interpolates between the full
-         * expanded height and the collapsed height (slots + search only)
-         * in sync with the title sliding up. overflow: 'hidden' clips the
-         * title as it exits the top of the container.
-         */}
         <Animated.View
           style={[styles.fixedHeader, headerContainerStyle]}
           pointerEvents="box-none"

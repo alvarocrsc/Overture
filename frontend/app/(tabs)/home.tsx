@@ -19,7 +19,6 @@ import { useNewFilms, useNewSeries } from '@/src/hooks/use-new-releases';
 import { useFriendsActivity } from '@/src/hooks/use-friends-activity';
 import { useDivides } from '@/src/hooks/use-divides';
 
-// Placeholder backdrop from TMDB
 const PLACEHOLDER_BACKDROP = backdropUrl('/8EmbaG1ydsmMakFWwD0MeEudAgz.jpg', 'w1280');
 
 export default function HomeScreen(): React.JSX.Element {
@@ -77,7 +76,6 @@ export default function HomeScreen(): React.JSX.Element {
           />
         }
       >
-        {/* ── Friends' Activity ── */}
         <View style={styles.section}>
           <SectionHeader
             title="Friends' activity"
@@ -112,7 +110,6 @@ export default function HomeScreen(): React.JSX.Element {
           </HorizontalCarousel>
         </View>
 
-        {/* ── New Films / Series ── */}
         <View style={styles.section}>
           <SectionHeader
             title={activeTab === 'films' ? 'New films' : 'New series'}
@@ -135,7 +132,6 @@ export default function HomeScreen(): React.JSX.Element {
           </HorizontalCarousel>
         </View>
 
-        {/* ── Divides Your Friends ── */}
         {divides && divides.length >= 1 && (
           <View style={styles.section}>
             <SectionHeader

@@ -4,9 +4,7 @@ interface RegisterState {
   email: string;
   password: string;
   username: string;
-  /** Local URI from expo-image-picker, or null if skipped. */
   avatarUri: string | null;
-  /** TMDB IDs of selected favourite films/series. Max 4. */
   favoriteFilmIds: number[];
 }
 
@@ -15,12 +13,7 @@ export interface RegisterContextType extends RegisterState {
   setPassword: (v: string) => void;
   setUsername: (v: string) => void;
   setAvatarUri: (v: string | null) => void;
-  /**
-   * Adds filmId if not already present and count < 4.
-   * Removes filmId if already present.
-   */
   toggleFavorite: (filmId: number) => void;
-  /** Resets all register state to initial values. */
   reset: () => void;
 }
 
@@ -34,10 +27,6 @@ const initialState: RegisterState = {
 
 const RegisterContext = createContext<RegisterContextType | null>(null);
 
-/**
- * Returns the register context. Must be called inside a RegisterProvider.
- * @throws If used outside of RegisterProvider.
- */
 export function useRegister(): RegisterContextType {
   const ctx = useContext(RegisterContext);
   if (!ctx) {
@@ -46,11 +35,6 @@ export function useRegister(): RegisterContextType {
   return ctx;
 }
 
-/**
- * Provides shared multi-step registration state to all register route
- * screens (email → password → username → profile-picture → favorites).
- * Wrap app/(auth)/register/_layout.tsx with this provider.
- */
 export function RegisterProvider({
   children,
 }: {

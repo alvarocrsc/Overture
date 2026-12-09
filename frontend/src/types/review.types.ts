@@ -1,26 +1,10 @@
-/**
- * Shared types for the review screen. These mirror the backend response shapes
- * exactly (see `reviews.service.ts`).
- */
-
-/**
- * How a log entry is addressed. Reviews are the usual case; ratings are used
- * for the signed-in user's own logs, which open the screen even when nothing
- * was written.
- */
 export type LogEntrySource = 'review' | 'rating';
 
-/** One image attached to a review. */
 export interface ReviewBackdrop {
   url: string;
   position: number;
 }
 
-/**
- * A log entry: the rating, plus the review written about it when there is one.
- * `id` is the review's primary key and is null for a rating with no review —
- * everything below it (body, likes, comments, backdrops) is then empty.
- */
 export interface LogEntryDetail {
   id: number | null;
   rating_id: number;

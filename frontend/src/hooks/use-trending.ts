@@ -2,9 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
-/**
- * Raw shape returned by GET /films/trending. 
- */
 export interface TrendingFilmRaw {
   tmdb_id: number;
   title: string;
@@ -22,12 +19,6 @@ interface PaginatedTrendingResponse {
   total_pages: number;
 }
 
-/**
- * Fetches the first page of trending films or series for the Discover screen.
- * Cached for 10 minutes since trending data changes slowly.
- *
- * @param type - Whether to fetch trending films or series. Defaults to 'films'.
- */
 export function useTrending(type: 'films' | 'series' = 'films'): UseQueryResult<TrendingFilmRaw[]> {
   return useQuery({
     queryKey: ['trending', type],

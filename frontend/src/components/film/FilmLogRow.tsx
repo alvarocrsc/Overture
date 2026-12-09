@@ -6,17 +6,11 @@ import { UserAvatar } from '@/src/components/shared/UserAvatar';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 
 interface FilmLogRowProps {
-  /** Total number of logs the current user has for this title. */
   logCount: number;
-  /** Most recent rating value (0–5, half steps). */
   latestRating: number | null;
-  /** Current user avatar URL. */
   avatarUrl: string | null;
-  /** Current user username (used for the avatar fallback color). */
   username: string;
-  /** Whether this row is for a film or a series, used for the label copy. */
   kind?: 'film' | 'series';
-  /** Tap handler for the three-dots options menu. */
   onPressMore: () => void;
 }
 

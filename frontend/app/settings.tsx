@@ -17,14 +17,6 @@ import { useUpdateRatingFormat } from '@/src/hooks/use-update-rating-format';
 import RatingFormatRow from '@/src/components/settings/RatingFormatRow';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 
-/**
- * Settings screen.
- *
- * Currently the only functional action is Sign Out — every other row is
- * a placeholder for post-deadline work. Sections (Profile / Appearance
- * / About / Account) are separated by hairline dividers and the bottom
- * holds two pill CTAs (Discord, Contact Us).
- */
 export default function SettingsScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
@@ -94,8 +86,6 @@ export default function SettingsScreen(): React.JSX.Element {
           icon={<Ionicons name="image-outline" size={24} color={Colors.white} />}
           label="Profile banner"
           sublabel="Choose the backdrop behind your profile"
-          // Belongs in Edit profile once that screen exists.
-          // Cast until the typed-routes union regenerates (see api.ts).
           onPress={() => router.push('/profile-backdrop')}
         />
         <Row
@@ -106,8 +96,6 @@ export default function SettingsScreen(): React.JSX.Element {
         <Row
           icon={<Ionicons name="cloud-upload-outline" size={24} color={Colors.white} />}
           label="Import from Letterboxd"
-          // `/import/letterboxd` is a new route; the generated typed-routes union
-          // picks it up on the next `expo start`. Cast until then (see api.ts).
           onPress={() => router.push('/import/letterboxd')}
         />
         <Row
@@ -180,8 +168,6 @@ export default function SettingsScreen(): React.JSX.Element {
   );
 }
 
-// ─── Row ────────────────────────────────────────────────────────────────────
-
 interface RowProps {
   icon: React.ReactNode;
   label: string;
@@ -223,8 +209,6 @@ function SectionLabel({ label }: { label: string }): React.JSX.Element {
 function Divider(): React.JSX.Element {
   return <View style={styles.divider} />;
 }
-
-// ─── Styles ─────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   root: {

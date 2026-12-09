@@ -6,11 +6,6 @@ interface StatsApiResponse {
   data: StatsResponse;
 }
 
-/**
- * Fetches the all-time rating distribution for a user. Returns 10 entries
- * (0.5–5.0 stars). When `userId` is omitted, fetches the authenticated
- * user's distribution from `/stats/me`; otherwise from `/stats/user/:id`.
- */
 export function useRatingDistribution(
   userId?: number,
 ): UseQueryResult<RatingDistributionEntry[]> {

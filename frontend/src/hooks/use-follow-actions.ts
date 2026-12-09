@@ -8,15 +8,6 @@ interface FollowActions {
   toggle: () => Promise<void>;
 }
 
-/**
- * Manages follow/unfollow state for a target user. Optimistically
- * flips local state, calls the backend, then invalidates the target
- * profile and the viewer's own profile so follower/following counts
- * refresh on both sides.
- *
- * @param targetUserId - The user being followed/unfollowed.
- * @param initialIsFollowing - Server-provided initial follow state.
- */
 export function useFollowActions(
   targetUserId: number,
   initialIsFollowing: boolean,

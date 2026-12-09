@@ -2,7 +2,6 @@ import { query, execute, sqlInteger } from '../config/db';
 import { AppError } from '../utils/app-error';
 import type { AddToWatchlistInput } from '../validators/watchlist.validators';
 
-/** A single watchlist row joined with film/series data. */
 export interface WatchlistRow {
   id: number;
   priority: number;
@@ -29,30 +28,21 @@ export interface WatchlistRow {
   series_rating: number | null;
 }
 
-/** Internal ID lookup. */
 interface IdRow {
   id: number;
 }
 
-/** Internal watchlist ownership row. */
 interface WatchlistOwnerRow {
   id: number;
   user_id: number;
 }
 
-/** Options for getWatchlist. */
 export interface GetWatchlistOptions {
   type?: 'film' | 'series';
   page: number;
   limit: number;
 }
 
-/**
- * Returns a paginated watchlist for the authenticated user.
- * @param userId - The authenticated user's ID.
- * @param options - Type filter and pagination options.
- * @returns Paginated watchlist entries.
- */
 export async function getWatchlist(
   userId: number,
   options: GetWatchlistOptions,
@@ -121,13 +111,6 @@ export async function getWatchlist(
   return { data: rows, total, page: options.page, limit: clampedLimit };
 }
 
-/**
- * Adds a film or series to the authenticated user's watchlist.
- * film_id and series_id in the input are TMDB IDs — resolved to internal IDs.
- * @param userId - The authenticated user's ID.
- * @param data - Validated input from addToWatchlistSchema.
- * @returns The new watchlistId.
- */
 export async function addToWatchlist(
   userId: number,
   data: AddToWatchlistInput,
@@ -187,24 +170,12 @@ export async function addToWatchlist(
   }
 }
 
-/** A single row of the user's watchlist membership lookup table. */
 export interface WatchlistMembershipRow {
-  /** Internal watchlist row id (used for DELETE). */
   id: number;
-  /** TMDB id of the film or series. */
   tmdb_id: number;
-  /** Discriminator for the kind of title. */
   media_type: 'film' | 'series';
 }
 
-/**
- * Returns a lightweight list of every (tmdb_id, media_type) the user has on
- * their watchlist, paired with the internal watchlist row id required for
- * DELETE. Used as the single source of truth for client-side membership
- * checks across screens (detail, trending, search, recents).
- *
- * @param userId - The authenticated user's id.
- */
 export async function getWatchlistMembership(
   userId: number,
 ): Promise<WatchlistMembershipRow[]> {
@@ -236,11 +207,6 @@ export async function getWatchlistMembership(
     .filter((r): r is WatchlistMembershipRow => r !== null);
 }
 
-/**
- * Removes an entry from the authenticated user's watchlist.
- * @param watchlistId - The watchlist entry's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function deleteFromWatchlist(
   watchlistId: number,
   userId: number,
@@ -259,7 +225,6 @@ export async function deleteFromWatchlist(
   await execute(`DELETE FROM watchlist WHERE id = ?`, [watchlistId]);
 }
 
-/** Narrows an unknown error to a mysql2 duplicate-key error (errno 1062). */
 function isDuplicateKeyError(err: unknown): boolean {
   return (
     typeof err === 'object' &&

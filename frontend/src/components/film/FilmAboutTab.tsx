@@ -23,11 +23,6 @@ interface FilmAboutTabProps {
 
 const OVERVIEW_PREVIEW_LINES = 4;
 
-/**
- * Composition of the "About" tab content: tagline + expandable overview,
- * distribution chart, the user's own log row (if logged), the watched-by /
- * want-to-watch carousels, and the cast/crew/genres switcher.
- */
 export default function FilmAboutTab({
   film,
   onPressLogMore,

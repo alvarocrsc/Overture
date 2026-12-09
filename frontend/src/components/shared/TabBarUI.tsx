@@ -43,22 +43,10 @@ function getIndicatorX(index: number, barWidth: number): number {
 }
 
 export interface TabBarUIProps {
-  /** Index (0–4) of the tab that should be highlighted. */
   activeIndex: number;
-  /**
-   * Called when a tab is pressed. Receives the target tab name and
-   * whether the press was on the already-active tab (so callers can
-   * distinguish "navigate" from "tap-current").
-   */
   onPressTab: (tab: TabName, isActive: boolean) => void;
 }
 
-/**
- * Pure presentational tab bar. Knows nothing about React Navigation —
- * driven entirely by `activeIndex` and `onPressTab`. Used both by the
- * BottomTabBar wrapper (`TabBar.tsx`) and by the OverlayHost when a
- * detail screen is presented above the tab navigator.
- */
 export default function TabBarUI({ activeIndex, onPressTab }: TabBarUIProps): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();

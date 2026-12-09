@@ -1,28 +1,11 @@
-import type { Request, Response, NextFunction } from 'express';
+import type { ErrorRequestHandler } from 'express';
 import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
 import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../utils/app-error';
 import { logError } from '../utils/log-error';
 
-/**
- * Global Express error handler. Must be registered as the last middleware
- * in app.ts. Express 5 automatically forwards errors thrown inside async
- * route handlers to this handler without needing next(err) wrappers.
- *
- * Handles:
- * - AppError  → returns its statusCode
- * - ZodError  → 400
- * - JWT errors → 401
- * - All others → 500
- */
-export function errorHandler(
-  err: unknown,
-  _req: Request,
-  res: Response,
-  // next is required for Express to recognise this as an error handler
-  _next: NextFunction,
-): void {
+export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next) => {
   if (err instanceof AppError) {
     if (err.statusCode >= 500) {
       logError(`Request failed with ${err.statusCode}:`, err.logDetail ?? err.message);
@@ -58,7 +41,7 @@ export function errorHandler(
 
   logError('Request failed', err);
   res.status(500).json({ error: 'An unexpected error occurred' });
-}
+};
 
 function isExposedClientError(err: unknown): err is Error & { status: number } {
   return (

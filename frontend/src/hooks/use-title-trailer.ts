@@ -13,20 +13,6 @@ interface TrailerResponse {
   } | null;
 }
 
-/**
- * Lazily fetches the best available YouTube trailer key for a film or series.
- *
- * Films are served by `GET /films/:tmdbId/trailer` and series by
- * `GET /series/:tmdbId/trailer`. Both endpoints run the backend's coverage
- * fallback chain (TMDB official → any trailer → teaser → YouTube search) and
- * return the resolved key, or null when none exists.
- *
- * @param mediaType - Whether the title is a film or a series.
- * @param tmdbId - The TMDB id, or undefined to skip the query.
- * @param enabled - When false, the query stays idle (used to defer fetching
- *   until the item is actually visible).
- * @returns Query result whose `data` is the trailer key string or null.
- */
 export function useTitleTrailer(
   mediaType: MediaType,
   tmdbId: number | undefined,

@@ -7,12 +7,6 @@ interface ProfileResponse {
   data: UserProfile;
 }
 
-/**
- * Fetches a user's public profile from `GET /users/:id`.
- * Disabled when `userId` is undefined or non-positive.
- *
- * @param userId - Numeric user id.
- */
 export function useProfile(
   userId: number | undefined,
 ): UseQueryResult<UserProfile> {
@@ -29,10 +23,6 @@ export function useProfile(
   });
 }
 
-/**
- * Fetches the authenticated user's own profile from `GET /users/me`.
- * Disabled until the auth context has a user.
- */
 export function useMyProfile(): UseQueryResult<UserProfile> {
   const { user } = useAuth();
 

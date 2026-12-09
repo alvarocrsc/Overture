@@ -17,20 +17,10 @@ import PhotosTab from '@/src/components/film/PhotosTab';
 import type { FilmTabKey } from '@/src/components/film/TabPills';
 
 interface FilmDetailScreenProps {
-  /** When provided, used instead of the route's `useLocalSearchParams`. */
   tmdbId?: number;
-  /** When provided, overrides `router.back()` for the header back chevron. */
   onPressBack?: () => void;
 }
 
-/**
- * Film detail screen. Composes the header, the active sub-tab (About /
- * Trailer / Photos), and the action drawer.
- *
- * Renders both as a route (`/film/[tmdbId]`) and as an overlay layer on top
- * of presented overlays — in the overlay case `tmdbId` and `onPressBack`
- * are passed in as props.
- */
 export default function FilmDetailScreen(
   { tmdbId: tmdbIdProp, onPressBack }: FilmDetailScreenProps = {},
 ): React.JSX.Element {
@@ -142,9 +132,7 @@ export default function FilmDetailScreen(
           <FilmAboutTab
             film={film}
             onPressLogMore={() => setDrawerVisible(true)}
-            onPressUser={(_userId) => {
-              // Profile navigation will be wired in stage 3.
-            }}
+            onPressUser={() => {}}
           />
         ) : null}
 

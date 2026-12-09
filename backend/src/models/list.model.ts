@@ -13,11 +13,6 @@ export interface List {
   updated_at: Date;
 }
 
-/**
- * A user-owned folder that groups lists. Folders nest up to 3 levels deep
- * (Home/root is depth 0 and is not stored as a row — root-level folders are
- * depth 1). `lists_count` / `subfolders_count` count only DIRECT children.
- */
 export interface ListFolder {
   id: number;
   name: string;

@@ -4,11 +4,6 @@ import { router } from 'expo-router';
 import { useAuth } from '@/src/context/AuthContext';
 import { Colors } from '@/src/lib/colors';
 
-/**
- * Root index screen — acts as a redirect gate.
- * Shows a loading spinner while the auth state is being restored from storage.
- * Once resolved it redirects to the correct route based on authentication status.
- */
 export default function IndexScreen(): React.JSX.Element {
   const { isLoading, isAuthenticated } = useAuth();
 

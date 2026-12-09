@@ -7,6 +7,7 @@ import reactNative from 'eslint-plugin-react-native';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { configs as tseslintConfigs } from 'typescript-eslint';
 import overture, {
+  commentRules,
   apiErrorMessageRestrictions,
   syntaxRestrictions,
   typescriptRules,
@@ -95,6 +96,7 @@ export default defineConfig([
     },
     rules: {
       ...typescriptRules,
+      ...commentRules,
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
       'react-native/no-inline-styles': 'error',

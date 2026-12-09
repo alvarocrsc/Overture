@@ -13,31 +13,18 @@ import {
 import type { MediaType } from '@/src/types/lists.types';
 
 interface Props {
-  /** TMDB poster file path for the film. */
   posterPath: string | null;
-  /** Film title. */
   title: string;
-  /** Fraction of friends who rated it negatively (0–1). */
   negativePercent: number;
-  /** Fraction of friends who rated it positively (0–1). */
   positivePercent: number;
-  /** Lowest rating given by a friend. */
   worstRating: number;
-  /** Which media type's rating format applies. */
   mediaType: MediaType;
-  /** Highest rating given by a friend. */
   bestRating: number;
-  /** Avatar URL of the friend who rated it worst. */
   worstAvatarUrl: string | null;
-  /** Avatar URL of the friend who rated it best. */
   bestAvatarUrl: string | null;
-  /** Username of the friend who rated it worst. */
   worstUsername: string;
-  /** Username of the friend who rated it best. */
   bestUsername: string;
-  /** Number of friends who watched it. */
   friendCount: number;
-  /** Difference between best and worst rating (spread). */
   ratingSpread: number;
   onSeeDebate?: () => void;
 }
@@ -47,11 +34,6 @@ const POSTER_WIDTH = 114;
 const BAR_WIDTH = 110;
 const AVATAR_SIZE = 18;
 
-/**
- * Divides card showing a film that has divided friends' opinions.
- * Displays the poster, a split rating bar, friend avatars, and a CTA.
- * When `collapsed` is true only the poster is shown (used in carousel peek state).
- */
 export default function DividesCard({
   posterPath,
   title,
@@ -75,7 +57,6 @@ export default function DividesCard({
 
   return (
     <View style={styles.card}>
-      {/* Left: poster */}
       <View style={styles.posterSection}>
         <Image
           source={uri ? { uri } : undefined}
@@ -88,22 +69,17 @@ export default function DividesCard({
         />
       </View>
 
-      {/* Right: content */}
       <View style={styles.content}>
-        {/* Title */}
         <Text style={styles.title} numberOfLines={2}>
           {title}
         </Text>
 
-        {/* Opinion bar */}
         <View style={styles.barTrack}>
           <View style={[styles.barBad, { width: badWidth }]} />
           <View style={[styles.barGood, { width: goodWidth }]} />
         </View>
 
-        {/* Rater extremes row */}
         <View style={styles.ratersRow}>
-          {/* Worst rater */}
           <View style={styles.raterGroup}>
             <UserAvatar avatarUrl={worstAvatarUrl} username={worstUsername} size={AVATAR_SIZE} />
             <FullStarIcon size={12} color={Colors.dividesBad} />
@@ -112,7 +88,6 @@ export default function DividesCard({
             </Text>
           </View>
 
-          {/* Best rater */}
           <View style={styles.raterGroup}>
             <FullStarIcon size={12} color={Colors.dividesGood} />
             <Text style={styles.ratingGood}>
@@ -122,14 +97,12 @@ export default function DividesCard({
           </View>
         </View>
 
-        {/* Stats line — centered */}
         <View style={styles.statRow}>
           <Text style={styles.statNormal}>{friendCount} friends · </Text>
           <FullStarIcon size={11} color={Colors.accentBlue} />
           <Text style={styles.statAccent}> {formatRatingDelta(ratingSpread, ratingFormat)} apart</Text>
         </View>
 
-        {/* See the debate button */}
         <Pressable style={styles.debateButton} onPress={onSeeDebate}>
           <Text style={styles.debateText}>See the debate</Text>
         </Pressable>

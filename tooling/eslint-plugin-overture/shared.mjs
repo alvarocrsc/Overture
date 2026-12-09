@@ -58,6 +58,15 @@ export const errorResponseRestrictions = [
   },
 ];
 
+export const errorHandlerArityRestrictions = [
+  {
+    selector:
+      "VariableDeclarator[id.typeAnnotation.typeAnnotation.typeName.name='ErrorRequestHandler'] > :matches(ArrowFunctionExpression, FunctionExpression)[params.length<4]",
+    message:
+      'Declare all four parameters (err, req, res, next) on an error handler, prefixing unused ones with an underscore: Express only treats middleware with four parameters as an error handler.',
+  },
+];
+
 export const utcDateRestrictions = [
   {
     selector:
@@ -66,6 +75,13 @@ export const utcDateRestrictions = [
       "Use the UTC methods (getUTCDate, setUTCDate, getUTCHours…), toISOString(), or compute the date in SQL: local-time Date methods follow the machine's timezone, so a backend run locally and the UTC container disagree.",
   },
 ];
+
+export const commentRules = {
+  'overture/no-jsdoc': 'error',
+  'overture/no-banner-comments': 'error',
+  'no-inline-comments': 'error',
+  'no-warning-comments': ['error', { terms: ['todo', 'fixme', 'hack', 'xxx'], location: 'anywhere' }],
+};
 
 export const typescriptRules = {
   '@typescript-eslint/no-explicit-any': 'error',

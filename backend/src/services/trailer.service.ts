@@ -27,8 +27,6 @@ interface ResolvedTrailer {
   source: TrailerSource;
 }
 
-// A title marked 'none' is checked again after this many days, in case TMDB
-// adds a trailer later.
 const RECHECK_NONE_AFTER_DAYS = 30;
 
 const MIN_TRAILER_SECONDS = 30;

@@ -30,15 +30,6 @@ import type {
   NormalizedListItem,
 } from '@/src/types/lists.types';
 
-/**
- * Watchlist screen (`/watchlist`). Renders the signed-in user's watchlist with
- * the exact same layout, styling and functionality as the list detail screen
- * (`/list/[id]`): the shared header (collage, title, count, creator card and
- * interactions bar), the filter bar, and the posters / expanded view toggle.
- *
- * The watchlist has no list row of its own, so a `ListDetail` is synthesized
- * from the current user — the watchlist reads as a normal list they own.
- */
 export default function WatchlistScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -51,9 +42,6 @@ export default function WatchlistScreen(): React.JSX.Element {
     [watchlistQ.data],
   );
 
-  // Present the watchlist as a list owned by the current user so the shared
-  // ListHeader can render it unchanged. It cannot be liked, commented on or
-  // shared, so those counts are zero and their actions are inert.
   const list = useMemo<ListDetail | null>(() => {
     if (!user) return null;
     return {
@@ -95,8 +83,6 @@ export default function WatchlistScreen(): React.JSX.Element {
         <ListHeader
           list={list}
           items={items}
-          // A watchlist has no social actions — render the bar identically to a
-          // list, but leave every control inert.
           onLikePress={() => undefined}
           onCommentPress={() => undefined}
           onSharePress={() => undefined}

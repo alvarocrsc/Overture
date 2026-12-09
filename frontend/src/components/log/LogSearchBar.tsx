@@ -18,11 +18,6 @@ interface Props {
   inputRef?: React.RefObject<TextInputType | null>;
 }
 
-/**
- * The active search input shown on the Log screen. Renders a real
- * `TextInput` so the user can type immediately. A clear (X) button
- * appears at the right whenever the input is non-empty.
- */
 export default function LogSearchBar({
   value,
   onChangeText,

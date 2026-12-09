@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { CsvError, parse } from 'csv-parse/sync';
 import fs from 'fs';
+import type { ResultSetHeader } from 'mysql2/promise';
 import { query, execute, executeMany, withTransaction } from '../config/db';
 import { tmdbFetch } from '../config/tmdb';
 import * as tmdbService from './tmdb.service';
@@ -17,11 +18,8 @@ import { fetchUpstream } from '../utils/upstream-fetch';
 import { openZipArchive } from '../utils/zip-archive';
 import type { ZipArchive, ZipReadLimits } from '../utils/zip-archive';
 
-// TMDB answers bursts above roughly 40 requests per second per IP with 429s;
-// every running import shares this budget, leaving the rest to app traffic.
 const IMPORT_TMDB_REQUESTS_PER_SECOND = 25;
 
-/** Maximum number of row-level errors persisted to `import_jobs.error_log`. */
 const MAX_LOGGED_ERRORS = 50;
 
 const BOXD_LINK_TIMEOUT_MS = 8000;
@@ -44,7 +42,6 @@ const EXPORT_FILES = {
 
 const IMPORT_MEMORY_BUDGET_BYTES = 1024 * BYTES_PER_MB;
 
-// Measured on csv-parse output: 64 MB of export CSV holds about 250 MB of row objects.
 const IMPORT_MEMORY_PER_EXPORT_BYTE = 4;
 
 const MIN_IMPORT_RESERVATION_BYTES = 8 * BYTES_PER_MB;
@@ -62,9 +59,9 @@ const IMPORT_INSTANCE_ID = randomUUID();
 
 const HEARTBEAT_INTERVAL_SECONDS = 15;
 
-// Four missed beats, so an event loop blocked by synchronous CSV parsing is
-// never mistaken for a dead instance.
-const STALE_HEARTBEAT_SECONDS = HEARTBEAT_INTERVAL_SECONDS * 4;
+const MISSED_HEARTBEATS_BEFORE_STALE = 4;
+
+const STALE_HEARTBEAT_SECONDS = HEARTBEAT_INTERVAL_SECONDS * MISSED_HEARTBEATS_BEFORE_STALE;
 
 const importQueue = createMemoryBudgetQueue({
   budgetBytes: IMPORT_MEMORY_BUDGET_BYTES,
@@ -76,9 +73,6 @@ const importQueue = createMemoryBudgetQueue({
 
 const waitForTmdbSlot = createRateLimiter(IMPORT_TMDB_REQUESTS_PER_SECOND);
 
-// Rows run one at a time on purpose: rows of the same film must reuse the film
-// memo, the "already logged" and review-matching checks read rows that earlier
-// rows wrote, and a job holds at most one pool connection.
 const SEQUENTIAL_ROWS = 1;
 
 const MAX_FAVORITE_FILMS = 4;
@@ -95,42 +89,30 @@ interface LetterboxdExport {
   parseErrors: string[];
 }
 
-/** Browser-like UA so boxd.it / Letterboxd serve normal redirects, not a block. */
 const IMPORT_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
-/** Per-job state threaded through every row importer. */
 interface ImportContext {
   userId: number;
   jobId: number;
-  /**
-   * Memoises `(name, year)` → `films.id` for the lifetime of one import so every
-   * CSV (diary, ratings, watchlist, …) maps a given film to the *same* row and
-   * the `(user_id, film_id)` unique key can dedupe across them.
-   */
   filmCache: Map<string, number>;
 }
 
-/**
- * Outcome of importing a single counted row.
- * - `imported` — a new row was created.
- * - `skipped`  — the row already existed, or could not be represented (e.g. a
- *   diary entry with no star rating, which our schema cannot store).
- */
 type RowOutcome = 'imported' | 'skipped';
 
-// ─── Date helper ─────────────────────────────────────────────────────────────
+const LETTERBOXD_STAR_TO_RATING = 2;
 
-/**
- * Converts a Letterboxd date (M/D/YY or YYYY-MM-DD) to a MySQL DATE string
- * (YYYY-MM-DD). Letterboxd was founded in 2011, so all 2-digit years are 20xx.
- * @param raw - The raw date cell, or undefined.
- * @returns A YYYY-MM-DD string, or null when the input is empty/malformed.
- */
+function letterboxdStarsToRating(stars: string): number {
+  return parseFloat(stars) * LETTERBOXD_STAR_TO_RATING;
+}
+
+function rowOutcome(insert: ResultSetHeader): RowOutcome {
+  return insert.affectedRows === 1 ? 'imported' : 'skipped';
+}
+
 function parseLbDate(raw: string | undefined): string | null {
   if (!raw) return null;
   const value = raw.trim();
-  // Newer exports already use ISO dates — pass them straight through.
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const parts = value.split('/');
   if (parts.length !== 3) return null;
@@ -163,7 +145,7 @@ function parseCsv(archive: ZipArchive, entryPath: string, parseErrors: string[])
       columns: true,
       skip_empty_lines: true,
       trim: true,
-      bom: true, // Some exports include a UTF-8 BOM.
+      bom: true,
       relax_column_count: true,
     });
   } catch (err) {
@@ -199,8 +181,6 @@ function claimImportSlot(userId: number, zipFilePath: string): QueueTicket {
   }
   return claim.ticket;
 }
-
-// ─── Public API ──────────────────────────────────────────────────────────────
 
 export async function startImportJob(userId: number, zipFilePath: string): Promise<number> {
   try {
@@ -284,11 +264,6 @@ async function failOwnJobs(): Promise<void> {
   );
 }
 
-/**
- * Returns a single import job scoped to its owner, or null when not found.
- * @param jobId - The import job id.
- * @param userId - The authenticated user's id (ownership guard).
- */
 export async function getImportJob(jobId: number, userId: number): Promise<ImportJob | null> {
   const [job] = await query<ImportJob>(
     `SELECT id, user_id, status, total_items, imported_items, skipped_items,
@@ -299,8 +274,6 @@ export async function getImportJob(jobId: number, userId: number): Promise<Impor
   );
   return job ?? null;
 }
-
-// ─── Core processing ─────────────────────────────────────────────────────────
 
 async function runImportJob(jobId: number, userId: number, zipFilePath: string): Promise<void> {
   try {
@@ -350,8 +323,6 @@ async function processImportJob(
   const ctx: ImportContext = { userId, jobId, filmCache: new Map() };
   const errors: string[] = [...source.parseErrors];
 
-  // diary.csv is the primary source — it carries Rating, Rewatch and the real
-  // Watched Date. ratings.csv backfills films rated outside the diary.
   const {
     diary: diaryRows,
     ratings: ratingsRows,
@@ -361,15 +332,6 @@ async function processImportJob(
     profile: profileRows,
   } = source;
 
-  // TODO: watched.csv — films watched without a star. `ratings.value` is NOT
-  //   NULL (0.5–5.0), so watch-only entries can't be stored without making the
-  //   column nullable. Deferred to a future task.
-  // TODO: lists/ subfolder — each file is a separate list export with a
-  //   non-standard two-section format. Requires mapping Letterboxd list slugs
-  //   to our list system. Deferred.
-  // TODO: series import — Letterboxd only tracks films; our TMDB series support
-  //   is a separate path. Deferred.
-
   const total = diaryRows.length + watchlistRows.length + likedRows.length;
   await execute(`UPDATE import_jobs SET total_items = ? WHERE id = ? AND status = ?`, [
     total,
@@ -377,8 +339,6 @@ async function processImportJob(
     'processing',
   ]);
 
-  // 0. profile.csv — display name, bio and favourite films. Best-effort: a
-  //    malformed profile must never fail the whole import.
   await setStep(jobId, 'profile');
   try {
     await importProfile(ctx, profileRows, errors);
@@ -386,12 +346,9 @@ async function processImportJob(
     errors.push(`profile: ${describeError(err)}`);
   }
 
-  // 1. diary.csv (primary ratings source, counted).
   await setStep(jobId, 'diary');
   await runCountedSource(ctx, 'diary', diaryRows, importDiaryRow, errors);
 
-  // 2. ratings.csv (supplementary — fills gaps for films rated outside the
-  //    diary). Tallied (not counted toward total_items) for the summary below.
   await setStep(jobId, 'ratings');
   let ratingsNew = 0;
   let ratingsDuplicate = 0;
@@ -407,16 +364,12 @@ async function processImportJob(
     }
   });
 
-  // 3. watchlist.csv (counted).
   await setStep(jobId, 'watchlist');
   await runCountedSource(ctx, 'watchlist', watchlistRows, importWatchlistRow, errors);
 
-  // 4. likes/films.csv → title_likes (counted).
   await setStep(jobId, 'likes');
   await runCountedSource(ctx, 'likes', likedRows, importLikedFilmRow, errors);
 
-  // 5. reviews.csv — attach to an existing rating. Best-effort: a review that
-  //    fails is recorded in error_log and never fails the import.
   await setStep(jobId, 'reviews');
   await mapWithConcurrency(reviewsRows, SEQUENTIAL_ROWS, async (row) => {
     try {
@@ -426,10 +379,6 @@ async function processImportJob(
     }
   });
 
-  // One-line, human-readable summary of what each CSV contributed, stored at
-  // the head of error_log so an under-delivering import is diagnosable from the
-  // job row alone — e.g. a ratings.csv that parsed empty (download/zip problem)
-  // vs. one that resolved entirely to films the diary already created.
   const summary =
     `[import summary] parsed rows — profile:${profileRows.length} ` +
     `diary:${diaryRows.length} ratings:${ratingsRows.length} ` +
@@ -446,11 +395,6 @@ async function processImportJob(
   );
 }
 
-/**
- * Runs one "counted" CSV source: each row resolves to imported / skipped /
- * failed, and the matching counter is incremented after every row so the
- * client poll reflects live progress.
- */
 async function runCountedSource(
   ctx: ImportContext,
   label: string,
@@ -482,25 +426,13 @@ async function runCountedSource(
   });
 }
 
-// ─── Row importers ────────────────────────────────────────────────────────────
-
-/**
- * Imports a diary entry (diary.csv).
- * Columns: Date, Name, Year, Letterboxd URI, Rating, Rewatch, Tags, Watched Date.
- * "Watched Date" is the real watch date; "Date" is the diary log date. Each
- * diary entry becomes its own rating row, so rewatches are preserved as separate
- * logs; re-importing the same entry is de-duplicated on the unique letterboxd_uri
- * that the ON DUPLICATE KEY UPDATE below keys on.
- */
 async function importDiaryRow(ctx: ImportContext, row: Record<string, string>): Promise<RowOutcome> {
   const ratingRaw = row['Rating'];
   if (!ratingRaw) {
-    // No star — see watched.csv TODO above. Counts as skipped, not failed.
     return 'skipped';
   }
   const filmId = await resolveFilm(ctx, row['Name'], row['Year']);
-  // Letterboxd exports a 0.5-5.0 star rating; double it into the canonical scale.
-  const value = parseFloat(ratingRaw) * 2;
+  const value = letterboxdStarsToRating(ratingRaw);
   const watchedOn = parseLbDate(row['Watched Date']) ?? parseLbDate(row['Date']);
   const isRewatch = row['Rewatch'] === 'Yes';
   const lbUri = row['Letterboxd URI'] || null;
@@ -516,25 +448,15 @@ async function importDiaryRow(ctx: ImportContext, row: Record<string, string>): 
        letterboxd_uri = COALESCE(letterboxd_uri, VALUES(letterboxd_uri))`,
     [ctx.userId, filmId, ctx.jobId, value, watchedOn, isRewatch, lbUri],
   );
-  // affectedRows: 1 = inserted (new); 2 = updated; 0 = no change.
-  return result.affectedRows === 1 ? 'imported' : 'skipped';
+  return rowOutcome(result);
 }
 
-/**
- * Imports a standalone rating (ratings.csv).
- * Columns: Date, Name, Year, Letterboxd URI, Rating.
- * Supplementary to diary.csv — only adds a log for films the user has no log
- * for at all. Now that multiple ratings per film are allowed, the old (user,
- * film) unique key no longer blocks a duplicate, so we check for an existing
- * log explicitly; otherwise every rated film already in the diary would be
- * logged twice.
- */
 async function importRatingRow(
   ctx: ImportContext,
   row: Record<string, string>,
 ): Promise<RowOutcome> {
   const ratingRaw = row['Rating'];
-  if (!ratingRaw) return 'skipped'; // value is NOT NULL — nothing to store without a star.
+  if (!ratingRaw) return 'skipped';
   const filmId = await resolveFilm(ctx, row['Name'], row['Year']);
 
   const [existing] = await query<{ id: number }>(
@@ -543,8 +465,7 @@ async function importRatingRow(
   );
   if (existing) return 'skipped';
 
-  // Letterboxd exports a 0.5-5.0 star rating; double it into the canonical scale.
-  const value = parseFloat(ratingRaw) * 2;
+  const value = letterboxdStarsToRating(ratingRaw);
   const watchedOn = parseLbDate(row['Date']);
   const lbUri = row['Letterboxd URI'] || null;
 
@@ -554,13 +475,9 @@ async function importRatingRow(
      VALUES (?, ?, ?, ?, ?, 0, ?)`,
     [ctx.userId, filmId, ctx.jobId, value, watchedOn, lbUri],
   );
-  return result.affectedRows === 1 ? 'imported' : 'skipped';
+  return rowOutcome(result);
 }
 
-/**
- * Imports a watchlist entry (watchlist.csv).
- * Columns: Date, Name, Year, Letterboxd URI.
- */
 async function importWatchlistRow(
   ctx: ImportContext,
   row: Record<string, string>,
@@ -570,13 +487,9 @@ async function importWatchlistRow(
     `INSERT IGNORE INTO watchlist (user_id, film_id, import_job_id) VALUES (?, ?, ?)`,
     [ctx.userId, filmId, ctx.jobId],
   );
-  return result.affectedRows === 1 ? 'imported' : 'skipped';
+  return rowOutcome(result);
 }
 
-/**
- * Imports a liked film (likes/films.csv) into title_likes.
- * Columns: Date, Name, Year, Letterboxd URI.
- */
 async function importLikedFilmRow(
   ctx: ImportContext,
   row: Record<string, string>,
@@ -586,18 +499,9 @@ async function importLikedFilmRow(
     `INSERT IGNORE INTO title_likes (user_id, film_id) VALUES (?, ?)`,
     [ctx.userId, filmId],
   );
-  return result.affectedRows === 1 ? 'imported' : 'skipped';
+  return rowOutcome(result);
 }
 
-/**
- * Attaches a review (reviews.csv) to one of the user's logs of the film. A film
- * may now have several logs (rewatches), so the review is matched to the log
- * whose watched date equals the review's, preferring a log that has no review
- * yet, and falling back to the most recent log. The review's own Letterboxd URI
- * differs from both the diary entry URI and the film URI, so it can't be used as
- * the match key. reviews.csv has no spoiler column, so contains_spoilers is
- * always false.
- */
 async function importReviewRow(ctx: ImportContext, row: Record<string, string>): Promise<void> {
   const body = row['Review']?.trim();
   if (!body) return;
@@ -627,19 +531,11 @@ async function importReviewRow(ctx: ImportContext, row: Record<string, string>):
   );
 }
 
-// ─── Profile (name, bio, favourites) ─────────────────────────────────────────
-
-/** A film reference parsed from the profile.csv "Favorite Films" cell. */
 interface FavoriteFilmRef {
   name: string;
   year: string;
 }
 
-/**
- * Applies profile.csv: the user's display name, bio and favourite films. Only
- * fields the export actually provides are written, so importing never blanks
- * out values the user may already have set in Overture.
- */
 async function importProfile(
   ctx: ImportContext,
   rows: Record<string, string>[],
@@ -660,12 +556,6 @@ async function importProfile(
   await importFavoriteFilms(ctx, profile['Favorite Films'], errors);
 }
 
-/**
- * Resolves up to four favourite films and replaces the user's favourites with
- * them, preserving the export's order. Films that don't resolve on TMDB are
- * skipped; favourites are only rewritten when at least one resolves, so a
- * profile without favourites leaves any existing ones untouched.
- */
 async function importFavoriteFilms(
   ctx: ImportContext,
   raw: string | undefined,
@@ -699,7 +589,6 @@ async function importFavoriteFilms(
   });
 }
 
-/** Splits the "Favorite Films" cell into its comma-separated entries. */
 function parseFavoriteTokens(raw: string | undefined): string[] {
   if (!raw) return [];
   return raw
@@ -708,13 +597,6 @@ function parseFavoriteTokens(raw: string | undefined): string[] {
     .filter((token) => token.length > 0);
 }
 
-/**
- * Turns one "Favorite Films" entry into a resolvable (name, year) reference.
- * Letterboxd exports favourites as boxd.it short links, which 301-redirect to
- * the canonical letterboxd.com/film/<slug>/ URL; we follow that one hop and read
- * the slug. Full film URLs and plain titles are also accepted. Returns null when
- * the entry can't be turned into a usable reference.
- */
 async function resolveFavoriteRef(token: string): Promise<FavoriteFilmRef | null> {
   let url = token;
   if (/^https?:\/\/boxd\.it\//i.test(token)) {
@@ -734,7 +616,6 @@ async function resolveFavoriteRef(token: string): Promise<FavoriteFilmRef | null
     return splitTrailingYear(slug.replace(/-/g, ' ').trim());
   }
 
-  // Plain title fallback, possibly "Title (YYYY)".
   const titled = token.match(/^(.*)\((\d{4})\)\s*$/);
   if (titled) {
     const [, name = '', year = ''] = titled;
@@ -743,10 +624,6 @@ async function resolveFavoriteRef(token: string): Promise<FavoriteFilmRef | null
   return { name: token, year: '' };
 }
 
-/**
- * Follows a boxd.it short link's redirect and returns its target URL (the
- * canonical letterboxd.com/film/<slug>/ page), or null if it can't be followed.
- */
 async function expandBoxdLink(shortUrl: string): Promise<string | null> {
   const res = await fetchUpstream({
     service: 'boxd.it',
@@ -759,7 +636,6 @@ async function expandBoxdLink(shortUrl: string): Promise<string | null> {
   return res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
 }
 
-/** Splits a trailing 4-digit year off a space-joined slug ("whiplash 2014"). */
 function splitTrailingYear(words: string): FavoriteFilmRef {
   const match = words.match(/^(.*?)\s(\d{4})$/);
   if (match) {
@@ -769,29 +645,11 @@ function splitTrailingYear(words: string): FavoriteFilmRef {
   return { name: words, year: '' };
 }
 
-// ─── TMDB resolution ──────────────────────────────────────────────────────────
-
-/**
- * Resolves a Letterboxd (name, year) pair to a local films.id, memoised per
- * import job so every CSV maps a given film to the same row (the memo is what
- * guarantees diary.csv and ratings.csv agree on an id and therefore dedupe).
- *
- * Fast-path: the local (title, release year) lookup is trusted only when it
- * matches exactly one cached film. The films table also holds TMDB search
- * results and remakes that share a title and year, and an ambiguous `LIMIT 1`
- * is precisely what made the two CSVs disagree before. Anything ambiguous (>1
- * match) or absent (0) falls through to an authoritative lookup via the unique
- * tmdb_id. Throws when the film cannot be found on TMDB.
- */
 async function resolveFilm(ctx: ImportContext, name: string, year: string): Promise<number> {
   const key = `${name}\u0000${year}`;
   const memoised = ctx.filmCache.get(key);
   if (memoised !== undefined) return memoised;
 
-  // Fast-path: fetch up to two candidates so a unique cached match can be told
-  // from an ambiguous set; only an unambiguous single match is safe to trust
-  // without TMDB (the films table also holds search results and remakes that
-  // share a title and release year).
   const candidates = await query<{ id: number }>(
     `SELECT id FROM films WHERE title = ? AND YEAR(release_date) = ? LIMIT 2`,
     [name, year],
@@ -802,8 +660,6 @@ async function resolveFilm(ctx: ImportContext, name: string, year: string): Prom
     return first.id;
   }
 
-  // 0 or >1 matches → resolve through TMDB's unique id (cacheFilm inserts on
-  // first sight), which guarantees the same film always maps to the same row.
   const tmdbId = await searchTmdbFilmId(name, year);
   if (tmdbId === null) throw new Error('Not found on TMDB');
   const filmId = await cacheFilm(tmdbId);
@@ -811,14 +667,12 @@ async function resolveFilm(ctx: ImportContext, name: string, year: string): Prom
   return filmId;
 }
 
-/** Searches TMDB for a film id, preferring a year-constrained match. */
 async function searchTmdbFilmId(name: string, year: string): Promise<number | null> {
   const withYear = await tmdbSearch(name, year);
   if (withYear !== null) return withYear;
   return tmdbSearch(name, undefined);
 }
 
-/** Runs a single TMDB /search/movie request and returns the top result id. */
 async function tmdbSearch(name: string, year: string | undefined): Promise<number | null> {
   const params: Record<string, string> = { query: name, page: '1' };
   if (year) params['year'] = year;
@@ -827,11 +681,6 @@ async function tmdbSearch(name: string, year: string | undefined): Promise<numbe
   return res.results[0]?.id ?? null;
 }
 
-/**
- * Ensures a local films row exists for a TMDB id (fetching full detail so
- * runtime_min is populated for stats) and returns its local id. Reuses the
- * canonical films.service.upsertFilms so the cache stays consistent.
- */
 async function cacheFilm(tmdbId: number): Promise<number> {
   const [existing] = await query<{ id: number }>(
     `SELECT id FROM films WHERE tmdb_id = ? LIMIT 1`,
@@ -851,9 +700,6 @@ async function cacheFilm(tmdbId: number): Promise<number> {
   return inserted.id;
 }
 
-// ─── Utilities ────────────────────────────────────────────────────────────────
-
-/** Records the stage the importer is on for live client feedback. */
 async function setStep(jobId: number, step: string): Promise<void> {
   await execute(`UPDATE import_jobs SET current_step = ? WHERE id = ? AND status = ?`, [
     step,
@@ -862,7 +708,6 @@ async function setStep(jobId: number, step: string): Promise<void> {
   ]);
 }
 
-/** Extracts a human-readable message from an unknown thrown value. */
 function describeError(err: unknown): string {
   if (err instanceof AppError) return err.logDetail ?? err.message;
   return err instanceof Error ? err.message : String(err);

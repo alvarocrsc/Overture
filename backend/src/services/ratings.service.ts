@@ -6,12 +6,10 @@ import type { Rating } from '../models/rating.model';
 import type { Review } from '../models/review.model';
 import type { CreateRatingInput, UpdateRatingInput } from '../validators/rating.validators';
 
-/** Shape of an internal DB id lookup result. */
 interface IdRow {
   id: number;
 }
 
-/** Shape of a rating row joined with film/series/review data for list queries. */
 export interface RatingListRow {
   id: number;
   value: number;
@@ -28,33 +26,16 @@ export interface RatingListRow {
   review_body: string | null;
   contains_spoilers: boolean | null;
   liked_title: boolean | null;
-  /**
-   * Whether the user currently likes this title, derived from `title_likes`
-   * (the live like state) rather than `liked_title` (a per-review snapshot).
-   * A user can like a title without ever writing a review, so these differ.
-   * Returned as 0/1 by MySQL; coerce to boolean at the call site.
-   */
   is_liked: boolean;
 }
 
-/** Result returned after creating a rating. */
 export interface CreateRatingResult {
   rating_id: number;
   review_id: number | null;
   is_rewatch: boolean;
 }
 
-/**
- * Resolves a TMDB movie ID to the internal films.id.
- * If the film is not cached locally, fetches it from TMDB and caches it first.
- * Throws 404 only if TMDB also has no record for that ID.
- * @param tmdbId - The TMDB movie ID sent by the client.
- * @returns The internal films.id.
- */
 async function resolveFilmId(tmdbId: number): Promise<number> {
-  // Fast-path only when the film AND its credits are already cached.
-  // A film cached via search/trending has no film_credits rows, so we must
-  // fall through to getFilmById to populate them.
   const [row] = await query<IdRow>(
     `SELECT f.id FROM films f
      WHERE f.tmdb_id = ?
@@ -63,7 +44,6 @@ async function resolveFilmId(tmdbId: number): Promise<number> {
   );
   if (row) return row.id;
 
-  // Not cached — fetch from TMDB (handles upsert into films table).
   try {
     const film = await filmsService.getFilmById(tmdbId);
     return film.id;
@@ -72,18 +52,10 @@ async function resolveFilmId(tmdbId: number): Promise<number> {
   }
 }
 
-/**
- * Resolves a TMDB series ID to the internal series.id.
- * If the series is not cached locally, fetches it from TMDB and caches it first.
- * Throws 404 only if TMDB also has no record for that ID.
- * @param tmdbId - The TMDB series ID sent by the client.
- * @returns The internal series.id.
- */
 async function resolveSeriesId(tmdbId: number): Promise<number> {
   const [row] = await query<IdRow>(`SELECT id FROM series WHERE tmdb_id = ?`, [tmdbId]);
   if (row) return row.id;
 
-  // Not cached — fetch from TMDB (handles upsert into series table).
   try {
     const series = await seriesService.getSeriesById(tmdbId);
     return series.id;
@@ -92,13 +64,6 @@ async function resolveSeriesId(tmdbId: number): Promise<number> {
   }
 }
 
-/**
- * Creates a new rating (and optional review) for a film or series.
- * Exactly one of film_id or series_id must be provided (TMDB IDs — resolved internally).
- * @param userId - The authenticated user's ID.
- * @param data - Validated create input.
- * @returns The new ratingId and reviewId (if a review was created).
- */
 export async function createRating(
   userId: number,
   data: CreateRatingInput,
@@ -114,10 +79,6 @@ export async function createRating(
     throw new AppError('Provide either film_id or series_id, not both', 400);
   }
 
-  // Multiple logs of the same title are allowed (rewatches each get their own
-  // diary entry). A log counts as a rewatch when the client flags it, or — so
-  // the user never has to toggle it manually — when the user has logged this
-  // title at least once before.
   const [priorLog] = await query<IdRow>(
     `SELECT id FROM ratings
       WHERE user_id = ?
@@ -137,8 +98,6 @@ export async function createRating(
   const ratingId = ratingInsert.insertId;
   let reviewId: number | null = null;
 
-  // Logging a title implies it has been watched — remove any matching
-  // watchlist entry so the user doesn't see it queued anymore.
   await execute(
     `DELETE FROM watchlist
        WHERE user_id = ?
@@ -192,14 +151,6 @@ export async function createRating(
   return { rating_id: ratingId, review_id: reviewId, is_rewatch: isRewatch };
 }
 
-/**
- * Updates an existing rating and optionally upserts its review.
- * Only the authenticated owner may update.
- * @param ratingId - The rating's primary key.
- * @param userId - The authenticated user's ID.
- * @param data - Validated update input (all fields optional).
- * @returns The updated ratingId.
- */
 export async function updateRating(
   ratingId: number,
   userId: number,
@@ -253,7 +204,6 @@ export async function updateRating(
         ],
       );
 
-      // Sync title_likes with the new liked_title state.
       if (data.review.liked_title === true) {
         await execute(
           `INSERT IGNORE INTO title_likes (user_id, film_id, series_id) VALUES (?, ?, ?)`,
@@ -267,7 +217,7 @@ export async function updateRating(
         );
       }
     } else {
-      const reviewInsert = await execute(
+      await execute(
         `INSERT INTO reviews (rating_id, user_id, body, contains_spoilers, liked_title)
          VALUES (?, ?, ?, ?, ?)`,
         [
@@ -285,21 +235,12 @@ export async function updateRating(
           [userId, rating.film_id, rating.series_id],
         );
       }
-
-      // Suppress unused variable warning — insertId available if needed later.
-      void reviewInsert.insertId;
     }
   }
 
   return { ratingId };
 }
 
-/**
- * Deletes a rating (and its review via ON DELETE CASCADE).
- * Only the authenticated owner may delete.
- * @param ratingId - The rating's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function deleteRating(ratingId: number, userId: number): Promise<void> {
   const [rating] = await query<Rating>(
     `SELECT id, user_id FROM ratings WHERE id = ?`,
@@ -357,26 +298,14 @@ export async function getLoggedMembership(
     .filter((r): r is LoggedMembershipRow => r !== null);
 }
 
-/** Options for getRatingsByUser. */
 export interface GetRatingsOptions {
   type?: 'film' | 'series';
   page: number;
   limit: number;
-  /**
-   * Library mode: collapse rewatches so each title appears once (latest log +
-   * latest review). Diary mode (default) returns every individual log.
-   */
   distinct?: boolean;
-  /** Whitelisted sort key, applied in distinct mode only. See DISTINCT_SORTS. */
   sort?: string;
 }
 
-/**
- * Returns paginated ratings for a user, joined with film/series/review data.
- * @param userId - The user whose ratings to fetch.
- * @param options - Filtering and pagination options.
- * @returns Paginated ratings with total count.
- */
 export async function getRatingsByUser(
   userId: number,
   options: GetRatingsOptions,
@@ -391,8 +320,6 @@ export async function getRatingsByUser(
 
   const mediaType = options.type ?? 'all';
 
-  // Library mode collapses rewatches into one row per title, sorted by release
-  // date (default); diary mode below keeps every individual log, newest first.
   if (options.distinct) {
     return getDistinctTitlesPage(userId, {
       clampedLimit,
@@ -479,13 +406,6 @@ interface DistinctPageParams {
   sort: DistinctSort;
 }
 
-/**
- * Library view: one row per distinct title the user has logged, collapsing
- * rewatches. The representative row is the user's most recent log of that
- * title; `review_id` points at their most recent review of it (which may belong
- * to an older log than the representative). Sorted by the whitelisted `sort`
- * key, defaulting to newest release first.
- */
 async function getDistinctTitlesPage(
   userId: number,
   params: DistinctPageParams,

@@ -8,7 +8,6 @@ import {
 } from '@/src/lib/colors';
 
 interface PasswordHintProps {
-  /** Current password value — used to derive the hint message. */
   value: string;
 }
 
@@ -25,13 +24,6 @@ function deriveHint(value: string): { message: string; state: HintState } {
   return { message: 'Password looks good ✓', state: 'success' };
 }
 
-/**
- * Renders a live password requirement hint below the password input.
- * Returns null when the password is empty. Fades in on first appearance
- * and updates the colour to green once all requirements are met.
- *
- * @param value - The current password string.
- */
 export function PasswordHint({ value }: PasswordHintProps): React.JSX.Element | null {
   const { message, state } = deriveHint(value);
 

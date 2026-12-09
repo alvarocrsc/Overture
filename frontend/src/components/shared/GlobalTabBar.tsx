@@ -12,12 +12,6 @@ const TAB_SEGMENT_TO_NAME: Record<string, TabName> = {
   profile: 'profile',
 };
 
-/**
- * Single floating tab bar mounted at the root layout above the Stack
- * navigator and overlay host. Persists across every screen so the bar
- * itself never animates with route transitions — only the active pill
- * slides between tabs.
- */
 export default function GlobalTabBar(): React.JSX.Element | null {
   const segments = useSegments();
   const { stack, lastTab, dismissAll } = useOverlayNavigator();

@@ -10,13 +10,8 @@ import type {
   UpdateEpisodeRatingInput,
 } from '../validators/episode-rating.validators';
 
-/**
- * Whose ratings a read should reflect: the authenticated user's own values, or
- * the app-wide average across every user.
- */
 export type RatingSource = 'user' | 'app';
 
-/** One season's row in the seasons carousel. */
 export interface SeasonSummary {
   season_number: number;
   name: string | null;
@@ -26,25 +21,18 @@ export interface SeasonSummary {
   avg_rating: number | null;
 }
 
-/**
- * Where the user is up to in a series: the episode immediately after the
- * furthest one they have logged — i.e. the one to watch next, not the one they
- * just finished.
- */
 export interface CurrentEpisodePointer {
   season_number: number;
   episode_number: number;
   still_path: string | null;
 }
 
-/** A single populated cell of the episode ratings grid. */
 export interface EpisodeRatingCell {
   season_number: number;
   episode_number: number;
   value: number;
 }
 
-/** One episode row in an expanded season's list. */
 export interface EpisodeListRow {
   id: number;
   episode_number: number;
@@ -57,41 +45,22 @@ export interface EpisodeListRow {
   is_logged: boolean;
 }
 
-/** Raw shape returned by the episode list query before boolean coercion. */
 interface EpisodeListDbRow extends Omit<EpisodeListRow, 'is_logged' | 'value'> {
   value: string | number | null;
   is_logged: number;
 }
 
-/**
- * MySQL returns DECIMAL columns and AVG() as strings via mysql2. Coerce to a
- * number so the JSON payload carries real numbers rather than quoted strings.
- */
 function toNumber(value: string | number | null): number | null {
   if (value === null) return null;
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/**
- * Season-level summaries for the carousel, including how many episodes the
- * authenticated user has logged and the average rating for the season under
- * the requested `source`.
- *
- * @param localSeriesId - The internal `series.id`.
- * @param source - Whose ratings to average.
- * @param userId - The authenticated user, required when `source` is 'user'.
- * @returns One summary per numbered season, ascending.
- */
 export async function getSeasonSummaries(
   localSeriesId: number,
   source: RatingSource,
   userId: number | null,
 ): Promise<SeasonSummary[]> {
-  // watched_count is always the *user's* progress — an app-wide "watched
-  // count" would be meaningless on a personal progress bar — while avg_rating
-  // follows `source`. Both are aggregated in one pass per series rather than
-  // one query per season.
   const rows = await query<{
     season_number: number;
     name: string | null;
@@ -144,13 +113,6 @@ export async function getSeasonSummaries(
   }));
 }
 
-/**
- * Sparse data for the episode ratings grid: only cells that actually carry a
- * value. The client derives the grid's dimensions from the season summaries and
- * renders everything absent from this list as an empty cell.
- *
- * @returns The populated cells plus, for 'user' reads, the watch-progress pointer.
- */
 export async function getEpisodeRatingsGrid(
   localSeriesId: number,
   source: RatingSource,
@@ -185,14 +147,6 @@ export async function getEpisodeRatingsGrid(
     });
   }
 
-  // The pointer is personal progress, so it only exists for a signed-in user
-  // reading their own ratings. Watched-only logs count towards it too, not just
-  // rated ones.
-  //
-  // It marks the episode *after* the furthest logged one — what to watch next.
-  // The row comparison finds the first episode ordered past that point; if the
-  // user has logged nothing the subquery is empty, the comparison is NULL, and
-  // no pointer is returned. Likewise once they finish the last cached episode.
   let currentEpisode: CurrentEpisodePointer | null = null;
   if (source === 'user' && userId !== null) {
     const [pointer] = await query<CurrentEpisodePointer>(
@@ -218,11 +172,6 @@ export async function getEpisodeRatingsGrid(
   return { cells, currentEpisode };
 }
 
-/**
- * Every episode of one season, with its rating under the requested `source` and
- * whether the authenticated user has logged it. Caches the season's episodes
- * first if they are missing or stale.
- */
 export async function getSeasonEpisodeList(
   localSeriesId: number,
   tmdbSeriesId: number,
@@ -265,13 +214,6 @@ export async function getSeasonEpisodeList(
   }));
 }
 
-/**
- * Marks every not-yet-logged episode of a season as watched, without a rating.
- * Existing logs are left untouched so a bulk action never overwrites a rating
- * the user entered by hand.
- *
- * @returns How many episodes this call newly logged.
- */
 export async function logEntireSeason(
   localSeriesId: number,
   tmdbSeriesId: number,
@@ -280,8 +222,6 @@ export async function logEntireSeason(
 ): Promise<{ loggedCount: number }> {
   await ensureSeasonEpisodesCached(localSeriesId, tmdbSeriesId, seasonNumber);
 
-  // One INSERT ... SELECT rather than a row-per-episode loop: the unique key on
-  // (user_id, episode_id) makes INSERT IGNORE skip anything already logged.
   const result = await execute(
     `INSERT IGNORE INTO episode_ratings (user_id, episode_id, value, watched_on)
      SELECT ?, e.id, NULL, CURDATE()
@@ -293,15 +233,6 @@ export async function logEntireSeason(
   return { loggedCount: result.affectedRows };
 }
 
-/**
- * Creates or updates the authenticated user's log for a single episode, plus an
- * optional written review.
- *
- * A user has at most one log per episode (`UNIQUE(user_id, episode_id)`), so
- * this upserts rather than erroring on a repeat log.
- *
- * @throws If a review is supplied without a rating value.
- */
 export async function createEpisodeRating(
   userId: number,
   data: CreateEpisodeRatingInput,
@@ -356,12 +287,6 @@ export async function createEpisodeRating(
   return { episodeRatingId, episodeReviewId };
 }
 
-/**
- * Updates an existing episode log. Every field is optional; omitted fields keep
- * their current value.
- *
- * @throws If the log does not exist or belongs to another user.
- */
 export async function updateEpisodeRating(
   episodeRatingId: number,
   userId: number,
@@ -406,12 +331,6 @@ export async function updateEpisodeRating(
   return { episodeRatingId, episodeReviewId };
 }
 
-/**
- * Deletes an episode log. The linked review is removed by the foreign key's
- * ON DELETE CASCADE.
- *
- * @throws If the log does not exist or belongs to another user.
- */
 export async function deleteEpisodeRating(
   episodeRatingId: number,
   userId: number,
@@ -420,12 +339,6 @@ export async function deleteEpisodeRating(
   await execute(`DELETE FROM episode_ratings WHERE id = ?`, [episodeRatingId]);
 }
 
-/**
- * Inserts or replaces the review attached to an episode log, along with any
- * TMDB images attached to it.
- *
- * @param backdropPaths - TMDB paths to attach, replacing whatever was there.
- */
 async function upsertEpisodeReview(
   episodeRatingId: number,
   userId: number,
@@ -450,8 +363,6 @@ async function upsertEpisodeReview(
     throw new AppError('Episode review write failed unexpectedly', 500);
   }
 
-  // Replaced wholesale rather than merged: this is an upsert, so the paths sent
-  // are the complete intended set and re-saving must not stack duplicates.
   await execute(`DELETE FROM review_media WHERE episode_review_id = ?`, [
     review.id,
   ]);
@@ -478,7 +389,6 @@ async function upsertEpisodeReview(
   return review.id;
 }
 
-/** Throws unless the given episode log exists and belongs to the user. */
 async function assertOwnsEpisodeRating(
   episodeRatingId: number,
   userId: number,

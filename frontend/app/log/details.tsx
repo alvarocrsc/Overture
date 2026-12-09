@@ -59,12 +59,6 @@ interface CreateRatingResponse {
   };
 }
 
-/**
- * Review Screen 2: full log details. Lets the user pick header backdrops,
- * confirm/edit rating, set watched-on date, optionally write a review, then
- * submit. On success either navigates to the posted-review screen or back
- * to the film/series detail.
- */
 export default function LogDetailsScreen(): React.JSX.Element {
   const log = useLog();
   const { user } = useAuth();
@@ -77,8 +71,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
 
   const subtitle = [log.year, log.director].filter(Boolean).join('  ·  ');
 
-  // One nudge moves half a star for a star viewer and a tenth for a numeric
-  // one, on the canonical 0-10 scale either way.
   const ratingStep = ratingFormat === 'stars' ? toCanonicalValue(0.5) : 0.1;
 
   const adjustRating = (direction: number): void => {
@@ -90,7 +82,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
     mutationFn: async () => {
       const trimmedReview = log.reviewBody.trim();
 
-      // An episode goes through these same screens; only the endpoint differs.
       if (log.episode) {
         await createEpisodeRating({
           tmdb_series_id: log.tmdbId,
@@ -108,8 +99,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
                 }
               : null,
         });
-        // TODO(episode-review): episode reviews have no screen to open yet, so
-        // the flow returns to the series instead.
         return { reviewId: null };
       }
 
@@ -143,7 +132,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
           params: { id: String(reviewId) },
         });
       } else {
-        // Pop both /log/details and /log/rating off the stack.
         router.back();
         router.back();
       }
@@ -168,7 +156,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Backdrop selection carousel */}
         {log.availableBackdrops.length > 0 ? (
           <View style={styles.carouselWrap}>
             <BackdropCarousel
@@ -182,7 +169,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
           </View>
         ) : null}
 
-        {/* Title block */}
         <View style={styles.titleBlock}>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           <Text style={styles.title} numberOfLines={2}>
@@ -190,7 +176,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
           </Text>
         </View>
 
-        {/* Rating row */}
         <View style={styles.ratingRow}>
           <View style={styles.ratingLeft}>
             <UserAvatar
@@ -239,7 +224,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
 
         <View style={styles.separator} />
 
-        {/* Date seen row */}
         <Pressable
           onPress={() => setShowDate(true)}
           style={({ pressed }) => [
@@ -265,7 +249,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
 
         <View style={styles.separator} />
 
-        {/* Rewatch toggle row */}
         <Pressable
           onPress={() => log.setIsRewatch(!log.isRewatch)}
           style={({ pressed }) => [styles.dateRow, pressed && styles.pressed]}
@@ -286,7 +269,6 @@ export default function LogDetailsScreen(): React.JSX.Element {
 
         <View style={styles.separator} />
 
-        {/* Review body row */}
         <Pressable
           onPress={() => setShowReview(true)}
           style={({ pressed }) => [

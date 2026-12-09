@@ -3,23 +3,14 @@ import { router } from 'expo-router';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 
 interface BackButtonProps {
-  /** Called when the button is pressed. Defaults to router.back(). */
   onPress?: () => void;
 }
 
-/**
- * Chevron-left back navigation button.
- * If no onPress is provided it delegates to router.back().
- *
- * @param onPress - Optional custom back action.
- */
 export function BackButton({ onPress }: BackButtonProps): React.JSX.Element {
   const handlePress = (): void => {
     if (onPress) {
       onPress();
     } else {
-      // router.back() is always valid — Back button only renders when there
-      // is a screen to go back to (inside a Stack navigator).
       router.back();
     }
   };

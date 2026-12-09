@@ -22,8 +22,6 @@ import { errorHandler } from './middleware/error-handler';
 const app = express();
 app.disable('x-powered-by');
 
-// ─── Core Middleware ────────────────────────────────────────────────────────
-
 app.use(
   cors({
     origin: [
@@ -40,8 +38,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// ─── Routes ─────────────────────────────────────────────────────────────────
-
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', usersRoutes);
 app.use('/api/v1/films', filmsRoutes);
@@ -53,13 +49,7 @@ app.use('/api/v1/lists', listsRoutes);
 app.use('/api/v1/search', searchRoutes);
 app.use('/api/v1/stats', statsRoutes);
 app.use('/api/v1/import', importRoutes);
-// Mounted last at the version root: its series-scoped paths are reached only
-// after series.routes.ts declines them.
 app.use('/api/v1', episodeRatingsRoutes);
-
-// ─── Global Error Handler ────────────────────────────────────────────────────
-// Must be registered last. Express 5 automatically forwards thrown errors from
-// async route handlers to this handler.
 
 app.use(errorHandler);
 

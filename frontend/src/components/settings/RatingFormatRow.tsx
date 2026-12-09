@@ -16,13 +16,6 @@ interface RatingFormatRowProps {
   onChange: (next: RatingFormat) => void;
 }
 
-/**
- * Settings row with a two-option segmented control choosing the scale ratings
- * are shown in for one media type.
- *
- * Purely a display choice — switching it never alters a stored rating, since
- * everything is kept on the canonical 0–10 scale underneath.
- */
 export default function RatingFormatRow({
   label,
   value,

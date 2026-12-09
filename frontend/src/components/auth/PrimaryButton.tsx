@@ -18,27 +18,11 @@ interface PrimaryButtonProps {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  /** 'light' = white bg / dark text (default). 'dark' = dark bg / white text. */
   variant?: 'light' | 'dark';
-  /** Override the default full button width (e.g. for Upload button). */
   width?: number;
-  /** Override the default button height. */
   height?: number;
 }
 
-/**
- * Pill-shaped primary action button used throughout the auth flow.
- * Defaults to the 'light' variant (white background, dark text).
- * Shows an ActivityIndicator when loading and reduces opacity when disabled.
- *
- * @param label - Button label text.
- * @param onPress - Callback fired on press.
- * @param loading - When true replaces label with a spinner.
- * @param disabled - When true reduces opacity and blocks onPress.
- * @param variant - 'light' (default) or 'dark'.
- * @param width - Optional width override.
- * @param height - Optional height override.
- */
 export function PrimaryButton({
   label,
   onPress,

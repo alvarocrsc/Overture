@@ -31,11 +31,6 @@ interface FavoritesEditorDrawerProps {
   onFilmSelected: (film: FilmResult, position: number) => void;
 }
 
-/**
- * Bottom-sheet drawer that lets the profile owner pick a film for one
- * of the 4 favorite slots. Defaults to top-rated films; switches to
- * search results when the user types 2+ characters.
- */
 export default function FavoritesEditorDrawer({
   visible,
   targetPosition,

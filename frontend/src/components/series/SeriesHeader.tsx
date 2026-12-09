@@ -103,7 +103,6 @@ export default function SeriesHeader({
         </Pressable>
       </View>
 
-      {/* Poster (right side) — tap to enlarge over a blurred backdrop. */}
       <ZoomablePoster posterPath={posterPath} style={styles.poster} />
 
       {logoUri ? (

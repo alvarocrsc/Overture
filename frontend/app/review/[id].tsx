@@ -56,23 +56,9 @@ interface DataListResponse<T> {
   data: T;
 }
 
-/**
- * Posted review screen, also used for a rating logged without a review.
- *
- * Header: paginated backdrop carousel + back/more chrome.
- * Body: title/info, author rating row, body text, action bar (like / comments
- * count / share), then nested Comments section.
- * Sticky bottom: "Add a comment" input, accounting for tab bar inset.
- *
- * Everything below the rating row hangs off the review, so a bare rating shows
- * only the title and the score — there is nothing to like or comment on.
- */
 interface ReviewScreenProps {
-  /** When provided, used instead of the route's `useLocalSearchParams`. */
   id?: number;
-  /** What `id` addresses. Defaults to a review. */
   source?: LogEntrySource;
-  /** When provided, overrides `router.back()` for the back chevron. */
   onPressBack?: () => void;
 }
 
@@ -94,9 +80,6 @@ export default function ReviewScreen(
   const queryClient = useQueryClient();
   const overlay = useOverlayNavigator();
 
-  // Both formats are read up front: which one applies depends on the review's
-  // media type, which is only known after the query resolves — below the point
-  // where hooks may still be called.
   const filmRatingFormat = useRatingFormat('film');
   const seriesRatingFormat = useRatingFormat('series');
 
@@ -105,8 +88,6 @@ export default function ReviewScreen(
 
   const entryQ = useLogEntry(entryId, source);
 
-  // The review's own id, which is absent when only a rating was logged. Every
-  // review-scoped request below keys off this rather than the route param.
   const reviewId = entryQ.data?.id ?? null;
 
   const commentsQ = useQuery<ReviewComment[]>({
@@ -120,7 +101,6 @@ export default function ReviewScreen(
     },
   });
 
-  // Like / unlike the review itself.
   const likeReviewMut = useMutation({
     mutationFn: async (currentlyLiked: boolean) => {
       if (currentlyLiked) {
@@ -138,7 +118,6 @@ export default function ReviewScreen(
 
   const deleteMut = useDeleteLogEntry();
 
-  // Post a comment.
   const postCommentMut = useMutation({
     mutationFn: async (body: string) => {
       await api.post(`/reviews/${reviewId}/comments`, { body });
@@ -153,7 +132,6 @@ export default function ReviewScreen(
     onError: (e: Error) => Alert.alert('Could not post comment', e.message),
   });
 
-  // Like / unlike a comment.
   const likeCommentMut = useMutation({
     mutationFn: async ({
       commentId,
@@ -236,7 +214,6 @@ export default function ReviewScreen(
   const defaultBackdropUrl = backdropUrl(defaultBackdropPath, 'w1280');
   const comments = commentsQ.data ?? [];
 
-  // A rating with no review has nothing to like, comment on or read.
   const hasReview = review.id != null;
   const isOwnEntry = user != null && user.id === review.user_id;
 
@@ -277,9 +254,8 @@ export default function ReviewScreen(
   };
 
   const handlePressMore = (): void => {
-    // Android caps Alert at three buttons and silently drops the rest, so on
-    // your own entry the delete action takes the slot the Share stub had —
-    // a fourth would cost the Cancel button on a non-cancelable dialog.
+    // Android shows at most three Alert buttons, so on your own entry Delete
+    // takes the Share slot instead of pushing Cancel out.
     const secondary = isOwnEntry
       ? {
           text: hasReview ? 'Delete review' : 'Delete rating',
@@ -316,19 +292,16 @@ export default function ReviewScreen(
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           header={
             <>
-              {/* Header backdrop carousel */}
               {backdropUrls.length > 0 ? (
                 <BackdropPager urls={backdropUrls} />
               ) : defaultBackdropUrl != null ? (
                 <BackdropPager urls={[defaultBackdropUrl]} />
               ) : (
-                // Tall enough to contain the absolutely-positioned top chrome:
-                // the header is an overlay now, and iOS does not deliver touches
-                // to subviews drawn outside their parent's bounds.
+                // iOS delivers no touches outside a view's bounds, so this must be
+                // tall enough to contain the absolutely positioned top chrome.
                 <View style={[styles.noBackdrop, { height: insets.top + 60 }]} />
               )}
 
-              {/* Top chrome (back / more) over the backdrop */}
               <View style={[styles.topChrome, { top: insets.top + 16 }]}>
                 <Pressable
                   onPress={closeScreen}
@@ -366,7 +339,6 @@ export default function ReviewScreen(
             </>
           }
         >
-          {/* Title block */}
           <View style={styles.titleBlock}>
             {subtitle ? (
               <Text style={styles.subtitle}>{subtitle}</Text>
@@ -382,7 +354,6 @@ export default function ReviewScreen(
             </Pressable>
           </View>
 
-          {/* Author rating row */}
           <Pressable
             style={({ pressed }) => [styles.authorRow, pressed && styles.pressed]}
             onPress={() => overlay.present('user', { id: review.user_id })}
@@ -413,18 +384,14 @@ export default function ReviewScreen(
             </View>
           </Pressable>
 
-          {/* Body */}
           {review.body ? (
             <View style={styles.bodyWrap}>
               <Text style={styles.bodyText}>{review.body}</Text>
             </View>
           ) : null}
 
-          {/* Likes and comments belong to the review, so a bare rating ends
-              at the score above. */}
           {hasReview ? (
             <>
-              {/* Action bar */}
               <View style={styles.actionsBar}>
                 <Pressable
                   onPress={() => likeReviewMut.mutate(review.is_liked)}
@@ -476,7 +443,6 @@ export default function ReviewScreen(
 
               <View style={styles.separator} />
 
-              {/* Comments section */}
               <Text style={styles.commentsHeader}>Comments</Text>
               {commentsQ.isLoading ? (
                 <ActivityIndicator
@@ -519,7 +485,6 @@ export default function ReviewScreen(
           ) : null}
         </PinnedHeaderScrollView>
 
-        {/* Sticky comment input */}
         {hasReview ? (
           <View style={[styles.inputBar, { paddingBottom: bottomInset }]}>
             <UserAvatar

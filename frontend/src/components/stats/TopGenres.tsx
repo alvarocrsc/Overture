@@ -19,11 +19,6 @@ const BAR_GAP = 30;
 const MAX_ROWS = 5;
 const BAR_COLORS = [Colors.accentBlue, '#589ce4', '#87b1df', '#c5d0db', '#ffffff'];
 
-/**
- * Left-aligned horizontal bar chart of the user's top 5 genres.
- * Bar widths are proportional to the count relative to the most-watched
- * genre.
- */
 export default function TopGenres({ genres }: Props): React.JSX.Element {
   const top = genres.slice(0, MAX_ROWS);
   const totalCount = genres.reduce((acc, g) => acc + Number(g.count ?? 0), 0);

@@ -16,7 +16,6 @@ interface BackdropCarouselProps {
   paths: string[];
   selectedPaths: string[];
   onTogglePath: (path: string) => void;
-  /** Max number of paths that can be selected. Used to disable adds. */
   maxSelected?: number;
 }
 

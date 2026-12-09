@@ -30,7 +30,6 @@ import ImportProgressBanner from '@/src/components/shared/ImportProgressBanner';
 const queryClient = new QueryClient();
 
 export {
-  // Catch any errors thrown by the Layout component.
   ErrorBoundary,
 } from 'expo-router';
 
@@ -38,7 +37,6 @@ export const unstable_settings = {
   initialRouteName: 'index',
 };
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout(): React.JSX.Element | null {
@@ -53,7 +51,6 @@ export default function RootLayout(): React.JSX.Element | null {
     Geist_900Black,
   });
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   useEffect(() => {
     if (error) throw error;
   }, [error]);

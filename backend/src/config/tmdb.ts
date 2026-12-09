@@ -7,10 +7,9 @@ export const TMDB_API_KEY = requireEnv('TMDB_API_KEY');
 
 const TMDB_TIMEOUT_MS = 10_000;
 
-// TMDB answers more than roughly 40 requests per second per IP with 429s. A
-// burst of 10 on top of 30 per second keeps any one-second window at 40.
-const TMDB_REQUESTS_PER_SECOND = 30;
+const TMDB_PER_IP_LIMIT_PER_SECOND = 40;
 const TMDB_BURST = 10;
+const TMDB_REQUESTS_PER_SECOND = TMDB_PER_IP_LIMIT_PER_SECOND - TMDB_BURST;
 
 const waitForGlobalTmdbSlot = createRateLimiter(TMDB_REQUESTS_PER_SECOND, TMDB_BURST);
 

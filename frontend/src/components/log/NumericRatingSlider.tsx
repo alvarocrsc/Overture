@@ -25,7 +25,6 @@ import * as Haptics from 'expo-haptics';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import { RATING_COLOR_TIERS } from '@/src/utils/episode-rating-color.utils';
 
-/** Ratings run 0.0-10.0 in 0.1 steps — the canonical scale. */
 const MAX_RATING = 10;
 const STEPS_PER_UNIT = 10;
 const TOTAL_STEPS = MAX_RATING * STEPS_PER_UNIT;
@@ -58,11 +57,6 @@ const POINTER_HEIGHT = 26.9668;
 const POINTER_PATH =
   'M9.05469 3.62122C9.93431 1.58984 10.3741 0.574143 10.9778 0.244574C11.5751 -0.0815248 12.2972 -0.0815248 12.8945 0.244574C13.4982 0.574143 13.938 1.58984 14.8176 3.62123L23.0266 22.5791C23.64 23.9956 23.9467 24.7039 23.8569 25.2765C23.7677 25.8457 23.4373 26.3488 22.9504 26.6569C22.4606 26.9668 21.6888 26.9668 20.1451 26.9668H3.72716C2.18349 26.9668 1.41165 26.9668 0.921867 26.6569C0.434983 26.3488 0.104608 25.8457 0.0153756 25.2765C-0.0743888 24.7039 0.232308 23.9956 0.845703 22.5791L9.05469 3.62122Z';
 
-/**
- * Colour stops built from the shared rating tiers, as two points per tier so
- * each tier renders flat and only shifts across its 0.1-wide boundary. Derived
- * rather than duplicated, so retuning the tiers retunes the slider with them.
- */
 const { COLOR_INPUTS, COLOR_OUTPUTS } = (() => {
   const tiers = [...RATING_COLOR_TIERS].sort((a, b) => a.min - b.min);
   const inputs: number[] = [];
@@ -84,25 +78,10 @@ const AnimatedTextInput = Animated.createAnimatedComponent(
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 interface NumericRatingSliderProps {
-  /** Current rating on the canonical 0.0-10.0 scale. */
   value: number;
-  /** Fired when the user settles on a value — not on every frame of a scroll. */
   onChange: (value: number) => void;
 }
 
-/**
- * Ruler-style rating picker for the 0.0-10.0 scale.
- *
- * The ruler itself is the slider: it scrolls horizontally under a fixed
- * pointer, snapping to each 0.1 mark with a haptic tick, while the whole
- * numbers swell as they approach the pointer and settle back as they leave.
- *
- * The read-out and every colour are driven straight from the scroll offset on
- * the UI thread — the value is rendered into an uneditable `TextInput` via
- * `animatedProps`, which is what lets the number, its colour and the pointer
- * track the finger without a single React re-render. `onChange` is therefore
- * only called once the scroll settles.
- */
 export default function NumericRatingSlider({
   value,
   onChange,
@@ -113,15 +92,11 @@ export default function NumericRatingSlider({
     setViewportWidth(event.nativeEvent.layout.width);
   }, []);
 
-  // Offset that puts `value` under the pointer. Deliberately mount-only: after
-  // that the scroll view owns the position, and re-deriving it from `value`
-  // would fight the user's finger.
   const [initialOffset] = useState(
     () => clampNumber(value, 0, MAX_RATING) * UNIT_SPACING,
   );
 
   const scrollX = useSharedValue(initialOffset);
-  /** Last step a haptic fired for, so each mark ticks exactly once. */
   const lastStep = useSharedValue(Math.round(initialOffset / TICK_SPACING));
 
   const tick = useCallback((): void => {
@@ -141,8 +116,6 @@ export default function NumericRatingSlider({
     onScroll: (event) => {
       scrollX.value = event.contentOffset.x;
 
-      // One tick per mark crossed. Rate-limits itself: there are only 100
-      // marks across the whole scale, however fast the fling.
       const step = Math.round(event.contentOffset.x / TICK_SPACING);
       if (step !== lastStep.value) {
         lastStep.value = step;
@@ -158,7 +131,6 @@ export default function NumericRatingSlider({
     [commit],
   );
 
-  /** The live value, written straight into the read-out from the UI thread. */
   const valueProps = useAnimatedProps(() => {
     const rating = clampWorklet(scrollX.value / UNIT_SPACING, 0, MAX_RATING);
     return { text: rating.toFixed(1) };
@@ -187,7 +159,6 @@ export default function NumericRatingSlider({
 
   return (
     <View style={styles.container} onLayout={handleLayout}>
-      {/* Reserves the marks' place in the column; the scroll below draws them. */}
       <View style={styles.bandSpacer} />
 
       <Svg
@@ -199,8 +170,6 @@ export default function NumericRatingSlider({
         <AnimatedPath d={POINTER_PATH} animatedProps={pointerProps} />
       </Svg>
 
-      {/* A TextInput purely so its content can be written from the UI thread —
-          uneditable, and styled to read as text. */}
       <AnimatedTextInput
         editable={false}
         defaultValue={(initialOffset / UNIT_SPACING).toFixed(1)}
@@ -209,21 +178,13 @@ export default function NumericRatingSlider({
         accessibilityLabel="Selected rating"
       />
 
-      {/* Fills the container — touch extension included — so the ruler responds
-          anywhere in the block, not just on the marks. Rendered last so it sits
-          above the read-out; it draws nothing of its own, and the pointer and
-          read-out take no touches. */}
       {viewportWidth > 0 ? (
       <Animated.ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        // Snapping to the mark spacing is what makes every stop land on a
-        // clean 0.1, and `fast` deceleration keeps the ruler from drifting.
         snapToInterval={TICK_SPACING}
         decelerationRate="fast"
         contentOffset={{ x: initialOffset, y: 0 }}
-        // Half the viewport each side lets the first and last mark reach the
-        // centre, and makes a mark's scroll offset exactly index * spacing.
         contentContainerStyle={{ paddingHorizontal: viewportWidth / 2 }}
         onScroll={handleScroll}
         scrollEventThrottle={16}
@@ -279,15 +240,10 @@ export default function NumericRatingSlider({
 }
 
 interface IntegerLabelProps {
-  /** The whole number this label marks, 0 through 10. */
   unit: number;
   scrollX: SharedValue<number>;
 }
 
-/**
- * A whole-number label on the ruler. Swells towards the pointer and settles
- * back as it moves away; its colour is the tier that number falls in.
- */
 function IntegerLabel({ unit, scrollX }: IntegerLabelProps): React.JSX.Element {
   const animatedStyle = useAnimatedStyle(() => {
     const distance = Math.abs(unit * UNIT_SPACING - scrollX.value);
@@ -321,7 +277,6 @@ function IntegerLabel({ unit, scrollX }: IntegerLabelProps): React.JSX.Element {
   );
 }
 
-/** The tier colour for a whole number, falling back for values below the scale. */
 function tierColorFor(unit: number): string {
   const tier = RATING_COLOR_TIERS.find(
     (t) => unit >= t.min && unit <= t.max + 1e-9,
@@ -329,13 +284,11 @@ function tierColorFor(unit: number): string {
   return tier?.color ?? Colors.textMuted;
 }
 
-/** Worklet-safe clamp for the animated readouts. */
 function clampWorklet(input: number, min: number, max: number): number {
   'worklet';
   return Math.min(Math.max(input, min), max);
 }
 
-/** Plain clamp for the mount-time offset. */
 function clampNumber(input: number, min: number, max: number): number {
   return Math.min(Math.max(input, min), max);
 }
@@ -344,8 +297,6 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     width: '100%',
-    // Real height for the drag area, cancelled out of the parent's flow so
-    // nothing below it moves.
     paddingBottom: TOUCH_EXTENSION,
     marginBottom: -TOUCH_EXTENSION,
   },

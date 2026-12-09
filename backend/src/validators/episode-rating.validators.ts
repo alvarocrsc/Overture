@@ -1,19 +1,5 @@
 import { z } from 'zod';
-
-/**
- * Episodes are scored 0.0-10.0 in 0.1 steps — a different scale from the
- * 0.5-5.0 stars used for films and series. Null means "watched, not rated",
- * which is what the bulk season log produces.
- */
-const episodeRatingValue = z
-  .number()
-  .min(0)
-  .max(10)
-  // Compared against an epsilon rather than with `%`: 0.1 has no exact binary
-  // representation, so `v % 0.1` is not reliably 0 for valid inputs.
-  .refine((v) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-9, {
-    message: 'Rating value must be between 0.0 and 10.0 in 0.1 increments',
-  });
+import { canonicalRatingValue } from './rating-value.validators';
 
 const isoDate = z
   .string()
@@ -33,14 +19,14 @@ export const createEpisodeRatingSchema = z.object({
   tmdb_series_id: z.number().int().positive(),
   season_number: z.number().int().nonnegative(),
   episode_number: z.number().int().positive(),
-  value: episodeRatingValue.nullable(),
+  value: canonicalRatingValue.nullable(),
   watched_on: isoDate.nullable().optional(),
   is_rewatch: z.boolean().optional().default(false),
   review: reviewInput.nullable().optional(),
 });
 
 export const updateEpisodeRatingSchema = z.object({
-  value: episodeRatingValue.nullable().optional(),
+  value: canonicalRatingValue.nullable().optional(),
   watched_on: isoDate.nullable().optional(),
   is_rewatch: z.boolean().optional(),
   review: reviewInput.nullable().optional(),

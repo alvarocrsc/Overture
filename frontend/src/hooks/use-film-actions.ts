@@ -10,9 +10,7 @@ import { filmKeys } from './use-film-detail';
 import type { FilmDisplayPrefs } from '@/src/types/film.types';
 
 interface LogFilmInput {
-  /** Rating value in 0.5 increments, 0.5–5. */
   value: number;
-  /** ISO date YYYY-MM-DD. */
   watched_on?: string;
   is_rewatch?: boolean;
   review?: {
@@ -23,19 +21,10 @@ interface LogFilmInput {
 }
 
 interface UpdateDisplayPrefsInput {
-  /** New custom poster path, null to clear, undefined to leave unchanged. */
   custom_poster_path?: string | null;
-  /** New custom backdrop path, null to clear, undefined to leave unchanged. */
   custom_backdrop_path?: string | null;
 }
 
-/**
- * Bundle of mutations for interacting with a single film: logging a rating,
- * removing a log, watchlist add/remove, like/unlike, and updating display
- * prefs. Each mutation invalidates the relevant cached queries on success.
- *
- * @param tmdbId - The TMDB movie ID this bundle is scoped to.
- */
 interface FilmActions {
   logFilm: UseMutationResult<void, Error, LogFilmInput>;
   removeLog: UseMutationResult<void, Error, number>;

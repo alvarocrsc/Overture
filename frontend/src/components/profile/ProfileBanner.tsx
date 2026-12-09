@@ -27,20 +27,13 @@ interface ProfileBannerProps {
   onPressSettings?: () => void;
   onPressFollowers?: () => void;
   onPressFollowing?: () => void;
-  /** Tap handler for the avatar. Only wired when `isOwnProfile` is true. */
   onAvatarPress?: () => void;
-  /** Show an upload spinner overlay on the avatar. */
   isAvatarUploading?: boolean;
 }
 
 const BANNER_HEIGHT = 160;
 const AVATAR_SIZE = 100;
 
-/**
- * Top section of the Profile screen — backdrop image, centered avatar,
- * left-aligned name/username/location block, and a horizontally-centered
- * Followers / Following row sitting just below the avatar.
- */
 export default function ProfileBanner({
   profile,
   isOwnProfile,
@@ -152,7 +145,6 @@ export default function ProfileBanner({
         )}
       </View>
 
-      {/* Left column: name, @username, location */}
       <View style={[styles.leftColumn, { top: insets.top + 27 }]}>
         {(() => {
           const displayName = profile.name || profile.username;
@@ -178,7 +170,6 @@ export default function ProfileBanner({
         ) : null}
       </View>
 
-      {/* Followers / Following row */}
       <View style={[styles.statsRow, { top: insets.top + 115 }]}>
         <Pressable onPress={onPressFollowers} style={styles.statColumn} hitSlop={6}>
           <Text style={styles.statNumber}>{profile.followers_count}</Text>

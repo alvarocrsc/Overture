@@ -18,10 +18,6 @@ const STEP_MAP: Record<string, number> = {
   favorites: 5,
 };
 
-/**
- * Inner layout content — rendered inside RegisterProvider so it can
- * access the register context (useRegister must be inside the provider).
- */
 function RegisterLayoutContent(): React.JSX.Element {
   const { reset } = useRegister();
   const insets = useSafeAreaInsets();
@@ -77,12 +73,6 @@ function RegisterLayoutContent(): React.JSX.Element {
   );
 }
 
-/**
- * Stack layout for the register sub-group.
- * Wraps all 5 register steps in RegisterProvider so they share state.
- * Renders a persistent top bar overlay above the Stack so the back button
- * and progress bar never animate with screen transitions.
- */
 export default function RegisterLayout(): React.JSX.Element {
   return (
     <RegisterProvider>

@@ -22,17 +22,9 @@ interface AddToListDrawerContentProps {
   mediaType: 'film' | 'series';
   tmdbId: number;
   onBack: () => void;
-  /** Advances the drawer to the Create-new-list step. */
   onCreateNew: () => void;
 }
 
-/**
- * Body of the "Add to list" step rendered inside `BottomDrawer`.
- * Fetches every list owned by the user (via `useListMembership`),
- * shows a row per list with an optimistic toggle, plus a
- * "Create new list" entry that advances to the create-list step.
- * The Done button is provided by the surrounding `BottomDrawer`.
- */
 export default function AddToListDrawerContent({
   mediaType,
   tmdbId,
@@ -44,7 +36,6 @@ export default function AddToListDrawerContent({
 
   return (
     <View>
-      {/* Header */}
       <View style={styles.header}>
         <Pressable
           onPress={onBack}
@@ -56,11 +47,9 @@ export default function AddToListDrawerContent({
           <Ionicons name="chevron-back" size={22} color={Colors.white} />
         </Pressable>
         <Text style={styles.headerTitle}>Add to List</Text>
-        {/* Spacer to keep the title visually centred against the back button */}
         <View style={styles.backButton} />
       </View>
 
-      {/* Create new list */}
       <Pressable
         onPress={onCreateNew}
         style={({ pressed }) => [
@@ -74,7 +63,6 @@ export default function AddToListDrawerContent({
         </View>
       </Pressable>
 
-      {/* List of lists */}
       <View style={styles.listContainer}>
         {isLoading ? (
           <View style={styles.loadingWrap}>
@@ -106,10 +94,6 @@ export default function AddToListDrawerContent({
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Row
-// ---------------------------------------------------------------------------
 
 interface ListRowProps {
   row: ListMembershipRow;
@@ -163,7 +147,6 @@ function ListRow({ row, disabled, onToggle }: ListRowProps): React.JSX.Element {
 const CREATE_BG = '#292929';
 
 const styles = StyleSheet.create({
-  // ── Header ───────────────────────────────────────────────────────────────
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -184,7 +167,6 @@ const styles = StyleSheet.create({
     color: Colors.white,
     letterSpacing: LetterSpacing.tight,
   },
-  // ── Create new list ──────────────────────────────────────────────────────
   createRow: {
     height: 42,
     borderRadius: 12,
@@ -209,7 +191,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // ── List ─────────────────────────────────────────────────────────────────
   listContainer: {
     maxHeight: 320,
   },
@@ -268,7 +249,6 @@ const styles = StyleSheet.create({
     color: Colors.white,
     marginTop: 2,
   },
-  // ── Checkbox ─────────────────────────────────────────────────────────────
   checkbox: {
     width: 22,
     height: 22,

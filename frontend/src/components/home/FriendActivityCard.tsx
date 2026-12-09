@@ -9,31 +9,18 @@ import type { MediaType } from '@/src/types/lists.types';
 import { UserAvatar } from '@/src/components/shared/UserAvatar';
 
 interface Props {
-  /** TMDB poster file path (e.g. "/abc123.jpg"). */
   posterPath: string | null;
-  /** Film title. */
   filmTitle: string;
-  /** Username to display below the poster. */
   username: string;
-  /** Internal user id of the friend — used for profile navigation. */
   userId: number;
-  /** Avatar image URL for the friend. */
   avatarUrl: string | null;
-  /** Rating the friend gave, on the canonical 0.0-10.0 scale. */
   rating: number;
-  /** Whether the logged title is a film or a series. */
   mediaType: MediaType;
-  /** Review id, if the friend wrote a review for this log. */
   reviewId?: number | null;
   onPress?: () => void;
-  /** Tap on the small avatar — typically navigates to the friend's profile. */
   onAvatarPress?: () => void;
 }
 
-/**
- * Card in the Friends' Activity carousel showing a poster the friend
- * recently watched, their avatar, username, and star rating.
- */
 export default function FriendActivityCard({
   posterPath,
   username,
@@ -48,7 +35,6 @@ export default function FriendActivityCard({
 
   return (
     <Pressable style={styles.card} onPress={onPress} onPressIn={() => {}}>
-      {/* Poster */}
       <View style={styles.posterWrapper}>
         <Image
           source={uri ? { uri } : undefined}
@@ -58,7 +44,6 @@ export default function FriendActivityCard({
         />
       </View>
 
-      {/* Avatar + username row */}
       <View style={styles.meta}>
         <Pressable
           onPress={onAvatarPress}

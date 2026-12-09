@@ -12,16 +12,6 @@ interface YoutubeSearchResult {
   }>;
 }
 
-/**
- * Searches YouTube for a video matching the query.
- *
- * Costs 100 quota units per call (out of a 10,000/day free quota) — this
- * function must only ever be called as a last-resort fallback, and callers MUST
- * cache the result to avoid repeat calls for the same title.
- *
- * @param searchQuery - The free-text search query (e.g. "Dune 2021 official trailer").
- * @returns The parsed YouTube search response (up to 5 embeddable video items).
- */
 export async function youtubeSearch(searchQuery: string): Promise<YoutubeSearchResult> {
   const params = new URLSearchParams({
     key: YOUTUBE_API_KEY,
@@ -67,11 +57,6 @@ export async function youtubeVideoDurations(
   return new Map(items.map((item) => [item.id, parseIsoDuration(item.contentDetails.duration)]));
 }
 
-/**
- * Parses an ISO 8601 duration (e.g. 'PT2M31S') into a total number of seconds.
- * @param iso - The ISO 8601 duration string.
- * @returns The duration in whole seconds (0 when unparseable).
- */
 function parseIsoDuration(iso: string): number {
   const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
   if (!match) return 0;

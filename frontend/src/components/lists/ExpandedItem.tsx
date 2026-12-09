@@ -13,28 +13,19 @@ import { formatRating } from '@/src/utils/rating-format.utils';
 import YoutubeBackgroundPlayer from '@/src/components/discover/YoutubeBackgroundPlayer';
 import type { NormalizedListItem } from '@/src/types/lists.types';
 
-/** Backdrop aspect ratio, matched to the Discover trending card (186/350). */
 const BACKDROP_ASPECT = 186 / 350;
 
 interface ExpandedItemProps {
   item: NormalizedListItem;
-  /** Rendered width in pixels (full content width). */
   width: number;
-  /** Whether this row is the active/visible one — only then plays its trailer. */
   active: boolean;
   trailerEnabled: boolean;
-  /** Whether trailer audio is muted (shared globally across the list). */
   isMuted: boolean;
   onMuteToggle: () => void;
   onPress: () => void;
   isRanked: boolean;
 }
 
-/**
- * A single full-width expanded list row: an auto-playing backdrop/trailer
- * card with rating, title, year + director/creator overlays, followed by the
- * overview text and a watchlist bookmark. Mirrors the Discover trending card.
- */
 export function ExpandedItem({
   item,
   width,
@@ -105,7 +96,6 @@ export function ExpandedItem({
           </View>
         )}
 
-        {/* Mute / unmute */}
         {showTrailer && isReady && (
           <Pressable onPress={onMuteToggle} hitSlop={10} style={styles.muteButton}>
             <Ionicons
@@ -116,7 +106,6 @@ export function ExpandedItem({
           </Pressable>
         )}
 
-        {/* Bottom-left info overlay */}
         <View style={styles.infoOverlay} pointerEvents="none">
           {userRating != null && (
             <View style={styles.ratingRow}>
@@ -152,7 +141,6 @@ export function ExpandedItem({
         </View>
       </View>
 
-      {/* Overview + bookmark row */}
       <View style={styles.bottomRow}>
         <Text style={styles.overview} numberOfLines={3}>
           {item.overview}

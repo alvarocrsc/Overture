@@ -14,17 +14,8 @@ import type {
   UpdateFavoritesInput,
 } from '../validators/user.validators';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/**
- * Which scale a user sees ratings in. Purely a display choice — every rating is
- * stored on the canonical 0.0-10.0 scale regardless.
- */
 export type RatingFormat = 'stars' | 'numeric';
 
-/** Public profile shape returned to the frontend. */
 export interface UserProfilePayload {
   id: number;
   username: string;
@@ -34,12 +25,9 @@ export interface UserProfilePayload {
   location: string | null;
   accent_color: string;
   profile_backdrop_tmdb_id: number | null;
-  /** Which table the banner id points at; null for a row set before it existed. */
   profile_backdrop_media_type: 'film' | 'series' | null;
   profile_backdrop_path: string | null;
-  /** Which scale this user sees film ratings in. */
   film_rating_format: RatingFormat;
-  /** Which scale this user sees series (and episode) ratings in. */
   series_rating_format: RatingFormat;
   followers_count: number;
   following_count: number;
@@ -103,10 +91,6 @@ interface FavoriteRow {
   series_poster: string | null;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function n(v: number | string | null | undefined): number {
   return Number(v ?? 0);
 }
@@ -119,19 +103,6 @@ async function ensureUserExists(userId: number): Promise<void> {
   if (rows.length === 0) throw new AppError('User not found', 404);
 }
 
-// ---------------------------------------------------------------------------
-// Profile
-// ---------------------------------------------------------------------------
-
-/**
- * Returns a user's public profile with aggregated counts.
- * Joins both films and series on `users.profile_backdrop_tmdb_id` to surface
- * the chosen banner backdrop path.
- *
- * @param userId - Profile owner id.
- * @param viewerId - Authenticated viewer id, or null for anonymous.
- * @returns The user's profile payload.
- */
 export async function getUserProfile(
   userId: number,
   viewerId: number | null,
@@ -148,14 +119,9 @@ export async function getUserProfile(
        u.profile_backdrop_tmdb_id,
        u.profile_backdrop_media_type,
        COALESCE(f.backdrop_path, s.backdrop_path) AS profile_backdrop_path,
-       -- A preferences row only exists once onboarding has written one, so the
-       -- column defaults are applied here rather than assumed present.
        COALESCE(p.film_rating_format, 'stars')     AS film_rating_format,
        COALESCE(p.series_rating_format, 'numeric') AS series_rating_format
      FROM users u
-     -- The media type disambiguates the id, which TMDB assigns independently
-     -- per type. Rows predating that column carry NULL and fall back to the
-     -- old film-first COALESCE, so no backfill is required.
      LEFT JOIN films  f ON f.tmdb_id = u.profile_backdrop_tmdb_id
                        AND (u.profile_backdrop_media_type = 'film'
                             OR u.profile_backdrop_media_type IS NULL)
@@ -185,8 +151,6 @@ export async function getUserProfile(
   ] = await Promise.all([
     query<CountRow>('SELECT COUNT(*) AS c FROM follows WHERE following_id = ?', [userId]),
     query<CountRow>('SELECT COUNT(*) AS c FROM follows WHERE follower_id = ?', [userId]),
-    // Distinct titles: a rewatch (another log of the same film/series) must not
-    // bump these card counts.
     query<CountRow>('SELECT COUNT(DISTINCT film_id) AS c FROM ratings WHERE user_id = ? AND film_id IS NOT NULL', [userId]),
     query<CountRow>('SELECT COUNT(DISTINCT series_id) AS c FROM ratings WHERE user_id = ? AND series_id IS NOT NULL', [userId]),
     query<CountRow>('SELECT COUNT(*) AS c FROM watchlist WHERE user_id = ?', [userId]),
@@ -252,12 +216,6 @@ export async function getUserProfile(
   return payload;
 }
 
-/**
- * Patches the authenticated user's editable profile fields. Only fields
- * present in `patch` are updated.
- * @param userId - The user being updated.
- * @param patch - Validated subset of editable fields.
- */
 export async function updateUserProfile(
   userId: number,
   patch: UpdateMeInput,
@@ -298,16 +256,10 @@ export async function updateUserProfile(
     );
   }
 
-  // The rating formats live on user_preferences rather than users, and the row
-  // may not exist yet, so this upserts instead of updating.
   if (
     patch.film_rating_format !== undefined ||
     patch.series_rating_format !== undefined
   ) {
-    // The bound params are repeated in the UPDATE clause rather than read back
-    // via VALUES(): the INSERT list substitutes a default for an omitted
-    // format, so VALUES() is never NULL and updating one format would silently
-    // reset the other.
     await execute(
       `INSERT INTO user_preferences (user_id, film_rating_format, series_rating_format)
        VALUES (?, COALESCE(?, 'stars'), COALESCE(?, 'numeric'))
@@ -327,14 +279,6 @@ export async function updateUserProfile(
   return getUserProfile(userId, userId);
 }
 
-// ---------------------------------------------------------------------------
-// Favorites
-// ---------------------------------------------------------------------------
-
-/**
- * Returns the user's pinned 4 favorites with title and poster info.
- * Always returns 0–4 rows ordered by position.
- */
 export async function getUserFavorites(
   userId: number,
 ): Promise<UserFavoritePayload[]> {
@@ -392,10 +336,6 @@ export async function getUserFavorites(
   return out;
 }
 
-/**
- * Replaces the user's favorites with the provided set. Items are matched
- * to local `films`/`series` rows by tmdb_id; unknown tmdb ids are skipped.
- */
 export async function updateUserFavorites(
   userId: number,
   input: UpdateFavoritesInput,
@@ -444,14 +384,6 @@ export async function updateUserFavorites(
   return getUserFavorites(userId);
 }
 
-// ---------------------------------------------------------------------------
-// Follows
-// ---------------------------------------------------------------------------
-
-/**
- * Creates a follow edge. Idempotent — duplicate follows are ignored.
- * @throws 400 when self-follow attempted, 404 when target does not exist.
- */
 export async function followUser(
   followerId: number,
   followingId: number,
@@ -466,9 +398,6 @@ export async function followUser(
   );
 }
 
-/**
- * Removes a follow edge if it exists.
- */
 export async function unfollowUser(
   followerId: number,
   followingId: number,
@@ -479,9 +408,6 @@ export async function unfollowUser(
   );
 }
 
-/**
- * Returns the users following the given user.
- */
 export async function getFollowers(userId: number): Promise<PublicUser[]> {
   await ensureUserExists(userId);
   return query<PublicUser>(
@@ -494,9 +420,6 @@ export async function getFollowers(userId: number): Promise<PublicUser[]> {
   );
 }
 
-/**
- * Returns the users the given user is following.
- */
 export async function getFollowing(userId: number): Promise<PublicUser[]> {
   await ensureUserExists(userId);
   return query<PublicUser>(
@@ -509,39 +432,20 @@ export async function getFollowing(userId: number): Promise<PublicUser[]> {
   );
 }
 
-/** A single row in the Home → Friends' Activity carousel. */
 export interface FriendActivityRow {
-  /** Rating id, used as a stable key in the frontend list. */
   id: number;
-  /** Internal user id of the friend. */
   user_id: number;
   username: string;
   avatar_url: string | null;
-  /** Friend's star rating (0.5–5). */
   rating: number;
-  /** TMDB id of the film or series. */
   tmdb_id: number;
   title: string;
-  /** Poster honours the FRIEND's custom override (their take, their poster). */
   poster_path: string | null;
-  /** True when the rating has an attached review. */
   has_review: boolean;
-  /** ID of the attached review, or null when no review exists. */
   review_id: number | null;
-  /** Discriminator used by the frontend to route taps to /film/ vs /series/. */
   media_type: 'film' | 'series';
 }
 
-/**
- * Returns the latest rating per followed user for the given media type.
- * Designed to power the Home → Friends' Activity carousel. Each followed
- * user contributes at most one row (their most recent watched_on, breaking
- * ties on created_at) and rows where the title joined to NULL are excluded.
- *
- * @param viewerId - The currently authenticated user.
- * @param type - 'film' to return film ratings only, 'series' for series only.
- * @param limit - Maximum number of rows to return. Defaults to 20.
- */
 interface FriendActivitySqlRow {
   id: number;
   user_id: number;
@@ -658,34 +562,20 @@ export async function getFriendsActivity(
   }));
 }
 
-// ---------------------------------------------------------------------------
-// Divides your friends
-// ---------------------------------------------------------------------------
-
-/** A single row in the Home → Divides Your Friends carousel. */
 export interface DividesRow {
-  /** Film or series id used as a stable key in the frontend list. */
   id: number;
-  /** TMDB id of the film or series. */
   tmdb_id: number;
   title: string;
   poster_path: string | null;
-  /** Discriminator used by the frontend. */
   media_type: 'film' | 'series';
-  /** Number of followed users who rated it. */
   friend_count: number;
-  /** Lowest star rating given by a followed user. */
   worst_rating: number;
-  /** Highest star rating given by a followed user. */
   best_rating: number;
-  /** best_rating - worst_rating. */
   rating_spread: number;
   positive_percent: number;
   negative_percent: number;
-  /** Username of the followed user who gave the lowest rating. */
   worst_username: string;
   worst_avatar_url: string | null;
-  /** Username of the followed user who gave the highest rating. */
   best_username: string;
   best_avatar_url: string | null;
 }
@@ -825,14 +715,6 @@ function fetchSeriesExtremeRaters(viewerId: number, seriesIds: number[]): Promis
   );
 }
 
-/**
- * Returns films or series whose ratings have the highest spread among the
- * viewer's followed users. Powers the Home → Divides Your Friends carousel.
- *
- * @param viewerId The currently authenticated user.
- * @param type     'film' for film ratings, 'series' for series ratings.
- * @param limit    Maximum number of rows to return. Defaults to 10.
- */
 export async function getDividesYourFriends(
   viewerId: number,
   type: 'film' | 'series',
@@ -887,23 +769,6 @@ export async function getDividesYourFriends(
   });
 }
 
-// ---------------------------------------------------------------------------
-// Avatar upload
-// ---------------------------------------------------------------------------
-
-/**
- * Uploads an image buffer to Cloudinary under the `overture/avatars` folder
- * and saves the resulting public URL on the user's `avatar_url` column.
- *
- * The Cloudinary public id is `user_<userId>` with `overwrite: true`, so
- * each user only ever has one avatar asset on Cloudinary regardless of how
- * many times they replace it.
- *
- * @param userId   The authenticated user's id.
- * @param buffer   The raw image bytes from multer's memory storage.
- * @param mimetype The MIME type of the uploaded file (jpeg/png/webp).
- * @returns        The new public Cloudinary `secure_url`.
- */
 export async function uploadAvatar(
   userId: number,
   buffer: Buffer,

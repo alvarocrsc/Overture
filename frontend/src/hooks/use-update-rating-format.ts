@@ -4,7 +4,6 @@ import api from '@/src/lib/api';
 import { useAuth } from '@/src/context/AuthContext';
 import type { RatingFormat, UserProfile } from '@/src/types/profile.types';
 
-/** Patch accepted by the rating format mutation. Omitted fields keep their value. */
 export interface RatingFormatPatch {
   film_rating_format?: RatingFormat;
   series_rating_format?: RatingFormat;
@@ -14,13 +13,6 @@ interface ProfileResponse {
   data: UserProfile;
 }
 
-/**
- * Updates which scale the user sees ratings in.
- *
- * The format is a display lens applied everywhere at once, so on success this
- * refreshes the auth user (which every `useRatingFormat` call reads from) and
- * invalidates the profile queries that render ratings.
- */
 export function useUpdateRatingFormat(): UseMutationResult<
   UserProfile,
   Error,

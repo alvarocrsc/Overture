@@ -37,37 +37,23 @@ import type {
 } from '@/src/types/episode-ratings.types';
 
 const SCREEN_PADDING = 20;
-/** Carousel poster size and gap (Figma: 107x160, 117 pitch). */
 const CARD_WIDTH = 107;
 const CARD_POSTER_HEIGHT = 160;
 const CARD_GAP = 10;
-/** Poster size in the expanded single-season view. */
 const EXPANDED_POSTER_WIDTH = 150;
 const EXPANDED_POSTER_HEIGHT = 225;
 
-/** Horizontal travel needed before a swipe changes season. */
 const SWIPE_THRESHOLD = 60;
 
 interface SeasonsCarouselProps {
   tmdbId: number;
-  /** Shared with the episode ratings section so both show the same averages. */
   source: RatingSource;
-  /** The expanded season, or null while the carousel is showing. */
   expandedSeasonNumber: number | null;
   onSeasonExpandedChange: (seasonNumber: number | null) => void;
-  /** Opens the log flow for one episode. */
   onEpisodeLogPress: (seasonNumber: number, episode: EpisodeListRow) => void;
-  /** Opens an episode's detail. */
   onEpisodePress: (seasonNumber: number, episode: EpisodeListRow) => void;
 }
 
-/**
- * The "Seasons" block: a horizontal carousel of season posters that expands
- * in place into a single-season view with that season's episode list.
- *
- * Expanded, the season can be changed by swiping horizontally or via the
- * next-season control, and tapping the poster collapses back to the carousel.
- */
 export default function SeasonsCarousel({
   tmdbId,
   source,
@@ -138,7 +124,6 @@ interface SeasonCardProps {
   onPress: () => void;
 }
 
-/** One season in the horizontal carousel. */
 function SeasonCard({ season, onPress }: SeasonCardProps): React.JSX.Element {
   const tier = getRatingTier(season.avg_rating);
   const uri = posterUrl(season.poster_path, 'w342');
@@ -193,7 +178,6 @@ interface WatchProgressProps {
   width: number;
 }
 
-/** "4 / 24" pill with a progress bar (Figma: 25pt tall, #1b1b1b). */
 function WatchProgress({
   watched,
   total,
@@ -224,7 +208,6 @@ interface ExpandedSeasonProps {
   onEpisodePress: (seasonNumber: number, episode: EpisodeListRow) => void;
 }
 
-/** The single-season view: header, bulk-log control, and the episode list. */
 function ExpandedSeason({
   tmdbId,
   season,
@@ -250,7 +233,6 @@ function ExpandedSeason({
       ? seasonNumbers[currentIndex + 1]
       : undefined;
 
-  /** Horizontal swipe moves between seasons; vertical is left to the page. */
   const swipeGesture = Gesture.Pan()
     .activeOffsetX([-20, 20])
     .failOffsetY([-15, 15])

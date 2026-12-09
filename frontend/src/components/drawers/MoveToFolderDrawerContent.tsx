@@ -15,33 +15,19 @@ import FolderNameInputDrawerContent from '@/src/components/drawers/FolderNameInp
 import type { ListFolder } from '@/src/types/lists.types';
 
 const CREATE_BG = '#292929';
-/** Horizontal indent applied per nesting level. */
 const INDENT_STEP = 22;
 
 interface MoveToFolderDrawerContentProps {
-  /** The list being moved. */
   listId: number;
-  /** The folder the list currently sits in (null = root). */
   currentFolderId: number | null;
-  /** Closes the drawer entirely. */
   onDismiss: () => void;
 }
 
-/** A folder flattened for rendering, carrying its nesting depth. */
 interface FolderRenderRow {
   folder: ListFolder;
   depth: number;
 }
 
-/**
- * Body of the "Move to Folder" step rendered inside `BottomDrawer`.
- *
- * Shows a synthetic "Home" (root) row plus the user's folder tree, built
- * from the flat folder list returned by {@link useFolderTree}. Folders with
- * children can be expanded/collapsed via their chevron without triggering a
- * move; tapping a row's body moves the list into that folder (or to the root
- * for "Home").
- */
 export default function MoveToFolderDrawerContent({
   listId,
   currentFolderId,
@@ -50,11 +36,8 @@ export default function MoveToFolderDrawerContent({
   const { data, isLoading } = useFolderTree();
   const { move, isPending } = useMoveListToFolder();
 
-  // Local "create folder" sub-step toggle.
   const [creatingFolder, setCreatingFolder] = useState(false);
-  // Folders whose children are currently expanded.
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
-  // Optimistic selection so the checkmark reflects the latest move.
   const [selectedId, setSelectedId] = useState<number | null>(currentFolderId);
 
   const folders = useMemo(() => data?.folders ?? [], [data?.folders]);
@@ -64,7 +47,6 @@ export default function MoveToFolderDrawerContent({
   );
   const rootListsCount = data?.rootListsCount ?? 0;
 
-  // Flatten the folder tree into render rows, respecting the expanded set.
   const renderRows = useMemo<FolderRenderRow[]>(() => {
     const build = (parentId: number | null, depth: number): FolderRenderRow[] =>
       folders
@@ -100,8 +82,6 @@ export default function MoveToFolderDrawerContent({
   if (creatingFolder) {
     return (
       <FolderNameInputDrawerContent
-        // TODO: support creating a folder nested under the row that was
-        // tapped. For now new folders are always created at the root level.
         parentFolderId={null}
         onCancel={() => setCreatingFolder(false)}
         onCreated={() => setCreatingFolder(false)}
@@ -115,7 +95,6 @@ export default function MoveToFolderDrawerContent({
 
   return (
     <View>
-      {/* Header */}
       <View style={styles.header}>
         <Pressable
           onPress={onDismiss}
@@ -130,7 +109,6 @@ export default function MoveToFolderDrawerContent({
         <View style={styles.backButton} />
       </View>
 
-      {/* Create new folder */}
       <Pressable
         onPress={() => setCreatingFolder(true)}
         style={({ pressed }) => [styles.createRow, pressed && styles.pressed]}
@@ -141,7 +119,6 @@ export default function MoveToFolderDrawerContent({
         </View>
       </Pressable>
 
-      {/* Folder tree */}
       <View style={styles.treeContainer}>
         {isLoading ? (
           <View style={styles.loadingWrap}>
@@ -152,7 +129,6 @@ export default function MoveToFolderDrawerContent({
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Home / root row */}
             <FolderTreeRow
               label="Home"
               subtitle={homeSubtitle}
@@ -187,7 +163,6 @@ export default function MoveToFolderDrawerContent({
         )}
       </View>
 
-      {/* Done */}
       <Pressable
         onPress={onDismiss}
         style={({ pressed }) => [styles.doneButton, pressed && styles.pressed]}
@@ -230,7 +205,6 @@ function FolderTreeRow({
     >
       <View style={{ width: depth * INDENT_STEP }} />
 
-      {/* Chevron toggles expansion without moving the list. */}
       {expandable ? (
         <Pressable
           onPress={onToggle}

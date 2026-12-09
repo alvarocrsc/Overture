@@ -16,13 +16,11 @@ export interface TrendingFilm {
   poster_path: string | null;
   release_date: string | null;
   tmdb_rating: number | null;
-  /** Director name. Requires a per-film credits call to populate; null if unknown. */
   director: string | null;
 }
 
 interface Props {
   film: TrendingFilm | null;
-  /** Width of the card. Computed by the parent carousel from screen width. */
   cardWidth: number;
   active?: boolean;
   trailerEnabled?: boolean;
@@ -31,13 +29,8 @@ interface Props {
   onPress?: () => void;
 }
 
-const BACKDROP_ASPECT = 186 / 350; // preserve original aspect ratio
+const BACKDROP_ASPECT = 186 / 350;
 
-/**
- * Single trending-film card on the Discover screen. The static TMDB
- * backdrop is shown until the embedded YouTube player has buffered enough
- * to play smoothly.
- */
 export default function TrendingCard({
   film,
   cardWidth,
@@ -107,7 +100,6 @@ export default function TrendingCard({
 
         <Pressable onPress={onPress} style={StyleSheet.absoluteFill} />
 
-        {/* Mute / unmute */}
         {showTrailer && isReady && onToggleMute && (
           <Pressable
             onPress={onToggleMute}
@@ -122,7 +114,6 @@ export default function TrendingCard({
           </Pressable>
         )}
 
-        {/* Bottom-left film info overlay */}
         <View style={styles.infoOverlay} pointerEvents="none">
           {ratingDisplay && (
             <View style={styles.ratingRow}>
@@ -151,7 +142,6 @@ export default function TrendingCard({
         </View>
       </View>
 
-      {/* Overview + bookmark row below backdrop */}
       <View style={styles.bottomRow}>
         <Text style={styles.overview} numberOfLines={3}>
           {film.overview}

@@ -39,12 +39,6 @@ interface ProfileViewProps {
   onPressBack?: () => void;
 }
 
-/**
- * Single shared composition that drives both `(tabs)/profile.tsx`
- * (own profile) and `user/[id].tsx` (other user). Decides which
- * profile hook to call based on `isOwnProfile` and toggles ownership-
- * dependent UI (settings vs follow button, "+" empty favorite slots).
- */
 export default function ProfileView({
   isOwnProfile,
   userId,
@@ -109,7 +103,6 @@ export default function ProfileView({
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [targetPosition, setTargetPosition] = useState<number>(1);
 
-  /** Convert cached UserFavorite rows to the shape the backend expects. */
   const toFavoriteInputs = (favs: UserFavorite[]): FavoriteInput[] =>
     favs.map((f) => ({
       position: f.position,
@@ -142,11 +135,6 @@ export default function ProfileView({
     updateFavorites(updated);
   };
 
-  /**
-   * Opens the photo library so the user can pick + crop a square image,
-   * then uploads it to the backend. Only invoked for the signed-in user's
-   * own profile (the banner only wires this when `isOwnProfile` is true).
-   */
   const handleAvatarPress = async (): Promise<void> => {
     const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!granted) {
@@ -230,8 +218,6 @@ export default function ProfileView({
                   navigateToDetail({ kind: 'review', id: item.review_id });
                   return;
                 }
-                // Your own unreviewed logs still open the entry, showing the
-                // rating on its own; other people's fall through to the title.
                 if (viewingSelf) {
                   navigateToDetail({ kind: 'rating', id: item.id });
                   return;

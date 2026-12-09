@@ -18,27 +18,14 @@ interface FilmActionDrawerProps {
   onClose: () => void;
   film: FilmDetail;
   images: FilmImages | undefined;
-  /** Called when the user toggles the LOGGED indicator. */
   onToggleLogged: () => void;
-  /** Called when the user picks a new star rating (0.5 increments). */
   onChangeRating: (value: number) => void;
-  /** Called when the user toggles the LIKED indicator. */
   onToggleLiked: () => void;
-  /** Called when the user taps "Change poster | Backdrop". */
   onChangeAppearance: () => void;
 }
 
 type Step = 'more' | 'add-to-list' | 'create-list';
 
-/**
- * Per-film action drawer. Orchestrates three steps inside the shared
- * `BottomDrawer` shell:
- *
- * 1. **More options** — logged / rating / liked toggles plus Add to
- *    list, Change poster | Backdrop and Share actions.
- * 2. **Add to list** — user's lists with optimistic toggles.
- * 3. **Create list** — form to create a brand-new list.
- */
 export default function FilmActionDrawer({
   visible,
   onClose,
@@ -50,7 +37,6 @@ export default function FilmActionDrawer({
   onChangeAppearance,
 }: FilmActionDrawerProps): React.JSX.Element {
   const [step, setStep] = useState<Step>('more');
-  // The widget works in stars; the stored value is canonical.
   const [rating, setRating] = useState<number>(
     toStarValue(film.user_rating) ?? 0,
   );

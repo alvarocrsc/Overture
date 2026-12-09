@@ -8,11 +8,6 @@ import type {
 } from '../validators/list.validators';
 import type { ListFolder } from '../models/list.model';
 
-// ---------------------------------------------------------------------------
-// Interfaces
-// ---------------------------------------------------------------------------
-
-/** A list row joined with owner info, as returned by getMyLists. */
 export interface ListSummaryRow {
   id: number;
   title: string;
@@ -27,11 +22,9 @@ export interface ListSummaryRow {
   owner_username: string;
   owner_avatar: string | null;
   is_saved: number;
-  /** Backdrop path of the first list item — used as a cover image thumbnail. */
   cover_backdrop_path: string | null;
 }
 
-/** Full list row with owner info, as returned by getListById. */
 export interface ListDetailRow {
   id: number;
   title: string;
@@ -52,7 +45,6 @@ export interface ListDetailRow {
   comments_count: number;
 }
 
-/** A list_items row joined with film/series data. */
 export interface ListItemRow {
   id: number;
   position: number;
@@ -78,7 +70,6 @@ export interface ListItemRow {
   series_number_of_seasons: number | null;
 }
 
-/** Minimal list ownership row used for auth checks. */
 interface ListOwnerRow {
   id: number;
   user_id: number;
@@ -86,31 +77,18 @@ interface ListOwnerRow {
   is_ranked: number;
 }
 
-/** Internal ID lookup row. */
 interface IdRow {
   id: number;
 }
 
-/** Duplicate-item check row. */
 interface DuplicateRow {
   id: number;
 }
 
-/** Max position row. */
 interface MaxPositionRow {
   max_pos: number;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Fetches a list row for ownership checks.
- * Throws 404 if the list does not exist.
- * @param listId - The list's primary key.
- * @returns The minimal list ownership row.
- */
 async function fetchListOrThrow(listId: number): Promise<ListOwnerRow> {
   const [list] = await query<ListOwnerRow>(
     `SELECT id, user_id, is_public, is_ranked FROM lists WHERE id = ?`,
@@ -120,16 +98,8 @@ async function fetchListOrThrow(listId: number): Promise<ListOwnerRow> {
   return list;
 }
 
-/** Maximum allowed folder nesting depth. Root-level folders are depth 1. */
 const MAX_FOLDER_DEPTH = 3;
 
-/**
- * Fetches a folder owned by the user, including direct child counts.
- * Throws 404 if the folder does not exist or is not owned by the user.
- * @param folderId - The folder's primary key.
- * @param userId - The authenticated user's ID.
- * @returns The folder with its counts.
- */
 async function fetchFolderForUser(
   folderId: number,
   userId: number,
@@ -153,17 +123,6 @@ async function fetchFolderForUser(
   return folder;
 }
 
-// ---------------------------------------------------------------------------
-// Service functions
-// ---------------------------------------------------------------------------
-
-/**
- * Returns a paginated list of lists created by or saved by the user.
- * @param userId - The authenticated user's ID.
- * @param page - Page number (1-based).
- * @param limit - Items per page (max 100).
- * @returns Paginated list summaries.
- */
 export async function getMyLists(
   userId: number,
   page: number,
@@ -217,17 +176,6 @@ export async function getMyLists(
   return { data: rows, total, page, limit: clampedLimit };
 }
 
-/**
- * Returns a list of public lists owned by a specific user.
- * Used for viewing another user's lists from their profile page.
- *
- * When the requesting user is the same as the target user this
- * still only returns public lists — callers should prefer `getMyLists`
- * if they need private lists too.
- *
- * @param targetUserId - The user whose lists are fetched.
- * @returns An array of public list summaries ordered by last update.
- */
 export async function getUserLists(
   targetUserId: number,
 ): Promise<ListSummaryRow[]> {
@@ -262,12 +210,6 @@ export async function getUserLists(
   return rows;
 }
 
-/**
- * Creates a new list for the authenticated user.
- * @param userId - The authenticated user's ID.
- * @param data - Validated input from createListSchema.
- * @returns The newly created list summary.
- */
 export async function createList(
   userId: number,
   data: CreateListInput,
@@ -310,18 +252,6 @@ export async function createList(
   return summary;
 }
 
-/**
- * Returns the contents of a folder: its direct subfolders and the lists
- * placed directly inside it. Passing `null` returns the root level (lists
- * and folders with no parent).
- *
- * Folders belong to the user, so the lists returned are always owned by the
- * user and never "saved" copies — is_saved is therefore always 0.
- *
- * @param userId - The authenticated user's ID.
- * @param folderId - The folder to open, or null for the root level.
- * @returns The subfolders, lists, and the current folder (null at root).
- */
 export async function getFolderContentsService(
   userId: number,
   folderId: number | null,
@@ -383,27 +313,17 @@ export async function getFolderContentsService(
   return { folders, lists, currentFolder };
 }
 
-/**
- * Pins a folder inside its parent (or root) for the given user.
- * @param userId - The authenticated user's ID.
- * @param folderId - The folder to pin.
- */
 export async function pinFolderService(
   userId: number,
   folderId: number,
 ): Promise<void> {
-  await fetchFolderForUser(folderId, userId); // throws 404/403 if not owned
+  await fetchFolderForUser(folderId, userId);
   await execute(
     `UPDATE list_folders SET pin_order = UNIX_TIMESTAMP() WHERE id = ?`,
     [folderId],
   );
 }
 
-/**
- * Removes the pin from a folder.
- * @param userId - The authenticated user's ID.
- * @param folderId - The folder to unpin.
- */
 export async function unpinFolderService(
   userId: number,
   folderId: number,
@@ -414,15 +334,6 @@ export async function unpinFolderService(
     [folderId],
   );
 }
-/**
- * Pins a list inside its current folder (or root) for the given user.
- * Sets `pin_order = UNIX_TIMESTAMP()` on the target list so newly-pinned
- * items sort above older pins (ascending order means lower = higher up,
- * so we use a monotonically increasing epoch value which puts the most
- * recently pinned item first within the pinned group).
- * @param userId - The authenticated user's ID.
- * @param listId - The list to pin.
- */
 export async function pinListService(
   userId: number,
   listId: number,
@@ -435,11 +346,6 @@ export async function pinListService(
   );
 }
 
-/**
- * Removes the pin from a list.
- * @param userId - The authenticated user's ID.
- * @param listId - The list to unpin.
- */
 export async function unpinListService(
   userId: number,
   listId: number,
@@ -452,12 +358,6 @@ export async function unpinListService(
   );
 }
 
-/**
- * Returns every folder the user owns (flat) plus the number of lists that
- * sit at the root level (no folder). Used to render the move-to-folder tree.
- * @param userId - The authenticated user's ID.
- * @returns All folders flat and the root list count.
- */
 export async function getFolderTreeService(
   userId: number,
 ): Promise<{ folders: ListFolder[]; rootListsCount: number }> {
@@ -487,14 +387,6 @@ export async function getFolderTreeService(
   return { folders, rootListsCount };
 }
 
-/**
- * Creates a folder for the user. Root folders are depth 1; nesting is capped
- * at {@link MAX_FOLDER_DEPTH} levels.
- * @param userId - The authenticated user's ID.
- * @param name - The folder name (already trimmed/validated).
- * @param parentFolderId - The parent folder, or null for a root folder.
- * @returns The newly created folder.
- */
 export async function createFolderService(
   userId: number,
   name: string,
@@ -518,17 +410,9 @@ export async function createFolderService(
     [userId, parentFolderId, name, depth],
   );
 
-  // The row was just inserted — it is guaranteed to exist.
   return fetchFolderForUser(result.insertId, userId);
 }
 
-/**
- * Fetches a list's metadata and items.
- * Private lists are visible only to their owner; others receive a 404.
- * @param listId - The list's primary key.
- * @param requestingUserId - Optional authenticated user ID.
- * @returns The list with its items array.
- */
 export async function getListById(
   listId: number,
   requestingUserId: number | undefined,
@@ -554,7 +438,6 @@ export async function getListById(
          SELECT 1 FROM list_likes ll
          WHERE ll.list_id = l.id AND ll.user_id = ?
        ) AS is_liked,
-       -- TODO(list-comments): wire up real comment count when list comments ship.
        0 AS comments_count
      FROM lists l
      JOIN users u ON l.user_id = u.id
@@ -563,7 +446,6 @@ export async function getListById(
   );
   if (!list) throw new AppError('List not found', 404);
 
-  // Gate private lists — reveal nothing to non-owners.
   if (!list.is_public) {
     if (requestingUserId === undefined || requestingUserId !== list.owner_id) {
       throw new AppError('List not found', 404);
@@ -609,14 +491,6 @@ export async function getListById(
   return { ...list, items };
 }
 
-/**
- * Partially updates a list's metadata.
- * Throws 403 if the caller does not own the list.
- * @param listId - The list's primary key.
- * @param userId - The authenticated user's ID.
- * @param data - Validated partial input from updateListSchema.
- * @returns The updated listId.
- */
 export async function updateList(
   listId: number,
   userId: number,
@@ -665,26 +539,12 @@ export async function updateList(
   return { listId };
 }
 
-/**
- * Deletes a list and all its items (cascade).
- * Throws 403 if the caller does not own the list.
- * @param listId - The list's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function deleteList(listId: number, userId: number): Promise<void> {
   const list = await fetchListOrThrow(listId);
   if (list.user_id !== userId) throw new AppError('Forbidden', 403);
   await execute(`DELETE FROM lists WHERE id = ?`, [listId]);
 }
 
-/**
- * Adds a film or series to a list.
- * film_id and series_id are TMDB IDs — resolved to internal IDs before insert.
- * @param listId - The list's primary key.
- * @param userId - The authenticated user's ID.
- * @param data - Validated input from addListItemSchema.
- * @returns The new itemId.
- */
 export async function addListItem(
   listId: number,
   userId: number,
@@ -768,13 +628,6 @@ export async function addListItem(
   return { itemId: result.insertId };
 }
 
-/**
- * Removes an item from a list and decrements the list's items_count.
- * Ownership is checked on the list, not the individual item.
- * @param listId - The list's primary key.
- * @param itemId - The list_items row primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function removeListItem(
   listId: number,
   itemId: number,
@@ -796,12 +649,6 @@ export async function removeListItem(
   );
 }
 
-/**
- * Saves a public list to the authenticated user's collection.
- * Users cannot save their own lists. Idempotent.
- * @param listId - The list's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function saveList(listId: number, userId: number): Promise<void> {
   const list = await fetchListOrThrow(listId);
 
@@ -818,11 +665,6 @@ export async function saveList(listId: number, userId: number): Promise<void> {
   );
 }
 
-/**
- * Removes a saved list from the authenticated user's collection. Idempotent.
- * @param listId - The list's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function unsaveList(listId: number, userId: number): Promise<void> {
   await fetchListOrThrow(listId);
   await execute(
@@ -831,12 +673,6 @@ export async function unsaveList(listId: number, userId: number): Promise<void> 
   );
 }
 
-/**
- * Likes a list on behalf of the authenticated user.
- * Throws 409 if the user has already liked the list.
- * @param listId - The list's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function likeList(listId: number, userId: number): Promise<void> {
   await fetchListOrThrow(listId);
 
@@ -858,11 +694,6 @@ export async function likeList(listId: number, userId: number): Promise<void> {
   }
 }
 
-/**
- * Removes the authenticated user's like from a list. Idempotent.
- * @param listId - The list's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function unlikeList(listId: number, userId: number): Promise<void> {
   await fetchListOrThrow(listId);
   await execute(
@@ -871,20 +702,6 @@ export async function unlikeList(listId: number, userId: number): Promise<void> 
   );
 }
 
-/**
- * Uploads a list icon image to Cloudinary and saves the resulting URL on
- * the list's `icon_url` column.
- *
- * The Cloudinary public id is `list_<listId>` with `overwrite: true`, so
- * each list only ever has one icon asset regardless of how many times it
- * is replaced.
- *
- * @param listId   The list's primary key.
- * @param userId   The authenticated user's id (must own the list).
- * @param buffer   The raw image bytes from multer's memory storage.
- * @param mimetype The MIME type of the uploaded file (jpeg/png/webp).
- * @returns        The new public Cloudinary `secure_url`.
- */
 export async function uploadListIconService(
   listId: number,
   userId: number,

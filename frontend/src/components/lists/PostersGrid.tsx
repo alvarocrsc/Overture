@@ -15,12 +15,9 @@ import { Colors, FontFamily } from '@/src/lib/colors';
 import { posterUrl } from '@/src/lib/tmdb';
 import type { NormalizedListItem } from '@/src/types/lists.types';
 
-/** Horizontal screen padding from Figma. */
 const SCREEN_PADDING = 20;
-/** Gap between poster cells from Figma. */
 const GAP = 10;
 const COLUMNS = 3;
-/** Poster aspect ratio from Figma (110×165). */
 const POSTER_ASPECT = 165 / 110;
 
 interface PostersGridProps {
@@ -31,11 +28,6 @@ interface PostersGridProps {
   contentContainerStyle?: StyleProp<ViewStyle>;
 }
 
-/**
- * Three-column poster grid used when a list is in "posters" view mode.
- * Acts as the screen's main scroll surface, so it accepts a
- * `ListHeaderComponent` for the list header + filters to scroll with it.
- */
 export function PostersGrid({
   items,
   isRanked,

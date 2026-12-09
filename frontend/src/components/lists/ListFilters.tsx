@@ -5,11 +5,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import type { ListViewMode } from '@/src/types/lists.types';
 
-/** Chip / toggle background colour from Figma. */
 const CHIP_BG = '#292929';
 const CONTENT_WIDTH = 350;
 
-/** The stub filter chips. Each is non-functional for now. */
 const FILTER_CHIPS = ['Sort', 'Genre', 'Year', 'More'] as const;
 
 interface ListFiltersProps {
@@ -17,13 +15,6 @@ interface ListFiltersProps {
   onViewModeToggle: () => void;
 }
 
-/**
- * The filter bar shown beneath the header: a scrollable row of filter chips
- * and a right-aligned posters/expanded view toggle.
- *
- * The filter chips are visual stubs only — sorting and filtering are not yet
- * implemented.
- */
 export function ListFilters({
   viewMode,
   onViewModeToggle,
@@ -42,7 +33,6 @@ export function ListFilters({
           <Pressable
             key={label}
             style={styles.chip}
-            // TODO(list-filters): wire up sort / filter behaviour.
             onPress={() => undefined}
           >
             <Text style={styles.chipText}>{label}</Text>

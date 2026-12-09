@@ -15,10 +15,6 @@ const STROKE_WIDTH = 28;
 const RADIUS = (SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/**
- * Donut chart comparing films vs series, alongside totals and a
- * "FILM ENTHUSIAST" / "SERIES ENTHUSIAST" badge.
- */
 export default function FilmsVsSeriesChart({ overview, time }: Props): React.JSX.Element {
   const filmsCount = Number(overview.films_count ?? 0);
   const seriesCount = Number(overview.series_count ?? 0);
@@ -38,7 +34,6 @@ export default function FilmsVsSeriesChart({ overview, time }: Props): React.JSX
     <View style={styles.container}>
       <View style={styles.chartWrap}>
         <Svg width={SIZE} height={SIZE}>
-          {/* Track (series) */}
           <Circle
             cx={SIZE / 2}
             cy={SIZE / 2}
@@ -47,7 +42,6 @@ export default function FilmsVsSeriesChart({ overview, time }: Props): React.JSX
             strokeWidth={STROKE_WIDTH}
             fill="none"
           />
-          {/* Films arc */}
           <Circle
             cx={SIZE / 2}
             cy={SIZE / 2}

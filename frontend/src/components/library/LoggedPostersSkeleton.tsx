@@ -11,12 +11,6 @@ interface PosterSkeletonCellProps {
   cellHeight: number;
 }
 
-/**
- * A single poster-shaped placeholder (poster block + a short rating line),
- * sized to match a real grid cell exactly. Shared by the initial-load skeleton
- * grid and the in-grid placeholders rendered for not-yet-loaded items. Memoised
- * so fast scrolling doesn't re-render every placeholder.
- */
 export const PosterSkeletonCell = React.memo(function PosterSkeletonCell({
   width,
   posterHeight,
@@ -33,19 +27,10 @@ export const PosterSkeletonCell = React.memo(function PosterSkeletonCell({
 });
 
 interface LoggedPostersSkeletonProps {
-  /** Number of poster-shaped placeholders to render. */
   count: number;
-  /**
-   * Omit the outer horizontal padding when rendered inside an already-padded
-   * container (e.g. as the grid's "loading more" footer).
-   */
   inline?: boolean;
 }
 
-/**
- * Poster-shaped placeholders for the 3-column library grid, used for the
- * initial load before any page has arrived.
- */
 export function LoggedPostersSkeleton({
   count,
   inline = false,
