@@ -8,44 +8,34 @@ import type { TmdbGenre } from './genres.service';
 import { getTitleTrailer } from './trailer.service';
 import type { TrailerResult } from './trailer.service';
 import { AppError } from '../utils/app-error';
+import { inLockOrder } from '../utils/lock-order';
 import { createUpstreamCache } from '../utils/upstream-cache';
 import type { Film } from '../models/film.model';
 import type { TmdbMovie, TmdbImage } from '../types/tmdb.types';
 
-/** A film row projected for search/discovery responses. */
 export interface FilmSearchResult {
   tmdb_id: number;
   title: string;
   poster_path: string | null;
-  /** Backdrop file path. Present on trending/now-playing responses, may be null. */
   backdrop_path?: string | null;
-  /** Plot synopsis from TMDB. Present on trending/now-playing responses. */
   overview?: string;
-  /** ISO release date string from TMDB. */
   release_date?: string | null;
-  /** TMDB vote_average (0–10 scale). */
   tmdb_rating?: number | null;
-  /** Director name resolved from TMDB credits. May be null on slim projections. */
   director?: string | null;
 }
 
-/** Paginated response returned by trending and search endpoints. */
 export interface PaginatedFilmsResult {
   data: FilmSearchResult[];
   page: number;
   total_pages: number;
 }
 
-/** A Film row enriched with its genre list. Genre IDs are TMDB genre IDs. */
 export interface FilmWithGenres extends Film {
   genres: Array<{ id: number; name: string }>;
 }
 
-/** Categorised image assets returned by getFilmImages. */
 export interface FilmImagesResponse {
-  /** Backdrops with an English title baked in (iso_639_1 = 'en'). */
   titledBackdrops: TmdbImage[];
-  /** Language-neutral clean backdrops (iso_639_1 = null). */
   cleanBackdrops: TmdbImage[];
   posters: TmdbImage[];
   logos: TmdbImage[];
@@ -107,12 +97,9 @@ function filmRow(film: TmdbMovie): Array<string | number | null> {
   ];
 }
 
-// List endpoints carry no runtime or tagline, so a NULL never overwrites a
-// value a detail response already cached. Rows go in tmdb_id order so two
-// concurrent batches lock them in the same order.
 export async function upsertFilms(films: readonly TmdbMovie[], tx?: Transaction): Promise<void> {
   if (films.length === 0) return;
-  const rows = [...films].sort((a, b) => a.id - b.id).map(filmRow);
+  const rows = inLockOrder(films).map(filmRow);
   await executeMany(
     `INSERT INTO films
        (tmdb_id, title, original_title, overview, tagline, poster_path, backdrop_path,
@@ -273,8 +260,6 @@ export async function searchFilms(
   };
 }
 
-// A film counts as cached only once a detail import gave it a runtime and
-// credits; list endpoints write rows without either.
 export async function getFilmById(tmdbId: number): Promise<FilmWithGenres> {
   const [cached] = await query<Film>(
     `SELECT id, tmdb_id, title, original_title, overview, tagline, poster_path,
@@ -394,49 +379,32 @@ export function getFilmTrailer(tmdbId: number): Promise<TrailerResult | null> {
   return getTitleTrailer('film', tmdbId, importFilm);
 }
 
-// ─── Detail enrichment ───────────────────────────────────────────────────────
-
-/** Per-user enrichment fields layered on top of the base film cache. */
 export interface FilmUserContext {
   is_logged: boolean;
   is_in_watchlist: boolean;
-  /** ID of the watchlist row when is_in_watchlist is true, else null. */
   watchlist_id: number | null;
   is_liked: boolean;
   user_rating: number | null;
   user_log_count: number;
 }
 
-/** Custom display paths the authenticated user has saved for this title. */
 export interface FilmDisplayPrefs {
   custom_poster_path: string | null;
   custom_backdrop_path: string | null;
 }
 
-/** Full film detail returned by GET /films/:tmdbId. */
 export interface FilmDetailResponse extends FilmWithGenres {
-  /** Director name resolved from cached film_credits. May be null when unknown. */
   director: string | null;
-  /** Custom poster path saved by the authenticated user. Null when anonymous or unset. */
   custom_poster_path: string | null;
-  /** Custom backdrop path saved by the authenticated user. Null when anonymous or unset. */
   custom_backdrop_path: string | null;
   is_logged: boolean;
   is_in_watchlist: boolean;
-  /** ID of the watchlist row when is_in_watchlist is true, else null. */
   watchlist_id: number | null;
   is_liked: boolean;
   user_rating: number | null;
   user_log_count: number;
 }
 
-/**
- * Loads per-user context (logged/liked/watchlisted/rating) for a film.
- * Returns zeroed defaults when userId is null (anonymous request).
- * @param filmId - Internal films.id.
- * @param userId - Authenticated user ID, or null.
- * @returns A FilmUserContext object.
- */
 async function loadFilmUserContext(
   filmId: number,
   userId: number | null,
@@ -494,13 +462,6 @@ async function loadFilmUserContext(
   };
 }
 
-/**
- * Loads the authenticated user's saved display prefs for a film.
- * Returns nulls when no prefs have been saved or when userId is null.
- * @param filmId - Internal films.id.
- * @param userId - Authenticated user ID, or null.
- * @returns A FilmDisplayPrefs object.
- */
 async function loadFilmDisplayPrefs(
   filmId: number,
   userId: number | null,
@@ -521,11 +482,6 @@ async function loadFilmDisplayPrefs(
   };
 }
 
-/**
- * Loads the (first) director name for a film from the cached film_credits.
- * @param filmId - Internal films.id.
- * @returns The director name, or null when no director is cached.
- */
 async function loadFilmDirector(filmId: number): Promise<string | null> {
   const [row] = await query<{ person_name: string }>(
     `SELECT person_name FROM film_credits
@@ -536,14 +492,6 @@ async function loadFilmDirector(filmId: number): Promise<string | null> {
   return row?.person_name ?? null;
 }
 
-/**
- * Returns full film detail enriched with per-user context, display prefs,
- * and the director name. Calls getFilmById internally to ensure the local
- * cache (and film_credits) is hydrated.
- * @param tmdbId - The TMDB movie ID.
- * @param userId - Authenticated user ID, or null for anonymous requests.
- * @returns A FilmDetailResponse.
- */
 export async function getFilmDetail(
   tmdbId: number,
   userId: number | null,
@@ -563,27 +511,16 @@ export async function getFilmDetail(
   };
 }
 
-// ─── Rating distribution ─────────────────────────────────────────────────────
-
-/** A single bin in the app-wide rating distribution. */
 export interface FilmDistributionBin {
   value: number;
   count: number;
 }
 
-/** Response shape for GET /films/:tmdbId/distribution. */
 export interface FilmDistributionResponse {
   distribution: FilmDistributionBin[];
-  /** App-wide average rating, excluding rewatches. Null when no ratings exist. */
   average: number | null;
 }
 
-/**
- * Returns the app-wide rating distribution for a film, plus the average.
- * Excludes rewatches so each user contributes at most one rating per bin.
- * @param tmdbId - The TMDB movie ID.
- * @returns A FilmDistributionResponse with bins and average.
- */
 export async function getFilmRatingDistribution(
   tmdbId: number,
 ): Promise<FilmDistributionResponse> {
@@ -622,9 +559,6 @@ export async function getFilmRatingDistribution(
   };
 }
 
-// ─── Watched by / Want to watch ──────────────────────────────────────────────
-
-/** A single entry in the "watched by" list. */
 export interface FilmWatchedByRow {
   user_id: number;
   username: string;
@@ -635,7 +569,6 @@ export interface FilmWatchedByRow {
   review_id: number | null;
 }
 
-/** A single entry in the "want to watch" list. */
 export interface FilmWatchlistedByRow {
   user_id: number;
   username: string;
@@ -644,13 +577,6 @@ export interface FilmWatchlistedByRow {
 
 const SOCIAL_LIMIT = 20;
 
-/**
- * Returns up to 20 users who have logged this film. When userId is provided,
- * users that the requester follows appear first.
- * @param tmdbId - The TMDB movie ID.
- * @param userId - Authenticated user ID, or null for anonymous requests.
- * @returns An array of FilmWatchedByRow.
- */
 export async function getFilmWatchedBy(
   tmdbId: number,
   userId: number | null,
@@ -661,8 +587,6 @@ export async function getFilmWatchedBy(
   );
   if (!film) return [];
 
-  // is_friend = 1 when the row belongs to a user the requester follows.
-  // The latest rating per user wins (ORDER BY created_at DESC, deduped via MAX).
   const rows = await query<{
     user_id: number;
     username: string;
@@ -712,13 +636,6 @@ export async function getFilmWatchedBy(
   }));
 }
 
-/**
- * Returns up to 20 users who have this film in their watchlist. When userId
- * is provided, users that the requester follows appear first.
- * @param tmdbId - The TMDB movie ID.
- * @param userId - Authenticated user ID, or null for anonymous requests.
- * @returns An array of FilmWatchlistedByRow.
- */
 export async function getFilmWatchlistedBy(
   tmdbId: number,
   userId: number | null,
@@ -757,9 +674,6 @@ export async function getFilmWatchlistedBy(
   }));
 }
 
-// ─── My logs ─────────────────────────────────────────────────────────────────
-
-/** A single rating row in the authenticated user's log history for a film. */
 export interface FilmMyLogRow {
   id: number;
   value: number;
@@ -769,13 +683,6 @@ export interface FilmMyLogRow {
   created_at: Date;
 }
 
-/**
- * Returns all of the authenticated user's ratings for a film, including
- * rewatches, ordered by created_at DESC.
- * @param tmdbId - The TMDB movie ID.
- * @param userId - Authenticated user ID.
- * @returns An array of FilmMyLogRow.
- */
 export async function getFilmMyLogs(
   tmdbId: number,
   userId: number,
@@ -812,15 +719,6 @@ export async function getFilmMyLogs(
   }));
 }
 
-// ─── Display prefs ───────────────────────────────────────────────────────────
-
-/**
- * Returns the authenticated user's saved display prefs for a film, or null
- * when none have been saved.
- * @param tmdbId - The TMDB movie ID.
- * @param userId - Authenticated user ID.
- * @returns A FilmDisplayPrefs object, or null when no row exists.
- */
 export async function getFilmDisplayPrefs(
   tmdbId: number,
   userId: number,
@@ -844,27 +742,15 @@ export async function getFilmDisplayPrefs(
     : null;
 }
 
-/**
- * Upserts the authenticated user's display prefs for a film. Either path may
- * be omitted (undefined) to leave the existing value untouched, or set to null
- * to clear it.
- * @param tmdbId - The TMDB movie ID.
- * @param userId - Authenticated user ID.
- * @param posterPath - New custom poster path, null to clear, undefined to leave alone.
- * @param backdropPath - New custom backdrop path, null to clear, undefined to leave alone.
- * @returns The saved FilmDisplayPrefs.
- */
 export async function setFilmDisplayPrefs(
   tmdbId: number,
   userId: number,
   posterPath: string | null | undefined,
   backdropPath: string | null | undefined,
 ): Promise<FilmDisplayPrefs> {
-  // getFilmById ensures the film row exists locally before we reference it.
   const base = await getFilmById(tmdbId);
   const filmId = base.id;
 
-  // Read existing row so undefined params preserve current values.
   const [existing] = await query<FilmDisplayPrefs>(
     `SELECT custom_poster_path, custom_backdrop_path
      FROM user_title_display_prefs
@@ -897,15 +783,6 @@ export async function setFilmDisplayPrefs(
   };
 }
 
-// ─── Likes ───────────────────────────────────────────────────────────────────
-
-/**
- * Hearts a film for the authenticated user. Idempotent — re-liking a film
- * silently succeeds. Throws 404 if the film does not exist (after the local
- * cache hydration handled by getFilmById).
- * @param tmdbId - The TMDB movie ID.
- * @param userId - Authenticated user ID.
- */
 export async function likeFilm(tmdbId: number, userId: number): Promise<void> {
   const base = await getFilmById(tmdbId);
   await execute(
@@ -914,12 +791,6 @@ export async function likeFilm(tmdbId: number, userId: number): Promise<void> {
   );
 }
 
-/**
- * Removes a heart on a film for the authenticated user. Idempotent — a
- * missing row is treated as success.
- * @param tmdbId - The TMDB movie ID.
- * @param userId - Authenticated user ID.
- */
 export async function unlikeFilm(tmdbId: number, userId: number): Promise<void> {
   const [film] = await query<{ id: number }>(
     `SELECT id FROM films WHERE tmdb_id = ?`,

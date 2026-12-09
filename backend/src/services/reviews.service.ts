@@ -3,13 +3,6 @@ import { AppError } from '../utils/app-error';
 import type { Review } from '../models/review.model';
 import type { UpdateReviewInput, CreateCommentInput } from '../validators/review.validators';
 
-/**
- * A log entry: the rating, plus the review written about it when there is one.
- *
- * `id` is the review's primary key. It is null for a rating logged without a
- * written review, which is only reachable through the by-rating lookup — the
- * by-review lookup can never produce it.
- */
 export interface LogEntryDetail {
   id: number | null;
   rating_id: number;
@@ -41,17 +34,11 @@ export interface LogEntryDetail {
   backdrops: { url: string; position: number }[];
 }
 
-/** Backdrop row attached to a review. */
 interface BackdropRow {
   url: string;
   position: number;
 }
 
-/**
- * Row returned by the main log-entry join (no backdrops, no is_liked). Every
- * `reviews` column is nullable here because the join is driven by `ratings`,
- * and a rating need not have a review.
- */
 interface EntryBaseRow {
   id: number | null;
   rating_id: number;
@@ -81,7 +68,6 @@ interface EntryBaseRow {
   series_creator: string | null;
 }
 
-/** A comment row joined with author data. */
 export interface CommentRow {
   id: number;
   body: string | null;
@@ -95,7 +81,6 @@ export interface CommentRow {
   avatar_url: string | null;
 }
 
-/** Public-facing comment shape with replies nested one level deep. */
 export interface ReviewComment {
   id: number;
   parent_id: number | null;
@@ -110,7 +95,6 @@ export interface ReviewComment {
   replies: ReviewComment[];
 }
 
-/** Internal shape used for ownership checks on review_comments. */
 interface CommentOwnerRow {
   id: number;
   user_id: number;
@@ -118,39 +102,23 @@ interface CommentOwnerRow {
   parent_id: number | null;
 }
 
-/** Lookup result for review_likes. */
 interface LikeRow {
   user_id: number;
 }
 
-/** Internal ID lookup. */
 interface IdRow {
   id: number;
 }
 
-/** Internal row for rating FK lookups. */
 interface RatingFkRow {
   film_id: number | null;
   series_id: number | null;
 }
 
-/** Which key a log entry is being looked up by. */
 type EntryLookup =
   | { by: 'review'; reviewId: number }
   | { by: 'rating'; ratingId: number };
 
-/**
- * Fetches one log entry with full join data, attached backdrops, and the
- * is_liked flag for the requesting user (false when anonymous).
- *
- * Driven from `ratings` with a LEFT JOIN onto `reviews` so the same projection
- * serves both lookups: by review id, where the review always exists, and by
- * rating id, where it may not.
- *
- * @param lookup - Which key to resolve the entry by.
- * @param requestingUserId - The authenticated user's ID, if any.
- * @returns The log entry detail.
- */
 async function resolveEntryRatingId(lookup: EntryLookup): Promise<number> {
   if (lookup.by === 'rating') return lookup.ratingId;
   const [review] = await query<{ rating_id: number }>(
@@ -219,7 +187,6 @@ async function fetchLogEntry(
     );
   }
 
-  // Backdrops and likes hang off the review, so a rating without one has none.
   const reviewId = entry.id;
   const backdrops =
     reviewId === null
@@ -240,8 +207,6 @@ async function fetchLogEntry(
     is_liked = like !== undefined;
   }
 
-  // Booleans come back as 0/1 from mysql2; cast for the API surface. The
-  // review-only columns fall back to the "no review written" defaults.
   return {
     ...entry,
     body: entry.body ?? '',
@@ -255,12 +220,6 @@ async function fetchLogEntry(
   };
 }
 
-/**
- * Fetches a single review by its own primary key.
- * @param reviewId - The review's primary key.
- * @param requestingUserId - The authenticated user's ID, if any.
- * @returns The log entry detail; `id` is always populated.
- */
 export async function getReviewById(
   reviewId: number,
   requestingUserId: number | undefined,
@@ -268,14 +227,6 @@ export async function getReviewById(
   return fetchLogEntry({ by: 'review', reviewId }, requestingUserId);
 }
 
-/**
- * Fetches the log entry behind a rating, whether or not a review was written.
- * Backs the review screen for a user's own ratings, which open it to show the
- * rating alone.
- * @param ratingId - The rating's primary key.
- * @param requestingUserId - The authenticated user's ID, if any.
- * @returns The log entry detail; `id` is null when no review is attached.
- */
 export async function getEntryByRatingId(
   ratingId: number,
   requestingUserId: number | undefined,
@@ -283,14 +234,6 @@ export async function getEntryByRatingId(
   return fetchLogEntry({ by: 'rating', ratingId }, requestingUserId);
 }
 
-/**
- * Partially updates a review's body, spoiler flag, or liked_title.
- * Syncs title_likes when liked_title changes.
- * @param reviewId - The review's primary key.
- * @param userId - The authenticated user's ID.
- * @param data - Validated update payload.
- * @returns The updated reviewId.
- */
 export async function updateReview(
   reviewId: number,
   userId: number,
@@ -349,11 +292,6 @@ export async function updateReview(
   return { reviewId };
 }
 
-/**
- * Deletes a review. The parent rating row is preserved.
- * @param reviewId - The review's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function deleteReview(reviewId: number, userId: number): Promise<void> {
   const [review] = await query<Review>(
     `SELECT id, user_id FROM reviews WHERE id = ?`,
@@ -369,12 +307,6 @@ export async function deleteReview(reviewId: number, userId: number): Promise<vo
   await execute(`DELETE FROM reviews WHERE id = ?`, [reviewId]);
 }
 
-/**
- * Likes a review. Idempotent — liking twice has no error or side effect.
- * Increments likes_count only when a new row is actually inserted.
- * @param reviewId - The review's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function likeReview(reviewId: number, userId: number): Promise<void> {
   const [review] = await query<IdRow>(
     `SELECT id FROM reviews WHERE id = ?`,
@@ -397,12 +329,6 @@ export async function likeReview(reviewId: number, userId: number): Promise<void
   }
 }
 
-/**
- * Unlikes a review. Decrements likes_count only when a row is actually removed.
- * GREATEST(likes_count - 1, 0) guards against going below zero.
- * @param reviewId - The review's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function unlikeReview(reviewId: number, userId: number): Promise<void> {
   const [review] = await query<IdRow>(
     `SELECT id FROM reviews WHERE id = ?`,
@@ -425,11 +351,6 @@ export async function unlikeReview(reviewId: number, userId: number): Promise<vo
   }
 }
 
-/**
- * Masks a soft-deleted comment: replaces body and user fields with null.
- * @param comment - A raw comment row from the DB.
- * @returns The comment with sensitive fields nulled out if is_deleted is true.
- */
 function maskDeleted(comment: CommentRow): CommentRow {
   if (!comment.is_deleted) return comment;
   return {
@@ -441,19 +362,10 @@ function maskDeleted(comment: CommentRow): CommentRow {
   };
 }
 
-/** Options for getReviewComments. */
 export interface GetCommentsOptions {
   requestingUserId: number | undefined;
 }
 
-/**
- * Returns all comments for a review, with replies nested under their parent.
- * Only one level of nesting (top-level → replies). Soft-deleted rows are
- * included but their body and author fields are masked.
- * @param reviewId - The review's primary key.
- * @param options - Includes the requesting user's id for is_liked flags.
- * @returns Nested array of top-level comments with replies attached.
- */
 export async function getReviewComments(
   reviewId: number,
   options: GetCommentsOptions,
@@ -485,7 +397,6 @@ export async function getReviewComments(
     [reviewId],
   );
 
-  // Resolve is_liked for every comment in one query when authenticated.
   let likedSet = new Set<number>();
   if (options.requestingUserId !== undefined && flat.length > 0) {
     const likes = await queryMany<{ comment_id: number }>(
@@ -532,12 +443,6 @@ export async function getReviewComments(
   return topLevel;
 }
 
-/**
- * Likes a review comment. Idempotent — re-liking has no side effects.
- * Increments likes_count only when a new row is actually inserted.
- * @param commentId - The comment's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function likeComment(commentId: number, userId: number): Promise<void> {
   const [comment] = await query<IdRow>(
     `SELECT id FROM review_comments WHERE id = ? AND is_deleted = 0`,
@@ -560,11 +465,6 @@ export async function likeComment(commentId: number, userId: number): Promise<vo
   }
 }
 
-/**
- * Unlikes a review comment. Decrements likes_count only when a row is removed.
- * @param commentId - The comment's primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function unlikeComment(commentId: number, userId: number): Promise<void> {
   const [comment] = await query<IdRow>(
     `SELECT id FROM review_comments WHERE id = ?`,
@@ -587,14 +487,6 @@ export async function unlikeComment(commentId: number, userId: number): Promise<
   }
 }
 
-/**
- * Creates a top-level comment or reply on a review.
- * Enforces max 1 level of nesting.
- * @param reviewId - The review's primary key.
- * @param userId - The authenticated user's ID.
- * @param data - Validated comment payload.
- * @returns The new commentId.
- */
 export async function createReviewComment(
   reviewId: number,
   userId: number,

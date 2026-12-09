@@ -3,16 +3,14 @@ import { registerUser, loginUser, refreshAccessToken } from '../services/auth.se
 import { registerSchema, loginSchema } from '../validators/auth.validators';
 import { AppError } from '../utils/app-error';
 
-const REFRESH_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const REFRESH_TOKEN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** POST /api/v1/auth/register */
 export async function register(req: Request, res: Response): Promise<void> {
   const body = registerSchema.parse(req.body);
   const result = await registerUser(body);
   res.status(201).json({ data: { userId: result.userId }, message: 'Account created' });
 }
 
-/** POST /api/v1/auth/login */
 export async function login(req: Request, res: Response): Promise<void> {
   const body = loginSchema.parse(req.body);
   const result = await loginUser(body);
@@ -30,7 +28,6 @@ export async function login(req: Request, res: Response): Promise<void> {
   });
 }
 
-/** POST /api/v1/auth/logout */
 export function logout(_req: Request, res: Response): void {
   res.clearCookie('refreshToken', {
     httpOnly: true,
@@ -40,7 +37,6 @@ export function logout(_req: Request, res: Response): void {
   res.status(200).json({ message: 'Logged out' });
 }
 
-/** POST /api/v1/auth/refresh-token */
 export async function refreshToken(req: Request, res: Response): Promise<void> {
   const token = req.cookies['refreshToken'] as string | undefined;
 

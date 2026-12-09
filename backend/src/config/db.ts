@@ -8,10 +8,9 @@ const dbPort = Number(requireEnv('DB_PORT'));
 const dbUser = requireEnv('DB_USER');
 const dbName = requireEnv('DB_NAME');
 
-// On macOS/Linux with MySQL 8.4+, caching_sha2_password over TCP requires
-// SSL which mysql2 doesn't negotiate by default. Connecting via Unix socket
-// bypasses the SSL requirement while keeping the same auth plugin.
 const socketPath = process.env['DB_SOCKET'];
+
+const MYSQL_SESSION_TIME_ZONE = 'Z';
 
 const pool = mysql.createPool({
   ...(socketPath
@@ -23,9 +22,7 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
-  // mysql2 converts DATETIME and TIMESTAMP values with the process's timezone
-  // unless told otherwise, and the MySQL session runs in UTC.
-  timezone: 'Z',
+  timezone: MYSQL_SESSION_TIME_ZONE,
 });
 
 export type Transaction = PoolConnection;
@@ -62,17 +59,6 @@ export async function query<T>(sql: string, params?: SqlParam[], tx?: Transactio
   return rows;
 }
 
-// Prepared statements (execute) never expand a JS array, so `IN (?)` needs the
-// client-side escaping of query(), which turns [1, 2, 3] into (1, 2, 3).
-export async function queryMany<T>(
-  sql: string,
-  params?: SqlParam[],
-  tx?: Transaction,
-): Promise<T[]> {
-  const [rows] = await connectionFor(tx).query<(T & RowDataPacket)[]>(sql, params);
-  return rows;
-}
-
 export async function execute(
   sql: string,
   params?: SqlParam[],
@@ -82,8 +68,17 @@ export async function execute(
   return result;
 }
 
-// Client-side escaping again: `VALUES ?` with [[row1], [row2]] becomes a
-// multi-row VALUES list, and `IN (?)` expands as in queryMany.
+// Prepared statements never expand a JS array, so `IN (?)` and a multi-row
+// `VALUES ?` go through query()'s client-side escaping instead of execute().
+export async function queryMany<T>(
+  sql: string,
+  params?: SqlParam[],
+  tx?: Transaction,
+): Promise<T[]> {
+  const [rows] = await connectionFor(tx).query<(T & RowDataPacket)[]>(sql, params);
+  return rows;
+}
+
 export async function executeMany(
   sql: string,
   params: SqlParam[],

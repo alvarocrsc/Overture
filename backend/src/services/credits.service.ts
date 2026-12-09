@@ -103,9 +103,6 @@ export async function getFilmDirectorName(tmdbId: number): Promise<string | null
   }
 }
 
-// Rows are deduped on role, person and trimmed lowercase character, but the
-// unique key's case- and accent-insensitive collation can still treat two of
-// them as equal, so every insert of these values ends in ON DUPLICATE KEY UPDATE.
 export function toCreditValues(titleId: number, credits: TitleCredits): CreditValues[] {
   return dedupeCreditRows(credits).map((credit) => [
     titleId,
@@ -190,9 +187,6 @@ function toFilmCredits(credits: TmdbCreditsResult): TitleCredits {
   };
 }
 
-// TMDB reports one aggregate crew entry per person with a `jobs` array; each
-// job becomes its own row so the UI can show, say, both Writer and Executive
-// Producer. Show creators only appear in /tv/{id}.created_by.
 function toSeriesCredits(
   credits: TmdbAggregateCreditsResult,
   detail: TmdbSeriesDetail,

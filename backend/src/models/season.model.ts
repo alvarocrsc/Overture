@@ -1,10 +1,3 @@
-/**
- * A cached TMDB season belonging to a series.
- *
- * Season summaries come free with the `/tv/{id}` detail response, so these
- * rows are written eagerly whenever a series is cached. The episodes inside
- * them are cached separately and lazily — see `season-cache.service`.
- */
 export interface Season {
   id: number;
   series_id: number;

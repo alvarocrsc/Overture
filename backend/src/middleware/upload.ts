@@ -1,11 +1,6 @@
 import multer from 'multer';
 import { AppError } from '../utils/app-error';
 
-/**
- * Multer instance configured to store uploads in memory as a Buffer.
- * Files are passed to Cloudinary directly without writing to disk on the
- * server. Restricted to JPEG, PNG and WebP images, max 5MB.
- */
 export const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },

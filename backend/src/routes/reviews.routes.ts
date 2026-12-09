@@ -15,7 +15,6 @@ import { optionalAccessToken, verifyAccessToken } from '../middleware/auth';
 
 const router = Router();
 
-// Declared before '/:id' so the literal segment always wins the match.
 router.get('/by-rating/:ratingId', optionalAccessToken, getEntryByRatingId);
 router.get('/:id', optionalAccessToken, getReviewById);
 router.put('/:id', verifyAccessToken, updateReview);

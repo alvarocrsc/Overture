@@ -9,20 +9,17 @@ import { getTitleTrailer } from './trailer.service';
 import type { TrailerResult } from './trailer.service';
 import { cacheSeasonsFromSeriesPayload } from './season-cache.service';
 import { AppError } from '../utils/app-error';
+import { inLockOrder } from '../utils/lock-order';
 import { createUpstreamCache } from '../utils/upstream-cache';
 import type { Series } from '../models/series.model';
 import type { TmdbSeries, TmdbSeriesDetail, TmdbImage } from '../types/tmdb.types';
 
-/** A Series row enriched with its genre list. Genre IDs are TMDB genre IDs. */
 export interface SeriesWithGenres extends Series {
   genres: Array<{ id: number; name: string }>;
 }
 
-/** Categorised image assets returned by getSeriesImages. */
 export interface SeriesImagesResponse {
-  /** Backdrops with an English title baked in (iso_639_1 = 'en'). */
   titledBackdrops: TmdbImage[];
-  /** Language-neutral clean backdrops (iso_639_1 = null). */
   cleanBackdrops: TmdbImage[];
   posters: TmdbImage[];
   logos: TmdbImage[];
@@ -70,15 +67,12 @@ function seriesRow(series: TmdbSeries | TmdbSeriesDetail): Array<string | number
   ];
 }
 
-// List endpoints carry no season counts, status or runtime, so a NULL never
-// overwrites a value a detail response already cached. Rows go in tmdb_id
-// order so two concurrent batches lock them in the same order.
 export async function upsertSeriesBatch(
   series: ReadonlyArray<TmdbSeries | TmdbSeriesDetail>,
   tx?: Transaction,
 ): Promise<void> {
   if (series.length === 0) return;
-  const rows = [...series].sort((a, b) => a.id - b.id).map(seriesRow);
+  const rows = inLockOrder(series).map(seriesRow);
   await executeMany(
     `INSERT INTO series
        (tmdb_id, title, original_title, overview, poster_path, backdrop_path,
@@ -171,8 +165,6 @@ export async function applySeriesDisplayPrefs<T extends TmdbSeries>(
   });
 }
 
-// A series counts as cached only once a detail import gave it its season
-// count; list endpoints write rows without one.
 export async function getSeriesById(tmdbId: number): Promise<SeriesWithGenres> {
   const [cached] = await query<Series>(
     `SELECT id, tmdb_id, title, original_title, overview, poster_path,
@@ -296,32 +288,25 @@ export function getSeriesCredits(tmdbId: number): Promise<TitleCredits> {
   return getTitleCredits('series', tmdbId);
 }
 
-// ─── Detail enrichment ───────────────────────────────────────────────────────
-
-/** Per-user enrichment fields layered on top of the base series cache. */
 export interface SeriesUserContext {
   is_logged: boolean;
   is_in_watchlist: boolean;
-  /** ID of the watchlist row when is_in_watchlist is true, else null. */
   watchlist_id: number | null;
   is_liked: boolean;
   user_rating: number | null;
   user_log_count: number;
 }
 
-/** Custom display paths the authenticated user has saved for this title. */
 export interface SeriesDisplayPrefs {
   custom_poster_path: string | null;
   custom_backdrop_path: string | null;
 }
 
-/** Full series detail returned by GET /series/:tmdbId. */
 export interface SeriesDetailResponse extends SeriesWithGenres {
   custom_poster_path: string | null;
   custom_backdrop_path: string | null;
   is_logged: boolean;
   is_in_watchlist: boolean;
-  /** ID of the watchlist row when is_in_watchlist is true, else null. */
   watchlist_id: number | null;
   is_liked: boolean;
   user_rating: number | null;
@@ -405,9 +390,6 @@ async function loadSeriesDisplayPrefs(
   };
 }
 
-/**
- * Returns full series detail enriched with per-user context and display prefs.
- */
 export async function getSeriesDetail(
   tmdbId: number,
   userId: number | null,
@@ -424,8 +406,6 @@ export async function getSeriesDetail(
     ...userCtx,
   };
 }
-
-// ─── Rating distribution ─────────────────────────────────────────────────────
 
 export interface SeriesDistributionBin {
   value: number;
@@ -473,8 +453,6 @@ export async function getSeriesRatingDistribution(
         : null,
   };
 }
-
-// ─── Watched by / Want to watch ──────────────────────────────────────────────
 
 export interface SeriesWatchedByRow {
   user_id: number;
@@ -591,8 +569,6 @@ export async function getSeriesWatchlistedBy(
   }));
 }
 
-// ─── My logs ─────────────────────────────────────────────────────────────────
-
 export interface SeriesMyLogRow {
   id: number;
   value: number;
@@ -637,8 +613,6 @@ export async function getSeriesMyLogs(
     created_at: r.created_at,
   }));
 }
-
-// ─── Display prefs ───────────────────────────────────────────────────────────
 
 export async function getSeriesDisplayPrefs(
   tmdbId: number,
@@ -704,15 +678,6 @@ export async function setSeriesDisplayPrefs(
   };
 }
 
-// ─── Likes ───────────────────────────────────────────────────────────────────
-
-/**
- * Hearts a series for the authenticated user. Idempotent — re-liking silently
- * succeeds. Throws 404 if the series does not exist (after the local cache
- * hydration handled by getSeriesById).
- * @param tmdbId - The TMDB series ID.
- * @param userId - Authenticated user ID.
- */
 export async function likeSeries(tmdbId: number, userId: number): Promise<void> {
   const base = await getSeriesById(tmdbId);
   await execute(
@@ -721,12 +686,6 @@ export async function likeSeries(tmdbId: number, userId: number): Promise<void> 
   );
 }
 
-/**
- * Removes a heart on a series for the authenticated user. Idempotent — a
- * missing row is treated as success.
- * @param tmdbId - The TMDB series ID.
- * @param userId - Authenticated user ID.
- */
 export async function unlikeSeries(tmdbId: number, userId: number): Promise<void> {
   const [s] = await query<{ id: number }>(
     `SELECT id FROM series WHERE tmdb_id = ?`,

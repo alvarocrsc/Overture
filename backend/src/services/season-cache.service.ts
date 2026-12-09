@@ -4,16 +4,8 @@ import { tmdbFetch } from '../config/tmdb';
 import { AppError } from '../utils/app-error';
 import type { TmdbEpisode, TmdbSeasonDetail, TmdbSeasonSummary } from '../types/tmdb.types';
 
-/** Episode caches are refreshed once they pass this age, matching films/series. */
 const CACHE_TTL_DAYS = 7;
 
-/**
- * TMDB numbers "Specials" as season 0. They are skipped everywhere in this
- * feature: they do not belong to the numbered run of a show and would distort
- * both the ratings grid and the season carousel.
- *
- * TODO(specials): revisit if users ask to track specials.
- */
 const SPECIALS_SEASON_NUMBER = 0;
 
 export async function cacheSeasonsFromSeriesPayload(
@@ -51,21 +43,6 @@ export async function cacheSeasonsFromSeriesPayload(
   );
 }
 
-/**
- * Ensures one season's full episode list is cached locally, fetching from TMDB
- * only when the episodes are missing or stale. A single TMDB call caches the
- * whole season.
- *
- * Staleness is measured from the episodes' own `cached_at`, not the season
- * row's: the season row is touched every time the parent series is refreshed,
- * so using it would make never-refreshed episodes look permanently fresh.
- *
- * @param localSeriesId - The internal `series.id`.
- * @param tmdbSeriesId - The TMDB series id, for the TMDB call.
- * @param seasonNumber - The season to cache.
- * @returns The internal `seasons.id` for that season.
- * @throws If the season is not present locally (the series must be cached first).
- */
 export async function ensureSeasonEpisodesCached(
   localSeriesId: number,
   tmdbSeriesId: number,
@@ -138,13 +115,6 @@ async function cacheSeasonEpisodes(
   );
 }
 
-/**
- * Resolves the internal `episodes.id` for a (season, episode) pair, caching the
- * season on demand when the episode is not yet known locally. Used when logging
- * an episode the user may have reached without ever opening its season.
- *
- * @throws If the episode does not exist on TMDB even after caching the season.
- */
 export async function resolveEpisodeId(
   localSeriesId: number,
   tmdbSeriesId: number,
@@ -171,10 +141,6 @@ export async function resolveEpisodeId(
   return resolved.id;
 }
 
-/**
- * Resolves the internal `series.id` for a TMDB series id.
- * @throws If the series has not been cached yet.
- */
 export async function resolveLocalSeriesId(tmdbId: number): Promise<number> {
   const [series] = await query<{ id: number }>(
     `SELECT id FROM series WHERE tmdb_id = ? LIMIT 1`,

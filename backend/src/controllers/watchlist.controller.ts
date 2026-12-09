@@ -4,7 +4,6 @@ import * as watchlistService from '../services/watchlist.service';
 import { AppError } from '../utils/app-error';
 import { addToWatchlistSchema } from '../validators/watchlist.validators';
 
-/** GET /api/v1/watchlist */
 export async function getWatchlist(req: Request, res: Response): Promise<void> {
   const userId = requireAuthUserId(req);
 
@@ -21,7 +20,6 @@ export async function getWatchlist(req: Request, res: Response): Promise<void> {
   res.status(200).json(result);
 }
 
-/** POST /api/v1/watchlist */
 export async function addToWatchlist(req: Request, res: Response): Promise<void> {
   const data = addToWatchlistSchema.parse(req.body);
   const userId = requireAuthUserId(req);
@@ -29,14 +27,12 @@ export async function addToWatchlist(req: Request, res: Response): Promise<void>
   res.status(201).json({ data: result, message: 'Added to watchlist' });
 }
 
-/** GET /api/v1/watchlist/membership */
 export async function getWatchlistMembership(req: Request, res: Response): Promise<void> {
   const userId = requireAuthUserId(req);
   const data = await watchlistService.getWatchlistMembership(userId);
   res.status(200).json({ data });
 }
 
-/** DELETE /api/v1/watchlist/:id */
 export async function deleteFromWatchlist(req: Request, res: Response): Promise<void> {
   const watchlistId = Number(req.params['id']);
   if (isNaN(watchlistId)) {

@@ -35,12 +35,6 @@ export interface RefreshResult {
   accessToken: string;
 }
 
-/**
- * Creates a new user account and initialises a default user_preferences row.
- * Throws 409 if the email or username is already taken.
- * @param data - Validated registration input.
- * @returns The newly created user's ID.
- */
 export async function registerUser(data: RegisterInput): Promise<RegisterResult> {
   const [existingEmail] = await query<Pick<User, 'id'>>(
     'SELECT id FROM users WHERE email = ?',
@@ -73,13 +67,6 @@ export async function registerUser(data: RegisterInput): Promise<RegisterResult>
   return { userId };
 }
 
-/**
- * Authenticates a user by email and password.
- * Returns a signed access token, refresh token, and public user data.
- * Always throws 401 with a generic message to prevent credential enumeration.
- * @param data - Validated login input.
- * @returns Access token, refresh token, and public user fields.
- */
 export async function loginUser(data: LoginInput): Promise<LoginResult> {
   const [user] = await query<User>(
     `SELECT id, username, email, password_hash, role, avatar_url, accent_color
@@ -115,15 +102,7 @@ export async function loginUser(data: LoginInput): Promise<LoginResult> {
   };
 }
 
-/**
- * Verifies a refresh token and issues a new access token.
- * jwt.verify throws JsonWebTokenError / TokenExpiredError on invalid tokens;
- * both are caught by the global errorHandler and returned as 401 responses.
- * @param token - The refresh token read from the httpOnly cookie.
- * @returns A new access token.
- */
 export async function refreshAccessToken(token: string): Promise<RefreshResult> {
-  // jwt.verify throws on invalid/expired tokens → caught by global errorHandler
   const decoded = jwt.verify(token, JWT_REFRESH_SECRET) as { userId: number };
 
   const [user] = await query<Pick<User, 'id' | 'username' | 'role'>>(

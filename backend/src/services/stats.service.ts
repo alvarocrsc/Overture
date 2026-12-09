@@ -1,9 +1,5 @@
 import { query } from '../config/db';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export type StatsPeriod = 'month' | 'year' | 'all';
 
 interface OverviewRow {
@@ -110,22 +106,11 @@ export interface StatsResult {
   streak: StreakData;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Resolves the period param string to a valid StatsPeriod, defaulting to 'all'.
- * @param raw - Raw string from req.query.period.
- * @returns A valid StatsPeriod value.
- */
 export function resolvePeriod(raw: string | undefined): StatsPeriod {
   if (raw === 'month' || raw === 'year' || raw === 'all') return raw;
   return 'all';
 }
 
-// Activity dates come from the MySQL session, which runs in UTC, so today and
-// every day step are counted in UTC calendar days too.
 function toUtcDateString(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
@@ -160,17 +145,6 @@ function computeStreak(dates: string[]): StreakData {
   return { current, longest, last_7_days: last7 };
 }
 
-// ---------------------------------------------------------------------------
-// Exported service function
-// ---------------------------------------------------------------------------
-
-/**
- * Returns comprehensive stats for the authenticated user for the given period.
- * All DB queries run in parallel via Promise.all.
- * @param userId - The authenticated user's ID.
- * @param period - The stats period ('month' | 'year' | 'all').
- * @returns A fully-populated StatsResult object.
- */
 export async function getMyStats(
   userId: number,
   period: StatsPeriod,
@@ -188,7 +162,6 @@ export async function getMyStats(
     activityRows,
     percentileRows,
   ] = await Promise.all([
-    // Q1 — Overview counts
     query<OverviewRow>(
       `SELECT
          COUNT(*) AS total_logged,
@@ -204,7 +177,6 @@ export async function getMyStats(
       [userId, period, period],
     ),
 
-    // Q2 — Minutes watched
     query<MinutesRow>(
       `SELECT
          COALESCE(SUM(f.runtime_min), 0) AS film_minutes,
@@ -220,7 +192,6 @@ export async function getMyStats(
       [userId, period, period],
     ),
 
-    // Q3 — Review count
     query<ReviewCountRow>(
       `SELECT COUNT(*) AS review_count
        FROM reviews rev
@@ -229,7 +200,6 @@ export async function getMyStats(
       [userId, period, period],
     ),
 
-    // Q5 — Rating distribution
     query<RatingDistributionRow>(
       `SELECT r.value, COUNT(*) AS count
        FROM ratings r
@@ -241,7 +211,6 @@ export async function getMyStats(
       [userId, period, period],
     ),
 
-    // Q6 — Top genres
     query<GenreRow>(
       `SELECT g.id, g.name, COUNT(*) AS count
        FROM ratings r
@@ -255,7 +224,6 @@ export async function getMyStats(
       [userId, period, period],
     ),
 
-    // Q7 — Top decades
     query<DecadeRow>(
       `SELECT
          CONCAT(FLOOR(YEAR(f.release_date) / 10) * 10, 's') AS decade,
@@ -271,7 +239,6 @@ export async function getMyStats(
       [userId, period, period],
     ),
 
-    // Q8 — Most watched directors
     query<PersonRow>(
       `SELECT
          fc.person_tmdb_id,
@@ -290,7 +257,6 @@ export async function getMyStats(
       [userId, period, period],
     ),
 
-    // Q9 — Most watched actors
     query<PersonRow>(
       `SELECT
          fc.person_tmdb_id,
@@ -309,9 +275,6 @@ export async function getMyStats(
       [userId, period, period],
     ),
 
-    // Q10 — Calendar (always current month, ignores period filter)
-    // DATE_FORMAT forces MySQL to return a plain string so mysql2 never
-    // wraps it in a JS Date object, which would shift the value on toISOString().
     query<CalendarRow>(
       `SELECT
          DATE_FORMAT(DATE(watched_on), '%Y-%m-%d') AS date,
@@ -330,7 +293,6 @@ export async function getMyStats(
       [userId],
     ),
 
-    // Q11 — Activity dates for streak (last 365 days)
     query<ActivityDateRow>(
       `SELECT DATE_FORMAT(DATE(watched_on), '%Y-%m-%d') AS activity_date
        FROM ratings
@@ -342,7 +304,6 @@ export async function getMyStats(
       [userId],
     ),
 
-    // Q12 — Percentile
     query<PercentileRow>(
       `SELECT
          (SELECT COUNT(DISTINCT user_id) FROM ratings) AS total_users,
@@ -362,31 +323,22 @@ export async function getMyStats(
     ),
   ]);
 
-  // -------------------------------------------------------------------------
-  // Post-processing
-  // -------------------------------------------------------------------------
-
-  // Q1 — overview
   const overview = overviewRows[0];
   const totalLogged = overview.total_logged ?? 0;
 
-  // Q2 — minutes
   const minutes = minutesRows[0];
   const filmMinutes = Number(minutes.film_minutes) || 0;
   const seriesMinutes = Number(minutes.series_minutes) || 0;
   const totalMinutes = filmMinutes + seriesMinutes;
 
-  // Q3 — reviews
   const reviewCount = reviewCountRows[0].review_count ?? 0;
 
-  // Q4 — avg per week (computed from overview + optional weeks query)
   let avgPerWeek: number;
   if (period === 'month') {
     avgPerWeek = Math.round((totalLogged / 4.33) * 10) / 10;
   } else if (period === 'year') {
     avgPerWeek = Math.round((totalLogged / 52) * 10) / 10;
   } else {
-    // For 'all', compute weeks from first ever watched_on.
     const [weeksRow] = await query<WeeksActiveRow>(
       `SELECT DATEDIFF(NOW(), MIN(watched_on)) / 7 AS weeks_active
        FROM ratings WHERE user_id = ?`,
@@ -396,13 +348,6 @@ export async function getMyStats(
     avgPerWeek = Math.round((totalLogged / weeksActive) * 10) / 10;
   }
 
-  // Q5 — rating distribution: ten buckets on the canonical 0-10 scale, one per
-  // half star (1 = half a star … 10 = five stars).
-  //
-  // Values are bucketed by range rather than matched exactly. An exact match
-  // silently drops anything that is not one of the ten expected numbers — which
-  // is every rating above five once the scale became canonical, and every
-  // fractional rating a numeric-format user enters.
   const RATING_BUCKET_COUNT = 10;
   const bucketCounts = new Array<number>(RATING_BUCKET_COUNT).fill(0);
   for (const row of distributionRows) {
@@ -419,8 +364,6 @@ export async function getMyStats(
     count,
   }));
 
-  // Q10 — calendar: merge duplicate dates (multiple backdrops per day),
-  // prefer film_backdrop over series_backdrop.
   const calendarMap = new Map<
     string,
     { count: number; highest_rating: number; backdrop_path: string | null }
@@ -436,8 +379,6 @@ export async function getMyStats(
         backdrop_path: backdrop,
       });
     } else {
-      // Sum counts across all (date, backdrop) groups for the same date;
-      // keep the highest rating; prefer film backdrop when available.
       calendarMap.set(dateStr, {
         count: existing.count + row.count,
         highest_rating: Math.max(existing.highest_rating, row.highest_rating),
@@ -449,11 +390,9 @@ export async function getMyStats(
     ([date, val]) => ({ date, ...val }),
   );
 
-  // Q11 — streak
   const activityDates = activityRows.map((r) => r.activity_date);
   const streak = computeStreak(activityDates);
 
-  // Q12 — percentile
   const pRow = percentileRows[0];
   let percentile = 'Top 1%';
   if (pRow && pRow.total_users > 0) {

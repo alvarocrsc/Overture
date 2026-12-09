@@ -11,16 +11,11 @@ export const updateMeSchema = z
     accent_color: z.string().regex(HEX_COLOR, 'Invalid hex color').optional(),
     profile_backdrop_tmdb_id: z.number().int().positive().nullable().optional(),
     profile_backdrop_media_type: z.enum(['film', 'series']).nullable().optional(),
-    // Which scale the user sees ratings in, per media type. Episodes follow
-    // the series setting rather than having one of their own.
     film_rating_format: z.enum(['stars', 'numeric']).optional(),
     series_rating_format: z.enum(['stars', 'numeric']).optional(),
   })
   .strict()
   .superRefine((patch, ctx) => {
-    // The id alone is ambiguous — TMDB numbers films and series separately, so
-    // setting a banner has to say which table the id belongs to. Clearing it
-    // needs no type, and the service nulls the pair together.
     if (
       patch.profile_backdrop_tmdb_id != null &&
       patch.profile_backdrop_media_type == null
@@ -70,11 +65,6 @@ export const updateFavoritesSchema = z
 
 export type UpdateFavoritesInput = z.infer<typeof updateFavoritesSchema>;
 
-/**
- * Query params for the profile banner picker. Coerced from strings because
- * these arrive on the query string, and clamped so the interpolated
- * LIMIT/OFFSET can never carry anything but a bounded integer.
- */
 export const backdropOptionsQuerySchema = z
   .object({
     q: z.string().trim().max(100).optional(),

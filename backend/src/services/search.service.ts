@@ -11,17 +11,12 @@ import type {
   TmdbSeriesDetail,
 } from '../types/tmdb.types';
 
-// ---------------------------------------------------------------------------
-// Exported result shapes
-// ---------------------------------------------------------------------------
-
 export interface FilmResult {
   tmdb_id: number;
   title: string;
   poster_path: string | null;
   release_date: string;
   overview: string;
-  /** Director name, fetched from /movie/{id}/credits. Null if unavailable. */
   director: string | null;
   media_type: 'film';
 }
@@ -32,7 +27,6 @@ export interface SeriesResult {
   poster_path: string | null;
   first_air_date: string;
   overview: string;
-  /** Series creator name, fetched from /tv/{id}.created_by[0]. Null if unavailable. */
   creator: string | null;
   media_type: 'series';
 }
@@ -42,7 +36,6 @@ export interface PersonResult {
   name: string;
   profile_path: string | null;
   known_for_department: string;
-  /** Title of the first known_for item, or null if absent. */
   known_for: string | null;
   media_type: 'person';
 }
@@ -62,7 +55,6 @@ export interface MemberResult {
   username: string;
   name: string | null;
   avatar_url: string | null;
-  /** Present for authenticated requests; true when the viewer already follows this user. */
   is_following?: boolean;
   media_type: 'member';
 }
@@ -75,13 +67,8 @@ export interface RecentSearchRow {
   display_subtitle: string | null;
   thumbnail_url: string | null;
   searched_at: Date;
-  /** Only populated for member-type entries; 1 = following, null = not following. */
   is_following: 1 | null;
 }
-
-// ---------------------------------------------------------------------------
-// Internal types
-// ---------------------------------------------------------------------------
 
 type RecentType = 'film' | 'series' | 'person' | 'list' | 'member';
 
@@ -125,22 +112,11 @@ export type SearchResponse =
   | { data: TypedSearchResult[]; total: number; page: number; limit: number }
   | { data: AllSearchData };
 
-// ---------------------------------------------------------------------------
-// Private helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Encodes a primary + secondary subtitle into a single `display_subtitle`
- * column using a `::` separator. The frontend splits this back into the
- * two pieces on render. If only one piece is available it is stored as-is
- * for backwards compatibility with already-stored rows.
- */
 function packSubtitle(primary: string | null, secondary: string | null): string | null {
   if (primary && secondary) return `${primary}::${secondary}`;
   return primary ?? secondary ?? null;
 }
 
-/** Maps a raw type string to a valid search type, defaulting to 'all'. */
 function resolveSearchType(raw: string | undefined): RecentType | 'all' | 'media' {
   const valid = ['film', 'series', 'person', 'list', 'member', 'all', 'media'] as const;
   if (raw && (valid as readonly string[]).includes(raw)) {
@@ -149,7 +125,6 @@ function resolveSearchType(raw: string | undefined): RecentType | 'all' | 'media
   return 'all';
 }
 
-/** Fetches the creator name for a single TV series. Returns null on any failure. */
 async function fetchCreator(tmdbId: number): Promise<string | null> {
   try {
     const detail = await tmdbFetch<TmdbSeriesDetail & { created_by?: Array<{ name: string }> }>(
@@ -161,11 +136,6 @@ async function fetchCreator(tmdbId: number): Promise<string | null> {
   }
 }
 
-/**
- * Overlays the viewer's saved custom poster paths onto a list of search
- * results keyed by TMDB id. Mutates the array in place. No-op when viewerId
- * is null or the list is empty.
- */
 async function applyFilmPosterOverrides(
   results: Array<{ tmdb_id: number; poster_path: string | null }>,
   viewerId: number | null,
@@ -187,7 +157,6 @@ async function applyFilmPosterOverrides(
   }
 }
 
-/** Same as {@link applyFilmPosterOverrides} but for TV series. */
 async function applySeriesPosterOverrides(
   results: Array<{ tmdb_id: number; poster_path: string | null }>,
   viewerId: number | null,
@@ -220,7 +189,6 @@ async function fetchFilmResults(
     page: String(page),
   });
   const slice = data.results.slice(0, limit);
-  // The upsert lets the user_title_display_prefs JOIN below resolve.
   const [directors] = await Promise.all([
     Promise.all(slice.map((m) => getFilmDirectorName(m.id))),
     upsertFilms(slice),
@@ -249,7 +217,6 @@ async function fetchSeriesResults(
     page: String(page),
   });
   const slice = data.results.slice(0, limit);
-  // The upsert lets the user_title_display_prefs JOIN below resolve.
   const [creators] = await Promise.all([
     Promise.all(slice.map((s) => fetchCreator(s.id))),
     upsertSeriesBatch(slice),
@@ -360,7 +327,6 @@ async function fetchMemberResults(
   return { results, total };
 }
 
-/** Saves or refreshes a single recent_searches row for the user. */
 async function saveRecentSearchEntry(
   userId: number,
   type: RecentType,
@@ -413,7 +379,6 @@ async function runTypedSearch(
   }
 }
 
-/** Fetches films and series in parallel and returns them as a flat interleaved list. */
 async function runMediaSearch(
   q: string,
   limit: number,
@@ -425,7 +390,6 @@ async function runMediaSearch(
     fetchFilmResults(q, perSource, page, viewerId),
     fetchSeriesResults(q, perSource, page, viewerId),
   ]);
-  // Interleave: film, series, film, series … so neither type dominates the top.
   const interleaved: TypedSearchResult[] = [];
   const maxLen = Math.max(filmsRes.results.length, seriesRes.results.length);
   for (let i = 0; i < maxLen; i++) {
@@ -463,21 +427,6 @@ async function runAllSearch(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Exported service functions
-// ---------------------------------------------------------------------------
-
-/**
- * Searches across one or more source types.
- * Validates and trims the query string, resolves the type, and fetches results.
- * Recent searches are NOT saved here — they are recorded only when the user
- * taps a result via {@link recordRecentSearch}.
- * @param rawQ - The raw search query string from the request.
- * @param rawType - The raw type param ('film'|'series'|'person'|'list'|'member'|'all').
- * @param limit - Max results per source (capped at 20).
- * @param page - 1-based page number.
- * @returns Typed or grouped search results.
- */
 export async function search(
   rawQ: string,
   rawType: string | undefined,
@@ -500,25 +449,15 @@ export async function search(
   return runTypedSearch(q, type, clampedLimit, page, viewerId);
 }
 
-/** Input shape for recording a recent search entry. */
 export interface RecordRecentSearchInput {
   type: RecentType;
   resultId: number;
   displayTitle: string;
-  /** Year / department / owner — first half of the packed subtitle. */
   primary: string | null;
-  /** Director / creator / known-for — second half of the packed subtitle. */
   secondary: string | null;
   thumbnailUrl: string | null;
 }
 
-/**
- * Records a recent search when the user taps a result. Inserts a new row
- * or, on duplicate (user_id, type, result_id), refreshes `searched_at` so
- * the entry bubbles to the top of the list.
- * @param userId - The authenticated user's ID.
- * @param input - The search result selected by the user.
- */
 export async function recordRecentSearch(
   userId: number,
   input: RecordRecentSearchInput,
@@ -534,12 +473,6 @@ export async function recordRecentSearch(
   );
 }
 
-/**
- * Returns the 10 most recent search entries for the user, with `is_following`
- * added for member-type entries via a correlated subquery.
- * @param userId - The authenticated user's ID.
- * @returns Recent search rows ordered by most recent first.
- */
 export async function getRecentSearches(userId: number): Promise<RecentSearchRow[]> {
   return query<RecentSearchRow>(
     `SELECT id, type, result_id, display_title, display_subtitle, thumbnail_url, searched_at,
@@ -555,12 +488,6 @@ export async function getRecentSearches(userId: number): Promise<RecentSearchRow
   );
 }
 
-/**
- * Deletes a single recent search entry owned by the user.
- * Throws 404 if not found, 403 if the entry belongs to another user.
- * @param searchId - The recent_searches row primary key.
- * @param userId - The authenticated user's ID.
- */
 export async function deleteRecentSearch(searchId: number, userId: number): Promise<void> {
   const [row] = await query<RecentSearchOwnerRow>(
     `SELECT id, user_id FROM recent_searches WHERE id = ?`,
@@ -571,10 +498,6 @@ export async function deleteRecentSearch(searchId: number, userId: number): Prom
   await execute(`DELETE FROM recent_searches WHERE id = ?`, [searchId]);
 }
 
-/**
- * Clears all recent search history for the user.
- * @param userId - The authenticated user's ID.
- */
 export async function clearRecentSearches(userId: number): Promise<void> {
   await execute(`DELETE FROM recent_searches WHERE user_id = ?`, [userId]);
 }
