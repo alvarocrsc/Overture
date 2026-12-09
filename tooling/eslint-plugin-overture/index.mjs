@@ -19,6 +19,7 @@ export {
   doubleCastRestrictions,
   errorHandlerArityRestrictions,
   errorResponseRestrictions,
+  imageLanguageRestrictions,
   syntaxRestrictions,
   typescriptRules,
   uploadRestrictions,

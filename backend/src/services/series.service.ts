@@ -10,19 +10,14 @@ import type { TrailerResult } from './trailer.service';
 import { cacheSeasonsFromSeriesPayload } from './season-cache.service';
 import { AppError } from '../utils/app-error';
 import { inLockOrder } from '../utils/lock-order';
+import { inTitleLanguages } from '../utils/image-language';
+import type { TitleLanguageImages } from '../utils/image-language';
 import { createUpstreamCache } from '../utils/upstream-cache';
 import type { Series } from '../models/series.model';
-import type { TmdbSeries, TmdbSeriesDetail, TmdbImage } from '../types/tmdb.types';
+import type { TmdbSeries, TmdbSeriesDetail } from '../types/tmdb.types';
 
 export interface SeriesWithGenres extends Series {
   genres: Array<{ id: number; name: string }>;
-}
-
-export interface SeriesImagesResponse {
-  titledBackdrops: TmdbImage[];
-  cleanBackdrops: TmdbImage[];
-  posters: TmdbImage[];
-  logos: TmdbImage[];
 }
 
 type SeriesListName = 'trending' | 'on-the-air';
@@ -274,14 +269,9 @@ export function getSeriesTrailer(tmdbId: number): Promise<TrailerResult | null> 
   return getTitleTrailer('series', tmdbId, importSeries);
 }
 
-export async function getSeriesImages(tmdbId: number): Promise<SeriesImagesResponse> {
-  const images = await tmdbService.getSeriesImages(tmdbId);
-  return {
-    titledBackdrops: images.backdrops.filter((img) => img.iso_639_1 === 'en'),
-    cleanBackdrops: images.backdrops.filter((img) => img.iso_639_1 === null),
-    posters: images.posters,
-    logos: images.logos,
-  };
+export async function getSeriesImages(tmdbId: number): Promise<TitleLanguageImages> {
+  const [title, images] = await Promise.all([getSeriesById(tmdbId), tmdbService.getSeriesImages(tmdbId)]);
+  return inTitleLanguages(images, title.original_language);
 }
 
 export function getSeriesCredits(tmdbId: number): Promise<TitleCredits> {

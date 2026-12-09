@@ -2,9 +2,10 @@ import { query, sqlInteger } from '../config/db';
 import * as tmdbService from './tmdb.service';
 import { upsertFilms } from './films.service';
 import { upsertSeriesBatch } from './series.service';
-import { resolveLogos } from './logo-cache.service';
+import { resolveTitleArt } from './title-art.service';
 import { getTitleImages, titleKey } from './title-images.service';
-import type { TitleMediaType } from './title-images.service';
+import type { TitleMediaType, TitleRef } from './title-images.service';
+import { inLanguages, pickTitleLogo, titleLanguageOrder } from '../utils/image-language';
 import type { TmdbImage, TmdbMovie, TmdbSeries } from '../types/tmdb.types';
 
 export interface BackdropOption {
@@ -15,9 +16,12 @@ export interface BackdropOption {
   rating: number | null;
   logo_path: string | null;
   logo_aspect_ratio: number | null;
+  backdrop_candidates: string[];
 }
 
-type TitleOption = Omit<BackdropOption, 'logo_path' | 'logo_aspect_ratio'>;
+interface TitleOption extends Omit<BackdropOption, 'logo_path' | 'logo_aspect_ratio' | 'backdrop_candidates'> {
+  original_language: string | null;
+}
 
 export interface TitleBackdrop {
   file_path: string;
@@ -50,7 +54,12 @@ interface RatedTitleRow {
   media_type: TitleMediaType;
   title: string;
   backdrop_path: string;
+  original_language: string | null;
   rating: string | number;
+}
+
+interface OriginalLanguageRow {
+  original_language: string | null;
 }
 
 async function getRatedTitles(
@@ -79,26 +88,28 @@ async function getRatedTitles(
   const total = countRow.total;
 
   const rows = await query<RatedTitleRow>(
-    `SELECT tmdb_id, media_type, title, backdrop_path, rating FROM (
-       SELECT f.tmdb_id       AS tmdb_id,
-              'film'          AS media_type,
-              f.title         AS title,
-              f.backdrop_path AS backdrop_path,
-              MAX(r.value)    AS rating
+    `SELECT tmdb_id, media_type, title, backdrop_path, original_language, rating FROM (
+       SELECT f.tmdb_id           AS tmdb_id,
+              'film'              AS media_type,
+              f.title             AS title,
+              f.backdrop_path     AS backdrop_path,
+              f.original_language AS original_language,
+              MAX(r.value)        AS rating
          FROM ratings r
          JOIN films f ON r.film_id = f.id
         WHERE r.user_id = ? AND f.backdrop_path IS NOT NULL
-        GROUP BY f.tmdb_id, f.title, f.backdrop_path
+        GROUP BY f.tmdb_id, f.title, f.backdrop_path, f.original_language
        UNION ALL
-       SELECT s.tmdb_id       AS tmdb_id,
-              'series'        AS media_type,
-              s.title         AS title,
-              s.backdrop_path AS backdrop_path,
-              MAX(r.value)    AS rating
+       SELECT s.tmdb_id           AS tmdb_id,
+              'series'            AS media_type,
+              s.title             AS title,
+              s.backdrop_path     AS backdrop_path,
+              s.original_language AS original_language,
+              MAX(r.value)        AS rating
          FROM ratings r
          JOIN series s ON r.series_id = s.id
         WHERE r.user_id = ? AND s.backdrop_path IS NOT NULL
-        GROUP BY s.tmdb_id, s.title, s.backdrop_path
+        GROUP BY s.tmdb_id, s.title, s.backdrop_path, s.original_language
      ) picks
       ORDER BY rating DESC, title ASC, media_type ASC, tmdb_id ASC
       LIMIT ? OFFSET ?`,
@@ -110,6 +121,7 @@ async function getRatedTitles(
     media_type: row.media_type,
     title: row.title,
     backdrop_path: row.backdrop_path,
+    original_language: row.original_language,
     rating: Number(row.rating),
   }));
 
@@ -123,6 +135,7 @@ function filmToOption(film: TmdbMovie): TitleOption | null {
     media_type: 'film',
     title: film.title,
     backdrop_path: film.backdrop_path,
+    original_language: film.original_language,
     rating: null,
   };
 }
@@ -134,6 +147,7 @@ function seriesToOption(series: TmdbSeries): TitleOption | null {
     media_type: 'series',
     title: series.name,
     backdrop_path: series.backdrop_path,
+    original_language: series.original_language,
     rating: null,
   };
 }
@@ -177,16 +191,20 @@ async function searchTitles(
   };
 }
 
-async function withLogos(page: TitleOptionsPage): Promise<BackdropOptionsPage> {
-  const logos = await resolveLogos(
-    page.data.map((option) => ({ mediaType: option.media_type, tmdbId: option.tmdb_id })),
-  );
-  const data = page.data.map<BackdropOption>((option) => {
-    const logo = logos.get(titleKey({ mediaType: option.media_type, tmdbId: option.tmdb_id }));
+function optionTitle(option: Pick<TitleOption, 'media_type' | 'tmdb_id'>): TitleRef {
+  return { mediaType: option.media_type, tmdbId: option.tmdb_id };
+}
+
+async function withTitleArt(page: TitleOptionsPage): Promise<BackdropOptionsPage> {
+  const art = await resolveTitleArt(page.data.map(optionTitle));
+  const data = page.data.map<BackdropOption>(({ original_language, ...option }) => {
+    const titleArt = art.get(titleKey(optionTitle(option)));
+    const logo = titleArt ? pickTitleLogo(titleArt.logos, titleLanguageOrder(original_language)) : null;
     return {
       ...option,
-      logo_path: logo?.path ?? null,
-      logo_aspect_ratio: logo?.aspectRatio ?? null,
+      logo_path: logo?.file_path ?? null,
+      logo_aspect_ratio: logo?.aspect_ratio ?? null,
+      backdrop_candidates: titleArt?.backdrops ?? [],
     };
   });
   return { ...page, data };
@@ -201,7 +219,7 @@ export async function getBackdropOptions(
     searchQuery.length > 0
       ? await searchTitles(searchQuery, params.page, params.limit)
       : await getRatedTitles(userId, params.page, params.limit);
-  return withLogos(titles);
+  return withTitleArt(titles);
 }
 
 function backdropOrder(a: TmdbImage, b: TmdbImage): number {
@@ -209,12 +227,24 @@ function backdropOrder(a: TmdbImage, b: TmdbImage): number {
   return textRank || b.vote_average - a.vote_average;
 }
 
+async function getOriginalLanguage(mediaType: TitleMediaType, tmdbId: number): Promise<string | null> {
+  const [row] =
+    mediaType === 'film'
+      ? await query<OriginalLanguageRow>('SELECT original_language FROM films WHERE tmdb_id = ?', [tmdbId])
+      : await query<OriginalLanguageRow>('SELECT original_language FROM series WHERE tmdb_id = ?', [tmdbId]);
+  return row?.original_language ?? null;
+}
+
 export async function getTitleBackdrops(
   mediaType: TitleMediaType,
   tmdbId: number,
 ): Promise<TitleBackdrop[]> {
-  const { backdrops } = await getTitleImages(mediaType, tmdbId);
-  return [...backdrops].sort(backdropOrder).map((backdrop) => ({
+  const [{ backdrops }, originalLanguage] = await Promise.all([
+    getTitleImages(mediaType, tmdbId),
+    getOriginalLanguage(mediaType, tmdbId),
+  ]);
+  const titleBackdrops = inLanguages(backdrops, titleLanguageOrder(originalLanguage));
+  return titleBackdrops.sort(backdropOrder).map((backdrop) => ({
     file_path: backdrop.file_path,
     width: backdrop.width,
     height: backdrop.height,

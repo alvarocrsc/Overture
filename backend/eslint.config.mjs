@@ -8,6 +8,7 @@ import overture, {
   commentRules,
   errorHandlerArityRestrictions,
   errorResponseRestrictions,
+  imageLanguageRestrictions,
   syntaxRestrictions,
   typescriptRules,
   uploadRestrictions,
@@ -53,6 +54,7 @@ const backendSyntaxRestrictions = [
   ...errorHandlerArityRestrictions,
   ...utcDateRestrictions,
   ...clientImageSizeRestrictions,
+  ...imageLanguageRestrictions,
 ];
 
 const controllerRestrictions = [

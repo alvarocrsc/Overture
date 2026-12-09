@@ -85,6 +85,21 @@ export const clientImageSizeRestrictions = [
   },
 ];
 
+export const imageLanguageRestrictions = [
+  {
+    selector:
+      "Property[key.name='include_image_language'], Literal[value=/include_image_language/], TemplateElement[value.raw=/include_image_language/]",
+    message:
+      "Request TMDB images in every language: drop include_image_language and filter or pick in code with titleLanguageOrder(), inLanguages() and pickTitleLogo() (backend/src/utils/image-language.ts). A fixed filter hides the title's original-language logos and images.",
+  },
+  {
+    selector:
+      "BinaryExpression[operator=/^[!=]==?$/]:matches([left.property.name='iso_639_1'], [left.name='iso_639_1'])[right.type='Literal'][right.raw!='null'], BinaryExpression[operator=/^[!=]==?$/]:matches([right.property.name='iso_639_1'], [right.name='iso_639_1'])[left.type='Literal'][left.raw!='null']",
+    message:
+      "Never compare iso_639_1 to a fixed language: order and pick images by the title's language order on the server (titleLanguageOrder(), inLanguages(), pickTitleLogo() in backend/src/utils/image-language.ts) and render the result.",
+  },
+];
+
 export const commentRules = {
   'overture/no-jsdoc': 'error',
   'overture/no-banner-comments': 'error',
