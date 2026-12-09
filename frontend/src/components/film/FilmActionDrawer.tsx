@@ -68,9 +68,7 @@ export default function FilmActionDrawer({
   const backdropPath = film.custom_backdrop_path ?? film.backdrop_path;
   const backdropImageUri = backdropUrl(backdropPath, 'w1280');
 
-  const logo =
-    images?.logos.find((l) => l.iso_639_1 === 'en') ?? images?.logos[0];
-  const logoSrc = logo ? logoUrl(logo.file_path, 'w300') : null;
+  const logoSrc = logoUrl(images?.logo?.file_path, 'w300');
 
   return (
     <BottomDrawer

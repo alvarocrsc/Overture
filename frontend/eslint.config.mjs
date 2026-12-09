@@ -9,6 +9,7 @@ import { configs as tseslintConfigs } from 'typescript-eslint';
 import overture, {
   commentRules,
   apiErrorMessageRestrictions,
+  imageLanguageRestrictions,
   syntaxRestrictions,
   typescriptRules,
 } from '../tooling/eslint-plugin-overture/index.mjs';
@@ -101,7 +102,12 @@ export default defineConfig([
       'react-hooks/exhaustive-deps': 'error',
       'react-native/no-inline-styles': 'error',
       'overture/no-await-in-loop': 'error',
-      'no-restricted-syntax': ['error', ...syntaxRestrictions, ...apiErrorMessageRestrictions],
+      'no-restricted-syntax': [
+        'error',
+        ...syntaxRestrictions,
+        ...apiErrorMessageRestrictions,
+        ...imageLanguageRestrictions,
+      ],
       '@typescript-eslint/no-restricted-imports': [
         'error',
         { paths: [...nativeApiRestrictions, axiosRestriction] },

@@ -33,7 +33,7 @@ export interface SeriesImages {
   titledBackdrops: TmdbImage[];
   cleanBackdrops: TmdbImage[];
   posters: TmdbImage[];
-  logos: TmdbImage[];
+  logo: TmdbImage | null;
 }
 
 export interface SeriesDistributionBin {
