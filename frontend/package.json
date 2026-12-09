@@ -9,7 +9,8 @@
     "web": "expo start --web",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "bundle:check": "expo export --platform ios --output-dir dist"
+    "bundle:check": "expo export --platform ios --output-dir dist",
+    "test": "vitest run"
   },
   "dependencies": {
     "@expo-google-fonts/geist": "^0.4.1",
@@ -64,7 +65,9 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-native": "^5.0.0",
     "typescript": "~5.9.2",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   },
   "private": true
 }

@@ -17,6 +17,7 @@ export const MOCK_PROFILE: UserProfile = {
   profile_backdrop_tmdb_id: null,
   profile_backdrop_media_type: null,
   profile_backdrop_path: '/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg',
+  profile_banner: null,
   followers_count: 9,
   following_count: 5,
   films_count: 313,
