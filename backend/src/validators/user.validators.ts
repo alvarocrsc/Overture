@@ -9,25 +9,10 @@ export const updateMeSchema = z
     location: z.string().trim().max(100).nullable().optional(),
     avatar_url: z.string().url().max(500).nullable().optional(),
     accent_color: z.string().regex(HEX_COLOR, 'Invalid hex color').optional(),
-    profile_backdrop_tmdb_id: z.number().int().positive().nullable().optional(),
-    profile_backdrop_media_type: z.enum(['film', 'series']).nullable().optional(),
     film_rating_format: z.enum(['stars', 'numeric']).optional(),
     series_rating_format: z.enum(['stars', 'numeric']).optional(),
   })
-  .strict()
-  .superRefine((patch, ctx) => {
-    if (
-      patch.profile_backdrop_tmdb_id != null &&
-      patch.profile_backdrop_media_type == null
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['profile_backdrop_media_type'],
-        message:
-          'profile_backdrop_media_type is required when setting profile_backdrop_tmdb_id',
-      });
-    }
-  });
+  .strict();
 
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 
@@ -74,3 +59,28 @@ export const backdropOptionsQuerySchema = z
   .strict();
 
 export type BackdropOptionsQuery = z.infer<typeof backdropOptionsQuerySchema>;
+
+export const titleBackdropsParamsSchema = z
+  .object({
+    mediaType: z.enum(['film', 'series']),
+    tmdbId: z.coerce.number().int().positive(),
+  })
+  .strict();
+
+export const profileBannerSchema = z
+  .object({
+    media_type: z.enum(['film', 'series']),
+    tmdb_id: z.number().int().positive(),
+    file_path: z.string().min(1).max(500).startsWith('/'),
+    crop: z
+      .object({
+        x: z.number().min(0).max(1),
+        y: z.number().min(0).max(1),
+        w: z.number().gt(0).max(1),
+        h: z.number().gt(0).max(1),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type ProfileBannerInput = z.infer<typeof profileBannerSchema>;

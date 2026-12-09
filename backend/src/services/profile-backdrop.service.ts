@@ -2,14 +2,29 @@ import { query, sqlInteger } from '../config/db';
 import * as tmdbService from './tmdb.service';
 import { upsertFilms } from './films.service';
 import { upsertSeriesBatch } from './series.service';
-import type { TmdbMovie, TmdbSeries } from '../types/tmdb.types';
+import { resolveLogos } from './logo-cache.service';
+import { getTitleImages, titleKey } from './title-images.service';
+import type { TitleMediaType } from './title-images.service';
+import type { TmdbImage, TmdbMovie, TmdbSeries } from '../types/tmdb.types';
 
 export interface BackdropOption {
   tmdb_id: number;
-  media_type: 'film' | 'series';
+  media_type: TitleMediaType;
   title: string;
   backdrop_path: string;
   rating: number | null;
+  logo_path: string | null;
+  logo_aspect_ratio: number | null;
+}
+
+type TitleOption = Omit<BackdropOption, 'logo_path' | 'logo_aspect_ratio'>;
+
+export interface TitleBackdrop {
+  file_path: string;
+  width: number;
+  height: number;
+  aspect_ratio: number;
+  has_text: boolean;
 }
 
 export interface BackdropOptionsPage {
@@ -26,9 +41,13 @@ export interface GetBackdropOptionsParams {
   limit: number;
 }
 
+interface TitleOptionsPage extends Omit<BackdropOptionsPage, 'data'> {
+  data: TitleOption[];
+}
+
 interface RatedTitleRow {
   tmdb_id: number;
-  media_type: 'film' | 'series';
+  media_type: TitleMediaType;
   title: string;
   backdrop_path: string;
   rating: string | number;
@@ -38,7 +57,7 @@ async function getRatedTitles(
   userId: number,
   page: number,
   limit: number,
-): Promise<BackdropOptionsPage> {
+): Promise<TitleOptionsPage> {
   const offset = (page - 1) * limit;
 
   const [countRow] = await query<{ total: number }>(
@@ -81,12 +100,12 @@ async function getRatedTitles(
         WHERE r.user_id = ? AND s.backdrop_path IS NOT NULL
         GROUP BY s.tmdb_id, s.title, s.backdrop_path
      ) picks
-      ORDER BY rating DESC, title ASC
+      ORDER BY rating DESC, title ASC, media_type ASC, tmdb_id ASC
       LIMIT ? OFFSET ?`,
     [userId, userId, sqlInteger(limit), sqlInteger(offset)],
   );
 
-  const data = rows.map<BackdropOption>((row) => ({
+  const data = rows.map<TitleOption>((row) => ({
     tmdb_id: row.tmdb_id,
     media_type: row.media_type,
     title: row.title,
@@ -97,7 +116,7 @@ async function getRatedTitles(
   return { data, total, page, limit, has_more: offset + data.length < total };
 }
 
-function filmToOption(film: TmdbMovie): BackdropOption | null {
+function filmToOption(film: TmdbMovie): TitleOption | null {
   if (film.backdrop_path === null) return null;
   return {
     tmdb_id: film.id,
@@ -108,7 +127,7 @@ function filmToOption(film: TmdbMovie): BackdropOption | null {
   };
 }
 
-function seriesToOption(series: TmdbSeries): BackdropOption | null {
+function seriesToOption(series: TmdbSeries): TitleOption | null {
   if (series.backdrop_path === null) return null;
   return {
     tmdb_id: series.id,
@@ -123,7 +142,7 @@ async function searchTitles(
   searchQuery: string,
   page: number,
   limit: number,
-): Promise<BackdropOptionsPage> {
+): Promise<TitleOptionsPage> {
   const [films, series] = await Promise.all([
     tmdbService.searchFilms(searchQuery, page),
     tmdbService.searchSeries(searchQuery, page),
@@ -135,12 +154,12 @@ async function searchTitles(
 
   const filmOptions = selectableFilms
     .map(filmToOption)
-    .filter((o): o is BackdropOption => o !== null);
+    .filter((o): o is TitleOption => o !== null);
   const seriesOptions = selectableSeries
     .map(seriesToOption)
-    .filter((o): o is BackdropOption => o !== null);
+    .filter((o): o is TitleOption => o !== null);
 
-  const data: BackdropOption[] = [];
+  const data: TitleOption[] = [];
   const longest = Math.max(filmOptions.length, seriesOptions.length);
   for (let i = 0; i < longest; i++) {
     const film = filmOptions[i];
@@ -158,13 +177,48 @@ async function searchTitles(
   };
 }
 
+async function withLogos(page: TitleOptionsPage): Promise<BackdropOptionsPage> {
+  const logos = await resolveLogos(
+    page.data.map((option) => ({ mediaType: option.media_type, tmdbId: option.tmdb_id })),
+  );
+  const data = page.data.map<BackdropOption>((option) => {
+    const logo = logos.get(titleKey({ mediaType: option.media_type, tmdbId: option.tmdb_id }));
+    return {
+      ...option,
+      logo_path: logo?.path ?? null,
+      logo_aspect_ratio: logo?.aspectRatio ?? null,
+    };
+  });
+  return { ...page, data };
+}
+
 export async function getBackdropOptions(
   userId: number,
   params: GetBackdropOptionsParams,
 ): Promise<BackdropOptionsPage> {
   const searchQuery = params.q?.trim() ?? '';
-  if (searchQuery.length > 0) {
-    return searchTitles(searchQuery, params.page, params.limit);
-  }
-  return getRatedTitles(userId, params.page, params.limit);
+  const titles =
+    searchQuery.length > 0
+      ? await searchTitles(searchQuery, params.page, params.limit)
+      : await getRatedTitles(userId, params.page, params.limit);
+  return withLogos(titles);
+}
+
+function backdropOrder(a: TmdbImage, b: TmdbImage): number {
+  const textRank = Number(a.iso_639_1 !== null) - Number(b.iso_639_1 !== null);
+  return textRank || b.vote_average - a.vote_average;
+}
+
+export async function getTitleBackdrops(
+  mediaType: TitleMediaType,
+  tmdbId: number,
+): Promise<TitleBackdrop[]> {
+  const { backdrops } = await getTitleImages(mediaType, tmdbId);
+  return [...backdrops].sort(backdropOrder).map((backdrop) => ({
+    file_path: backdrop.file_path,
+    width: backdrop.width,
+    height: backdrop.height,
+    aspect_ratio: backdrop.aspect_ratio,
+    has_text: backdrop.iso_639_1 !== null,
+  }));
 }

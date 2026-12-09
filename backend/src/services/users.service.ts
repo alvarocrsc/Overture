@@ -8,13 +8,31 @@ import {
   withTransaction,
 } from '../config/db';
 import cloudinary from '../config/cloudinary';
+import { findTitleBackdrop } from './title-images.service';
 import { AppError } from '../utils/app-error';
+import type { TmdbImage } from '../types/tmdb.types';
 import type {
   UpdateMeInput,
   UpdateFavoritesInput,
+  ProfileBannerInput,
 } from '../validators/user.validators';
 
 export type RatingFormat = 'stars' | 'numeric';
+
+export interface ProfileBanner {
+  media_type: 'film' | 'series';
+  tmdb_id: number;
+  file_path: string;
+  source_width: number;
+  source_height: number;
+  crop: { x: number; y: number; w: number; h: number };
+}
+
+const PROFILE_BANNER_ASPECT = 390 / 350;
+
+const CROP_EDGE_TOLERANCE = 1e-6;
+
+const CROP_ASPECT_TOLERANCE = 0.01;
 
 export interface UserProfilePayload {
   id: number;
@@ -27,6 +45,7 @@ export interface UserProfilePayload {
   profile_backdrop_tmdb_id: number | null;
   profile_backdrop_media_type: 'film' | 'series' | null;
   profile_backdrop_path: string | null;
+  profile_banner: ProfileBanner | null;
   film_rating_format: RatingFormat;
   series_rating_format: RatingFormat;
   followers_count: number;
@@ -71,6 +90,13 @@ interface BaseUserRow {
   profile_backdrop_tmdb_id: number | null;
   profile_backdrop_media_type: 'film' | 'series' | null;
   profile_backdrop_path: string | null;
+  profile_backdrop_file_path: string | null;
+  profile_backdrop_source_width: number | null;
+  profile_backdrop_source_height: number | null;
+  profile_backdrop_crop_x: string | null;
+  profile_backdrop_crop_y: string | null;
+  profile_backdrop_crop_w: string | null;
+  profile_backdrop_crop_h: string | null;
   film_rating_format: RatingFormat;
   series_rating_format: RatingFormat;
 }
@@ -93,6 +119,31 @@ interface FavoriteRow {
 
 function n(v: number | string | null | undefined): number {
   return Number(v ?? 0);
+}
+
+function toProfileBanner(row: BaseUserRow): ProfileBanner | null {
+  if (
+    row.profile_backdrop_file_path === null ||
+    row.profile_backdrop_media_type === null ||
+    row.profile_backdrop_tmdb_id === null ||
+    row.profile_backdrop_source_width === null ||
+    row.profile_backdrop_source_height === null
+  ) {
+    return null;
+  }
+  return {
+    media_type: row.profile_backdrop_media_type,
+    tmdb_id: row.profile_backdrop_tmdb_id,
+    file_path: row.profile_backdrop_file_path,
+    source_width: row.profile_backdrop_source_width,
+    source_height: row.profile_backdrop_source_height,
+    crop: {
+      x: Number(row.profile_backdrop_crop_x),
+      y: Number(row.profile_backdrop_crop_y),
+      w: Number(row.profile_backdrop_crop_w),
+      h: Number(row.profile_backdrop_crop_h),
+    },
+  };
 }
 
 async function ensureUserExists(userId: number): Promise<void> {
@@ -118,7 +169,14 @@ export async function getUserProfile(
        u.accent_color,
        u.profile_backdrop_tmdb_id,
        u.profile_backdrop_media_type,
-       COALESCE(f.backdrop_path, s.backdrop_path) AS profile_backdrop_path,
+       u.profile_backdrop_file_path,
+       u.profile_backdrop_source_width,
+       u.profile_backdrop_source_height,
+       u.profile_backdrop_crop_x,
+       u.profile_backdrop_crop_y,
+       u.profile_backdrop_crop_w,
+       u.profile_backdrop_crop_h,
+       COALESCE(u.profile_backdrop_file_path, f.backdrop_path, s.backdrop_path) AS profile_backdrop_path,
        COALESCE(p.film_rating_format, 'stars')     AS film_rating_format,
        COALESCE(p.series_rating_format, 'numeric') AS series_rating_format
      FROM users u
@@ -196,6 +254,7 @@ export async function getUserProfile(
     profile_backdrop_tmdb_id: base.profile_backdrop_tmdb_id,
     profile_backdrop_media_type: base.profile_backdrop_media_type,
     profile_backdrop_path: base.profile_backdrop_path,
+    profile_banner: toProfileBanner(base),
     film_rating_format: base.film_rating_format,
     series_rating_format: base.series_rating_format,
     followers_count: n(followers?.c),
@@ -220,27 +279,15 @@ export async function updateUserProfile(
   userId: number,
   patch: UpdateMeInput,
 ): Promise<UserProfilePayload> {
-  const assignsBackdropMediaType =
-    patch.profile_backdrop_media_type !== undefined || patch.profile_backdrop_tmdb_id === null;
-  const userColumns = [
-    patch.name,
-    patch.bio,
-    patch.location,
-    patch.avatar_url,
-    patch.accent_color,
-    patch.profile_backdrop_tmdb_id,
-    patch.profile_backdrop_media_type,
-  ];
+  const userColumns = [patch.name, patch.bio, patch.location, patch.avatar_url, patch.accent_color];
   if (userColumns.some((value) => value !== undefined)) {
     await execute(
       `UPDATE users
-          SET name                        = IF(?, ?, name),
-              bio                         = IF(?, ?, bio),
-              location                    = IF(?, ?, location),
-              avatar_url                  = IF(?, ?, avatar_url),
-              accent_color                = IF(?, ?, accent_color),
-              profile_backdrop_tmdb_id    = IF(?, ?, profile_backdrop_tmdb_id),
-              profile_backdrop_media_type = IF(?, ?, profile_backdrop_media_type)
+          SET name         = IF(?, ?, name),
+              bio          = IF(?, ?, bio),
+              location     = IF(?, ?, location),
+              avatar_url   = IF(?, ?, avatar_url),
+              accent_color = IF(?, ?, accent_color)
         WHERE id = ?`,
       [
         ...assignIfSent(patch.name),
@@ -248,9 +295,6 @@ export async function updateUserProfile(
         ...assignIfSent(patch.location),
         ...assignIfSent(patch.avatar_url),
         ...assignIfSent(patch.accent_color),
-        ...assignIfSent(patch.profile_backdrop_tmdb_id),
-        assignsBackdropMediaType,
-        patch.profile_backdrop_media_type ?? null,
         userId,
       ],
     );
@@ -276,6 +320,80 @@ export async function updateUserProfile(
     );
   }
 
+  return getUserProfile(userId, userId);
+}
+
+function assertCropInsideImage({ crop }: ProfileBannerInput): void {
+  if (crop.x + crop.w > 1 + CROP_EDGE_TOLERANCE || crop.y + crop.h > 1 + CROP_EDGE_TOLERANCE) {
+    throw new AppError('The crop must stay inside the image.', 400);
+  }
+}
+
+async function requireTitleBackdrop({ media_type, tmdb_id, file_path }: ProfileBannerInput): Promise<TmdbImage> {
+  const backdrop = await findTitleBackdrop(media_type, tmdb_id, file_path);
+  if (backdrop === null) {
+    throw new AppError("The backdrop must be one of this title's TMDB backdrops.", 400);
+  }
+  return backdrop;
+}
+
+function assertCropFitsBanner({ crop }: ProfileBannerInput, source: TmdbImage): void {
+  const cropAspect = (crop.w * source.width) / (crop.h * source.height);
+  if (Math.abs(cropAspect - PROFILE_BANNER_ASPECT) >= CROP_ASPECT_TOLERANCE) {
+    throw new AppError('The crop must have the 390:350 shape of the profile banner.', 400);
+  }
+}
+
+export async function setProfileBanner(
+  userId: number,
+  banner: ProfileBannerInput,
+): Promise<UserProfilePayload> {
+  assertCropInsideImage(banner);
+  const source = await requireTitleBackdrop(banner);
+  assertCropFitsBanner(banner, source);
+  await execute(
+    `UPDATE users
+        SET profile_backdrop_media_type    = ?,
+            profile_backdrop_tmdb_id       = ?,
+            profile_backdrop_file_path     = ?,
+            profile_backdrop_source_width  = ?,
+            profile_backdrop_source_height = ?,
+            profile_backdrop_crop_x        = ?,
+            profile_backdrop_crop_y        = ?,
+            profile_backdrop_crop_w        = ?,
+            profile_backdrop_crop_h        = ?
+      WHERE id = ?`,
+    [
+      banner.media_type,
+      banner.tmdb_id,
+      source.file_path,
+      source.width,
+      source.height,
+      banner.crop.x,
+      banner.crop.y,
+      banner.crop.w,
+      banner.crop.h,
+      userId,
+    ],
+  );
+  return getUserProfile(userId, userId);
+}
+
+export async function clearProfileBanner(userId: number): Promise<UserProfilePayload> {
+  await execute(
+    `UPDATE users
+        SET profile_backdrop_media_type    = NULL,
+            profile_backdrop_tmdb_id       = NULL,
+            profile_backdrop_file_path     = NULL,
+            profile_backdrop_source_width  = NULL,
+            profile_backdrop_source_height = NULL,
+            profile_backdrop_crop_x        = NULL,
+            profile_backdrop_crop_y        = NULL,
+            profile_backdrop_crop_w        = NULL,
+            profile_backdrop_crop_h        = NULL
+      WHERE id = ?`,
+    [userId],
+  );
   return getUserProfile(userId, userId);
 }
 

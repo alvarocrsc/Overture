@@ -76,6 +76,15 @@ export const utcDateRestrictions = [
   },
 ];
 
+export const clientImageSizeRestrictions = [
+  {
+    selector:
+      'CallExpression[callee.property.name=/^(object|strictObject|looseObject|extend)$/] > ObjectExpression > Property:matches([key.name=/^(source_)?(width|height)$/], [key.value=/^(source_)?(width|height)$/])',
+    message:
+      "Never accept image dimensions in a request schema: drop the field and read width and height from the image's source on the server (getTitleImages for a TMDB file path).",
+  },
+];
+
 export const commentRules = {
   'overture/no-jsdoc': 'error',
   'overture/no-banner-comments': 'error',

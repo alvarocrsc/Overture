@@ -22,6 +22,7 @@ export interface TmdbImage {
   file_path: string;
   width: number;
   height: number;
+  aspect_ratio: number;
   iso_639_1: string | null;
   vote_average: number;
 }

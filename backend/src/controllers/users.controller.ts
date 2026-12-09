@@ -5,6 +5,8 @@ import * as profileBackdropService from '../services/profile-backdrop.service';
 import { AppError } from '../utils/app-error';
 import {
   backdropOptionsQuerySchema,
+  profileBannerSchema,
+  titleBackdropsParamsSchema,
   updateFavoritesSchema,
   updateMeSchema,
 } from '../validators/user.validators';
@@ -74,6 +76,24 @@ export async function getMyBackdropOptions(req: Request, res: Response): Promise
   const params = backdropOptionsQuerySchema.parse(req.query);
   const page = await profileBackdropService.getBackdropOptions(userId, params);
   res.status(200).json(page);
+}
+
+export async function getMyTitleBackdrops(req: Request, res: Response): Promise<void> {
+  const { mediaType, tmdbId } = titleBackdropsParamsSchema.parse(req.params);
+  const data = await profileBackdropService.getTitleBackdrops(mediaType, tmdbId);
+  res.status(200).json({ data });
+}
+
+export async function saveMyProfileBanner(req: Request, res: Response): Promise<void> {
+  const userId = requireAuthUserId(req);
+  const data = await usersService.setProfileBanner(userId, profileBannerSchema.parse(req.body));
+  res.status(200).json({ data });
+}
+
+export async function clearMyProfileBanner(req: Request, res: Response): Promise<void> {
+  const userId = requireAuthUserId(req);
+  const data = await usersService.clearProfileBanner(userId);
+  res.status(200).json({ data });
 }
 
 export async function getUserFavoritesById(req: Request, res: Response): Promise<void> {
