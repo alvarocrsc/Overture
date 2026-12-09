@@ -23,6 +23,7 @@ interface ExpandedItemProps {
   width: number;
   /** Whether this row is the active/visible one — only then plays its trailer. */
   active: boolean;
+  trailerEnabled: boolean;
   /** Whether trailer audio is muted (shared globally across the list). */
   isMuted: boolean;
   onMuteToggle: () => void;
@@ -39,6 +40,7 @@ export function ExpandedItem({
   item,
   width,
   active,
+  trailerEnabled,
   isMuted,
   onMuteToggle,
   onPress,
@@ -48,8 +50,8 @@ export function ExpandedItem({
   const [isReady, setIsReady] = useState(false);
 
   const isFilm = item.mediaType === 'film';
-  // Fetch the trailer key eagerly (not gated by `active`) so it is ready to
-  // play the instant the card becomes the visible one — mirroring the
+  const { data: trailerKey } = useTitleTrailer(item.mediaType, item.tmdbId, trailerEnabled);
+
   // Discover trending carousel. The backdrop stays visible until then.
   const { data: trailerKey } = useTitleTrailer(item.mediaType, item.tmdbId);
 
