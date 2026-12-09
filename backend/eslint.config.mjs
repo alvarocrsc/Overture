@@ -82,6 +82,7 @@ export default defineConfig([
     },
     rules: {
       ...typescriptRules,
+      'overture/no-await-in-loop': 'error',
       'overture/no-dynamic-sql': 'error',
       'overture/sql-limit-integer': 'error',
       'overture/sql-update-assign-if-sent': 'error',

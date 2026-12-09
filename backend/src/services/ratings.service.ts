@@ -1,4 +1,4 @@
-import { query, execute, sqlInteger, assignIfSent } from '../config/db';
+import { query, execute, executeMany, sqlInteger, assignIfSent } from '../config/db';
 import { AppError } from '../utils/app-error';
 import * as filmsService from './films.service';
 import * as seriesService from './series.service';
@@ -168,16 +168,23 @@ export async function createRating(
       );
     }
 
-    // Persist any TMDB backdrops attached to the review as review_media rows.
     const paths = data.review.backdrop_paths ?? [];
-    for (const [i, path] of paths.entries()) {
-      const url = `https://image.tmdb.org/t/p/w1280${path}`;
-      const previewUrl = `https://image.tmdb.org/t/p/w780${path}`;
-      await execute(
+    if (paths.length > 0) {
+      await executeMany(
         `INSERT INTO review_media
            (review_id, media_type, source, source_id, url, preview_url, position)
-         VALUES (?, 'image', 'tmdb', ?, ?, ?, ?)`,
-        [reviewId, path, url, previewUrl, i],
+         VALUES ?`,
+        [
+          paths.map((path, position) => [
+            reviewId,
+            'image',
+            'tmdb',
+            path,
+            `https://image.tmdb.org/t/p/w1280${path}`,
+            `https://image.tmdb.org/t/p/w780${path}`,
+            position,
+          ]),
+        ],
       );
     }
   }

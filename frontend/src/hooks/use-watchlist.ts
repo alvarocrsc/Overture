@@ -60,26 +60,20 @@ export const WATCHLIST_ITEMS_KEY = ['watchlist', 'items'] as const;
 /** Backend clamps `limit` to 100, so page through until every entry is loaded. */
 const WATCHLIST_PAGE_SIZE = 100;
 
-/**
- * Fetches every entry on the current user's watchlist by walking the paginated
- * endpoint until it is exhausted. A watchlist is personal and typically fits in
- * a single page, so this is usually one request — but it stays correct for the
- * rare oversized watchlist, mirroring how a list loads all of its items at once.
- */
+async function fetchWatchlistPage(page: number): Promise<WatchlistPageResponse> {
+  const res = await api.get<WatchlistPageResponse>('/watchlist', {
+    params: { page, limit: WATCHLIST_PAGE_SIZE },
+  });
+  return res.data;
+}
+
 async function fetchAllWatchlistItems(): Promise<WatchlistItemRow[]> {
-  const all: WatchlistItemRow[] = [];
-  let page = 1;
-  let hasMore = true;
-  while (hasMore) {
-    const res = await api.get<WatchlistPageResponse>('/watchlist', {
-      params: { page, limit: WATCHLIST_PAGE_SIZE },
-    });
-    all.push(...res.data.data);
-    const loaded = res.data.page * res.data.limit;
-    hasMore = res.data.data.length > 0 && loaded < res.data.total;
-    page += 1;
-  }
-  return all;
+  const first = await fetchWatchlistPage(1);
+  const pageCount = Math.ceil(first.total / first.limit);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => fetchWatchlistPage(i + 2)),
+  );
+  return [first, ...rest].flatMap((page) => page.data);
 }
 
 /**

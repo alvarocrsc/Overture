@@ -1,4 +1,12 @@
-import { query, queryMany, execute, sqlInteger, assignIfSent } from '../config/db';
+import {
+  query,
+  queryMany,
+  execute,
+  executeMany,
+  sqlInteger,
+  assignIfSent,
+  withTransaction,
+} from '../config/db';
 import cloudinary from '../config/cloudinary';
 import { AppError } from '../utils/app-error';
 import type {
@@ -392,31 +400,46 @@ export async function updateUserFavorites(
   userId: number,
   input: UpdateFavoritesInput,
 ): Promise<UserFavoritePayload[]> {
-  await execute('DELETE FROM user_favorites WHERE user_id = ?', [userId]);
+  const tmdbIdsOf = (mediaType: 'film' | 'series'): number[] =>
+    input.items.filter((item) => item.media_type === mediaType).map((item) => item.tmdb_id);
+  const filmTmdbIds = tmdbIdsOf('film');
+  const seriesTmdbIds = tmdbIdsOf('series');
 
-  for (const item of input.items) {
+  const [films, series] = await Promise.all([
+    filmTmdbIds.length === 0
+      ? []
+      : queryMany<{ id: number; tmdb_id: number }>(
+          'SELECT id, tmdb_id FROM films WHERE tmdb_id IN (?)',
+          [filmTmdbIds],
+        ),
+    seriesTmdbIds.length === 0
+      ? []
+      : queryMany<{ id: number; tmdb_id: number }>(
+          'SELECT id, tmdb_id FROM series WHERE tmdb_id IN (?)',
+          [seriesTmdbIds],
+        ),
+  ]);
+  const filmIds = new Map(films.map((row) => [row.tmdb_id, row.id]));
+  const seriesIds = new Map(series.map((row) => [row.tmdb_id, row.id]));
+
+  const rows = input.items.flatMap((item) => {
     if (item.media_type === 'film') {
-      const [row] = await query<{ id: number }>(
-        'SELECT id FROM films WHERE tmdb_id = ? LIMIT 1',
-        [item.tmdb_id],
-      );
-      if (!row) continue;
-      await execute(
-        'INSERT INTO user_favorites (user_id, film_id, series_id, position) VALUES (?, ?, NULL, ?)',
-        [userId, row.id, item.position],
-      );
-    } else {
-      const [row] = await query<{ id: number }>(
-        'SELECT id FROM series WHERE tmdb_id = ? LIMIT 1',
-        [item.tmdb_id],
-      );
-      if (!row) continue;
-      await execute(
-        'INSERT INTO user_favorites (user_id, film_id, series_id, position) VALUES (?, NULL, ?, ?)',
-        [userId, row.id, item.position],
-      );
+      const filmId = filmIds.get(item.tmdb_id);
+      return filmId === undefined ? [] : [[userId, filmId, null, item.position]];
     }
-  }
+    const seriesId = seriesIds.get(item.tmdb_id);
+    return seriesId === undefined ? [] : [[userId, null, seriesId, item.position]];
+  });
+
+  await withTransaction(async (tx) => {
+    await execute('DELETE FROM user_favorites WHERE user_id = ?', [userId], tx);
+    if (rows.length === 0) return;
+    await executeMany(
+      'INSERT INTO user_favorites (user_id, film_id, series_id, position) VALUES ?',
+      [rows],
+      tx,
+    );
+  });
 
   return getUserFavorites(userId);
 }
