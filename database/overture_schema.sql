@@ -495,7 +495,8 @@ CREATE TABLE `tmdb_logo_cache` (
   `media_type` enum('film','series') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `tmdb_id` int NOT NULL,
   `logo_path` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `checked_at` datetime NOT NULL,
+  `logo_aspect_ratio` decimal(7,4) DEFAULT NULL,
+  `checked_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`media_type`,`tmdb_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
