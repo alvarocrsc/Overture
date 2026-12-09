@@ -6,13 +6,13 @@ import Animated, {
   useAnimatedStyle,
   useAnimatedReaction,
 } from 'react-native-reanimated';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import HomeIcon from '@/src/components/icons/HomeIcon';
 import DiscoverIcon from '@/src/components/icons/DiscoverIcon';
 import LogIcon from '@/src/components/icons/LogIcon';
 import StatsIcon from '@/src/components/icons/StatsIcon';
+import GlassSurface from '@/src/components/shared/GlassSurface';
 import { UserAvatar } from '@/src/components/shared/UserAvatar';
 import { useAuth } from '@/src/context/AuthContext';
 import { Colors, TAB_BAR_HEIGHT, TAB_BAR_BOTTOM_OFFSET } from '@/src/lib/colors';
@@ -106,7 +106,7 @@ export default function TabBarUI({ activeIndex, onPressTab }: TabBarUIProps): Re
       style={[styles.wrapper, { bottom: insets.bottom + TAB_BAR_BOTTOM_OFFSET }]}
       pointerEvents="box-none"
     >
-      <View
+      <GlassSurface
         style={styles.bar}
         onLayout={(e) => {
           const w = e.nativeEvent.layout.width;
@@ -114,8 +114,6 @@ export default function TabBarUI({ activeIndex, onPressTab }: TabBarUIProps): Re
           indicatorX.value = getIndicatorX(activeIndex, w);
         }}
       >
-        <BlurView style={StyleSheet.absoluteFill} intensity={85} tint="dark" />
-        <View style={[StyleSheet.absoluteFill, styles.overlay]} />
         <Animated.View style={[styles.indicator, indicatorStyle]} />
 
         {TAB_NAMES.map((name, index) => {
@@ -137,7 +135,7 @@ export default function TabBarUI({ activeIndex, onPressTab }: TabBarUIProps): Re
             </Pressable>
           );
         })}
-      </View>
+      </GlassSurface>
     </View>
   );
 }
@@ -153,15 +151,8 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     borderRadius: 50,
-    overflow: 'hidden',
-    borderWidth: 0.5,
-    borderColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  overlay: {
-    backgroundColor: 'rgba(0,0,0,0.40)',
-    borderRadius: 50,
   },
   indicator: {
     position: 'absolute',
