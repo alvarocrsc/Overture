@@ -5,6 +5,7 @@ import noUncheckedZipRead from './rules/no-unchecked-zip-read.mjs';
 import sqlImportJobStatusGuard from './rules/sql-import-job-status-guard.mjs';
 import sqlLimitInteger from './rules/sql-limit-integer.mjs';
 import sqlRatingThresholdParam from './rules/sql-rating-threshold-param.mjs';
+import sqlTransactionHandle from './rules/sql-transaction-handle.mjs';
 import sqlUpdateAssignIfSent from './rules/sql-update-assign-if-sent.mjs';
 
 export {
@@ -26,6 +27,7 @@ const plugin = {
     'sql-import-job-status-guard': sqlImportJobStatusGuard,
     'sql-limit-integer': sqlLimitInteger,
     'sql-rating-threshold-param': sqlRatingThresholdParam,
+    'sql-transaction-handle': sqlTransactionHandle,
     'sql-update-assign-if-sent': sqlUpdateAssignIfSent,
   },
 };

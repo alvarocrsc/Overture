@@ -6,6 +6,7 @@ ruleTester.run('no-dynamic-sql', rule, {
     "query('SELECT id FROM films WHERE id = ?', [id]);",
     'query<Film>(`SELECT id\n  FROM films\n WHERE id = ?`, [id]);',
     "queryMany('SELECT id FROM films WHERE id IN (?)', [ids]);",
+    "executeMany('INSERT INTO genres (name, tmdb_genre_id) VALUES ?', [rows], tx);",
     'execute(`UPDATE users SET name = IF(?, ?, name) WHERE id = ?`, params);',
     'db.query(sql, params);',
     'pool.execute(sql, params);',
@@ -24,6 +25,10 @@ ruleTester.run('no-dynamic-sql', rule, {
     {
       code: "execute('UPDATE users SET ' + fields.join(', ') + ' WHERE id = ?', params);",
       errors: [{ messageId: 'dynamicSql', data: { helper: 'execute' } }],
+    },
+    {
+      code: 'executeMany(`INSERT INTO ${table} (id) VALUES ?`, [rows]);',
+      errors: [{ messageId: 'dynamicSql', data: { helper: 'executeMany' } }],
     },
     {
       code: 'queryMany(sql, [ids]);',

@@ -1,77 +1,105 @@
 import { query, execute } from '../config/db';
 import { tmdbFetch } from '../config/tmdb';
-import { youtubeSearch, youtubeVideoDetails } from '../config/youtube';
+import { youtubeSearch, youtubeVideoDurations } from '../config/youtube';
+import { AppError } from '../utils/app-error';
 import type { TmdbVideo } from '../types/tmdb.types';
 
-/** The trailer contract returned to clients — a YouTube video key + label. */
 export interface TrailerResult {
   key: string;
   site: 'YouTube';
   name: string;
 }
 
-type MediaType = 'film' | 'series';
-
-/**
- * Extracts a four-digit year from a release / first-air date for use in the
- * YouTube search fallback query.
- *
- * The `films.release_date` / `series.first_air_date` columns are typed as
- * `string` but mysql2 hydrates DATE columns as JS `Date` objects, so both
- * runtime shapes are handled here.
- *
- * @param value - A 'YYYY-MM-DD' string, a Date, or null.
- * @returns The year as a string, or null when unavailable.
- */
-export function releaseYear(value: string | Date | null): string | null {
-  if (value == null) return null;
-  if (value instanceof Date) return String(value.getFullYear());
-  return value.slice(0, 4);
-}
-
-/** Cached trailer columns as stored on the `films` / `series` rows. */
-interface TrailerCacheRow {
+interface TrailerState {
+  id: number;
+  title: string;
+  release_year: number | null;
   trailer_key: string | null;
-  trailer_source: string | null;
-  trailer_checked_at: string | null;
+  is_fresh: number;
 }
 
-/** The source tier a resolved trailer came from (matches the DB enum, sans 'none'). */
+type TrailerMediaType = 'film' | 'series';
+
 type TrailerSource = 'tmdb_trailer' | 'tmdb_teaser' | 'youtube_search';
 
-// Re-check titles marked 'none' after 30 days, in case TMDB adds a trailer later.
+interface ResolvedTrailer {
+  key: string;
+  source: TrailerSource;
+}
+
+// A title marked 'none' is checked again after this many days, in case TMDB
+// adds a trailer later.
 const RECHECK_NONE_AFTER_DAYS = 30;
 
-/** Trailers typically run 30s–6min; reject search hits outside this range. */
 const MIN_TRAILER_SECONDS = 30;
 const MAX_TRAILER_SECONDS = 360;
 
-async function readTrailerCache(
-  mediaType: MediaType,
-  localId: number,
-): Promise<TrailerCacheRow | undefined> {
+export async function getTitleTrailer(
+  mediaType: TrailerMediaType,
+  tmdbId: number,
+  importTitle: (tmdbId: number) => Promise<unknown>,
+): Promise<TrailerResult | null> {
+  const known = await readTrailerState(mediaType, tmdbId);
+  if (known) return resolveTrailer(mediaType, tmdbId, known);
+
+  await importTitle(tmdbId);
+  const imported = await readTrailerState(mediaType, tmdbId);
+  if (!imported) {
+    throw new AppError('Title cache write failed unexpectedly', 500);
+  }
+  return resolveTrailer(mediaType, tmdbId, imported);
+}
+
+async function readTrailerState(
+  mediaType: TrailerMediaType,
+  tmdbId: number,
+): Promise<TrailerState | undefined> {
   const rows =
     mediaType === 'film'
-      ? await query<TrailerCacheRow>(
-          `SELECT trailer_key, trailer_source, trailer_checked_at
+      ? await query<TrailerState>(
+          `SELECT id, title, YEAR(release_date) AS release_year, trailer_key,
+                  (trailer_checked_at IS NOT NULL
+                   AND (trailer_source <> 'none'
+                        OR trailer_checked_at > NOW() - INTERVAL ? DAY)) AS is_fresh
              FROM films
-            WHERE id = ? LIMIT 1`,
-          [localId],
+            WHERE tmdb_id = ?
+            LIMIT 1`,
+          [RECHECK_NONE_AFTER_DAYS, tmdbId],
         )
-      : await query<TrailerCacheRow>(
-          `SELECT trailer_key, trailer_source, trailer_checked_at
+      : await query<TrailerState>(
+          `SELECT id, title, YEAR(first_air_date) AS release_year, trailer_key,
+                  (trailer_checked_at IS NOT NULL
+                   AND (trailer_source <> 'none'
+                        OR trailer_checked_at > NOW() - INTERVAL ? DAY)) AS is_fresh
              FROM series
-            WHERE id = ? LIMIT 1`,
-          [localId],
+            WHERE tmdb_id = ?
+            LIMIT 1`,
+          [RECHECK_NONE_AFTER_DAYS, tmdbId],
         );
   return rows[0];
 }
 
+async function resolveTrailer(
+  mediaType: TrailerMediaType,
+  tmdbId: number,
+  state: TrailerState,
+): Promise<TrailerResult | null> {
+  if (Number(state.is_fresh) === 1) return toTrailerResult(state.trailer_key, state.title);
+
+  const resolved = await runFallbackChain(mediaType, tmdbId, state.title, state.release_year);
+  await writeTrailerCache(mediaType, state.id, resolved?.key ?? null, resolved?.source ?? 'none');
+  return toTrailerResult(resolved?.key ?? null, state.title);
+}
+
+function toTrailerResult(key: string | null, title: string): TrailerResult | null {
+  return key === null || key === '' ? null : { key, site: 'YouTube', name: title };
+}
+
 async function writeTrailerCache(
-  mediaType: MediaType,
+  mediaType: TrailerMediaType,
   localId: number,
   trailerKey: string | null,
-  trailerSource: string,
+  trailerSource: TrailerSource | 'none',
 ): Promise<void> {
   const params = [trailerKey, trailerSource, localId];
   if (mediaType === 'film') {
@@ -91,106 +119,46 @@ async function writeTrailerCache(
   );
 }
 
-/**
- * Resolves a trailer for a film or series, serving a cached value when fresh
- * and otherwise running the full fallback chain and caching the outcome.
- *
- * The row identified by `localId` must already exist in its table (the
- * film/series services cache it before calling this).
- *
- * @param mediaType - Whether the title is a film or a series.
- * @param localId - The internal `films.id` / `series.id` primary key.
- * @param tmdbId - The TMDB id, used for the TMDB videos lookup.
- * @param title - The title, used for the YouTube search fallback and result name.
- * @param year - The release / first-air year (or null), used to refine the search.
- * @returns The resolved trailer, or null when none could be found.
- */
-export async function resolveTrailer(
-  mediaType: MediaType,
-  localId: number,
+async function runFallbackChain(
+  mediaType: TrailerMediaType,
   tmdbId: number,
   title: string,
-  year: string | null,
-): Promise<TrailerResult | null> {
-  const row = await readTrailerCache(mediaType, localId);
+  year: number | null,
+): Promise<ResolvedTrailer | null> {
+  const videosPath = mediaType === 'film' ? `/movie/${tmdbId}/videos` : `/tv/${tmdbId}/videos`;
+  const videos = await tmdbFetch<{ results: TmdbVideo[] }>(videosPath);
+  const fromTmdb = pickTmdbTrailer(videos.results);
+  if (fromTmdb !== null) return fromTmdb;
 
-  if (row?.trailer_checked_at) {
-    const ageMs = Date.now() - new Date(row.trailer_checked_at).getTime();
-    const ageDays = ageMs / (1000 * 60 * 60 * 24);
-    const isStaleNone =
-      row.trailer_source === 'none' && ageDays > RECHECK_NONE_AFTER_DAYS;
-    if (!isStaleNone) {
-      return row.trailer_key
-        ? { key: row.trailer_key, site: 'YouTube', name: title }
-        : null;
-    }
-  }
-
-  const resolved = await runFallbackChain(mediaType, tmdbId, title, year);
-
-  await writeTrailerCache(mediaType, localId, resolved?.key ?? null, resolved?.source ?? 'none');
-
-  return resolved ? { key: resolved.key, site: 'YouTube', name: title } : null;
+  const key = await searchYoutubeTrailer(title, year);
+  return key === null ? null : { key, source: 'youtube_search' };
 }
 
-/**
- * Runs the trailer fallback chain for a title, most-preferred source first:
- * TMDB official trailer → TMDB any trailer → TMDB teaser → YouTube search.
- *
- * @returns The resolved key + its source tier, or null when nothing qualifies.
- */
-async function runFallbackChain(
-  mediaType: MediaType,
-  tmdbId: number,
-  title: string,
-  year: string | null,
-): Promise<{ key: string; source: TrailerSource } | null> {
-  const videosPath =
-    mediaType === 'film' ? `/movie/${tmdbId}/videos` : `/tv/${tmdbId}/videos`;
-  const videos = await tmdbFetch<{ results: TmdbVideo[] }>(videosPath).catch(
-    () => ({ results: [] as TmdbVideo[] }),
-  );
+function pickTmdbTrailer(videos: TmdbVideo[]): ResolvedTrailer | null {
+  const youtubeVideos = videos.filter((v) => v.site === 'YouTube');
 
-  const youtubeVideos = videos.results.filter((v) => v.site === 'YouTube');
-
-  // Tier 1: official trailer, newest first.
-  const officialTrailer = youtubeVideos
+  const [newestOfficialTrailer] = youtubeVideos
     .filter((v) => v.type === 'Trailer' && v.official)
-    .sort(
-      (a, b) =>
-        new Date(b.published_at).getTime() - new Date(a.published_at).getTime(),
-    )[0];
-  if (officialTrailer) {
-    return { key: officialTrailer.key, source: 'tmdb_trailer' };
-  }
+    .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+  if (newestOfficialTrailer) return { key: newestOfficialTrailer.key, source: 'tmdb_trailer' };
 
-  // Tier 2: any trailer.
   const anyTrailer = youtubeVideos.find((v) => v.type === 'Trailer');
   if (anyTrailer) return { key: anyTrailer.key, source: 'tmdb_trailer' };
 
-  // Tier 3: teaser as a substitute.
   const teaser = youtubeVideos.find((v) => v.type === 'Teaser');
-  if (teaser) return { key: teaser.key, source: 'tmdb_teaser' };
+  return teaser ? { key: teaser.key, source: 'tmdb_teaser' } : null;
+}
 
-  // Tier 4: YouTube search fallback (quota-costly — only reached when TMDB has nothing).
-  const searchQuery = `${title} ${year ?? ''} official trailer`.trim();
-  try {
-    const searchRes = await youtubeSearch(searchQuery);
-    for (const item of searchRes.items) {
-      const details = await youtubeVideoDetails(item.id.videoId);
-      // Skip results outside a trailer's typical length (full episodes, reactions, etc.).
-      if (
-        details &&
-        details.durationSeconds >= MIN_TRAILER_SECONDS &&
-        details.durationSeconds <= MAX_TRAILER_SECONDS
-      ) {
-        return { key: item.id.videoId, source: 'youtube_search' };
-      }
-    }
-  } catch {
-    // YouTube API failure (quota exhausted, network) — fail gracefully to 'none'.
-    // TODO(youtube-quota): add retry-with-backoff / quota-aware handling.
-  }
+async function searchYoutubeTrailer(title: string, year: number | null): Promise<string | null> {
+  const searchQuery =
+    year === null ? `${title} official trailer` : `${title} ${year} official trailer`;
+  const { items } = await youtubeSearch(searchQuery);
+  if (items.length === 0) return null;
 
-  return null;
+  const durations = await youtubeVideoDurations(items.map((item) => item.id.videoId));
+  const trailerLength = items.find((item) => {
+    const seconds = durations.get(item.id.videoId);
+    return seconds !== undefined && seconds >= MIN_TRAILER_SECONDS && seconds <= MAX_TRAILER_SECONDS;
+  });
+  return trailerLength?.id.videoId ?? null;
 }

@@ -85,6 +85,7 @@ export default defineConfig([
       'overture/sql-update-assign-if-sent': 'error',
       'overture/sql-import-job-status-guard': 'error',
       'overture/sql-rating-threshold-param': 'error',
+      'overture/sql-transaction-handle': 'error',
       'overture/express-hide-powered-by': 'error',
       'overture/no-unchecked-zip-read': 'error',
       '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],

@@ -1,7 +1,7 @@
 import { query, sqlInteger } from '../config/db';
 import * as tmdbService from './tmdb.service';
-import { upsertFilm } from './films.service';
-import { upsertSeries } from './series.service';
+import { upsertFilms } from './films.service';
+import { upsertSeriesBatch } from './series.service';
 import type { TmdbMovie, TmdbSeries } from '../types/tmdb.types';
 
 /**
@@ -166,10 +166,7 @@ async function searchTitles(
   // be chosen, so writing it here would buy nothing.
   const selectableFilms = films.results.filter((f) => f.backdrop_path !== null);
   const selectableSeries = series.results.filter((s) => s.backdrop_path !== null);
-  await Promise.all([
-    ...selectableFilms.map((film) => upsertFilm(film)),
-    ...selectableSeries.map((s) => upsertSeries(s)),
-  ]);
+  await Promise.all([upsertFilms(selectableFilms), upsertSeriesBatch(selectableSeries)]);
 
   const filmOptions = selectableFilms
     .map(filmToOption)

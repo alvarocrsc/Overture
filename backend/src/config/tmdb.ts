@@ -1,3 +1,4 @@
+import { createRateLimiter } from '../utils/rate-limiter';
 import { fetchUpstreamJson } from '../utils/upstream-fetch';
 import { requireEnv } from './env';
 
@@ -6,12 +7,13 @@ export const TMDB_API_KEY = requireEnv('TMDB_API_KEY');
 
 const TMDB_TIMEOUT_MS = 10_000;
 
-/**
- * Performs an authenticated GET request to the TMDB API.
- * @param path - The API path (e.g. `/movie/550`), without the base URL.
- * @param params - Optional query parameters to append (excluding api_key).
- * @returns The parsed JSON response typed as T.
- */
+// TMDB answers more than roughly 40 requests per second per IP with 429s. A
+// burst of 10 on top of 30 per second keeps any one-second window at 40.
+const TMDB_REQUESTS_PER_SECOND = 30;
+const TMDB_BURST = 10;
+
+const waitForGlobalTmdbSlot = createRateLimiter(TMDB_REQUESTS_PER_SECOND, TMDB_BURST);
+
 export async function tmdbFetch<T>(
   path: string,
   params: Record<string, string> = {},
@@ -23,6 +25,7 @@ export async function tmdbFetch<T>(
     url.searchParams.set(key, value);
   }
 
+  await waitForGlobalTmdbSlot();
   const body = await fetchUpstreamJson(
     { service: 'TMDB', url, label: path, timeoutMs: TMDB_TIMEOUT_MS },
     'Not found on TMDB.',

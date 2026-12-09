@@ -4,7 +4,7 @@ import fs from 'fs';
 import { query, execute } from '../config/db';
 import { tmdbFetch } from '../config/tmdb';
 import * as tmdbService from './tmdb.service';
-import { upsertFilm } from './films.service';
+import { upsertFilms } from './films.service';
 import type { ImportJob } from '../models/import-job.model';
 import type { TmdbSearchResponse } from '../types/tmdb.types';
 import { AppError } from '../utils/app-error';
@@ -819,7 +819,7 @@ async function tmdbSearch(name: string, year: string | undefined): Promise<numbe
 /**
  * Ensures a local films row exists for a TMDB id (fetching full detail so
  * runtime_min is populated for stats) and returns its local id. Reuses the
- * canonical films.service.upsertFilm so the cache stays consistent.
+ * canonical films.service.upsertFilms so the cache stays consistent.
  */
 async function cacheFilm(tmdbId: number): Promise<number> {
   const [existing] = await query<{ id: number }>(
@@ -830,7 +830,7 @@ async function cacheFilm(tmdbId: number): Promise<number> {
 
   await waitForTmdbSlot();
   const detail = await tmdbService.getFilmById(tmdbId);
-  await upsertFilm(detail);
+  await upsertFilms([detail]);
 
   const [inserted] = await query<{ id: number }>(
     `SELECT id FROM films WHERE tmdb_id = ? LIMIT 1`,

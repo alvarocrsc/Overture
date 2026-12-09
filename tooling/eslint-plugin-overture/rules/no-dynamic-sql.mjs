@@ -5,7 +5,7 @@ const noDynamicSql = {
     type: 'problem',
     docs: {
       description:
-        'Require the SQL passed to query(), queryMany() and execute() to be fixed text.',
+        'Require the SQL passed to query(), queryMany(), execute() and executeMany() to be fixed text.',
     },
     messages: {
       dynamicSql:

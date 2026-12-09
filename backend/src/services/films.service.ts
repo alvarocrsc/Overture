@@ -1,10 +1,16 @@
-import { query, queryMany, execute, sqlInteger } from '../config/db';
+import { query, queryMany, execute, executeMany, sqlInteger, withTransaction } from '../config/db';
+import type { Transaction } from '../config/db';
 import * as tmdbService from './tmdb.service';
-import { tmdbFetch } from '../config/tmdb';
-import { resolveTrailer, releaseYear, type TrailerResult } from './trailer.service';
+import { getFilmDirectorName, getTitleCredits, toCreditValues } from './credits.service';
+import type { TitleCredits } from './credits.service';
+import { upsertGenres } from './genres.service';
+import type { TmdbGenre } from './genres.service';
+import { getTitleTrailer } from './trailer.service';
+import type { TrailerResult } from './trailer.service';
 import { AppError } from '../utils/app-error';
+import { createUpstreamCache } from '../utils/upstream-cache';
 import type { Film } from '../models/film.model';
-import type { TmdbMovie, TmdbImage, TmdbCreditsResult } from '../types/tmdb.types';
+import type { TmdbMovie, TmdbImage } from '../types/tmdb.types';
 
 /** A film row projected for search/discovery responses. */
 export interface FilmSearchResult {
@@ -45,91 +51,91 @@ export interface FilmImagesResponse {
   logos: TmdbImage[];
 }
 
-/** Credits response normalised to a consistent shape for both DB and TMDB sources. */
-export interface FilmCreditsResponse {
-  directors: Array<{
-    person_tmdb_id: number;
-    person_name: string;
-    profile_path: string | null;
-    popularity: number | null;
-  }>;
-  cast: Array<{
-    person_tmdb_id: number;
-    person_name: string;
-    character_name: string | null;
-    cast_order: number | null;
-    profile_path: string | null;
-    popularity: number | null;
-  }>;
-  /**
-   * Full crew list, sorted by department importance and popularity. Each
-   * entry preserves the TMDB job string so the UI can group / label rows
-   * (e.g. Writer, Editor, Producer, Visual Effects Supervisor…).
-   */
-  crew: Array<{
-    person_tmdb_id: number;
-    person_name: string;
-    job: string;
-    department: string;
-    profile_path: string | null;
-    popularity: number | null;
-  }>;
+type FilmListName = 'trending' | 'top-rated' | 'now-playing';
+
+interface FilmListKey {
+  list: FilmListName;
+  page: number;
 }
 
-/**
- * Upserts a single TmdbMovie into the local films table.
- * Uses COALESCE to preserve an already-cached runtime_min when the incoming
- * value is null (list endpoints don't return runtime).
- * @param film - The TMDB movie object to cache.
- */
-export async function upsertFilm(film: TmdbMovie): Promise<void> {
-  // List endpoints (TmdbMovie) don't include tagline; only detail responses do.
-  // Use a runtime check so cached taglines aren't overwritten by NULL when a
-  // film flows through trending/search before its detail is hydrated.
-  const tagline =
-    'tagline' in film && typeof (film as { tagline?: unknown }).tagline === 'string'
-      ? ((film as { tagline: string }).tagline || null)
-      : null;
-  await execute(
+interface FilmListPage {
+  readonly films: readonly TmdbMovie[];
+  readonly directors: readonly (string | null)[];
+  readonly totalPages: number;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+const FILM_LIST_TTL_MS: Record<FilmListName, number> = {
+  trending: HOUR_MS,
+  'top-rated': 24 * HOUR_MS,
+  'now-playing': 6 * HOUR_MS,
+};
+
+const FILM_LIST_CACHE_BYTES = 2 * 1024 * 1024;
+
+const filmListPages = createUpstreamCache<FilmListKey, FilmListPage>({
+  name: 'TMDB film list',
+  maxBytes: FILM_LIST_CACHE_BYTES,
+  keyOf: ({ list, page }) => `${list}:${page}`,
+  ttlMsOf: ({ list }) => FILM_LIST_TTL_MS[list],
+  load: loadFilmListPage,
+});
+
+const filmImports = new Map<number, Promise<FilmWithGenres>>();
+
+function taglineOf(film: TmdbMovie): string | null {
+  return 'tagline' in film && typeof film.tagline === 'string' && film.tagline !== ''
+    ? film.tagline
+    : null;
+}
+
+function filmRow(film: TmdbMovie): Array<string | number | null> {
+  return [
+    film.id,
+    film.title,
+    film.original_title ?? null,
+    film.overview ?? null,
+    taglineOf(film),
+    film.poster_path ?? null,
+    film.backdrop_path ?? null,
+    film.release_date || null,
+    film.runtime ?? null,
+    film.original_language ?? null,
+    film.vote_average ?? null,
+    film.popularity ?? null,
+  ];
+}
+
+// List endpoints carry no runtime or tagline, so a NULL never overwrites a
+// value a detail response already cached. Rows go in tmdb_id order so two
+// concurrent batches lock them in the same order.
+export async function upsertFilms(films: readonly TmdbMovie[], tx?: Transaction): Promise<void> {
+  if (films.length === 0) return;
+  const rows = [...films].sort((a, b) => a.id - b.id).map(filmRow);
+  await executeMany(
     `INSERT INTO films
        (tmdb_id, title, original_title, overview, tagline, poster_path, backdrop_path,
         release_date, runtime_min, original_language, tmdb_rating, tmdb_popularity)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES ?
      ON DUPLICATE KEY UPDATE
-       title            = VALUES(title),
-       original_title   = VALUES(original_title),
-       overview         = VALUES(overview),
-       tagline          = COALESCE(VALUES(tagline), tagline),
-       poster_path      = VALUES(poster_path),
-       backdrop_path    = VALUES(backdrop_path),
-       release_date     = VALUES(release_date),
-       runtime_min      = COALESCE(VALUES(runtime_min), runtime_min),
+       title             = VALUES(title),
+       original_title    = VALUES(original_title),
+       overview          = VALUES(overview),
+       tagline           = COALESCE(VALUES(tagline), tagline),
+       poster_path       = VALUES(poster_path),
+       backdrop_path     = VALUES(backdrop_path),
+       release_date      = VALUES(release_date),
+       runtime_min       = COALESCE(VALUES(runtime_min), runtime_min),
        original_language = VALUES(original_language),
-       tmdb_rating      = VALUES(tmdb_rating),
-       tmdb_popularity  = VALUES(tmdb_popularity),
-       cached_at        = NOW()`,
-    [
-      film.id,
-      film.title,
-      film.original_title ?? null,
-      film.overview ?? null,
-      tagline,
-      film.poster_path ?? null,
-      film.backdrop_path ?? null,
-      film.release_date || null,
-      film.runtime ?? null,
-      film.original_language ?? null,
-      film.vote_average ?? null,
-      film.popularity ?? null,
-    ],
+       tmdb_rating       = VALUES(tmdb_rating),
+       tmdb_popularity   = VALUES(tmdb_popularity),
+       cached_at         = NOW()`,
+    [rows],
+    tx,
   );
 }
 
-/**
- * Loads the genres for a locally cached film, returning them with TMDB genre IDs.
- * @param filmId - The local DB film ID.
- * @returns An array of { id (tmdb_genre_id), name } objects.
- */
 async function loadGenresForFilm(
   filmId: number,
 ): Promise<Array<{ id: number; name: string }>> {
@@ -142,21 +148,11 @@ async function loadGenresForFilm(
   );
 }
 
-/**
- * Overlays the authenticated user's saved custom poster / backdrop overrides
- * onto a list of TmdbMovie results, keyed by TMDB id. Mutates and returns a
- * new array — does not mutate the inputs. No-ops when userId is null or the
- * list is empty.
- * @param films - The TMDB movies to enrich.
- * @param userId - Authenticated user ID, or null.
- * @returns A new array of films with poster_path / backdrop_path overridden
- *          where the user has saved a custom selection.
- */
 export async function applyFilmDisplayPrefs<T extends TmdbMovie>(
-  films: T[],
+  films: readonly T[],
   userId: number | null,
 ): Promise<T[]> {
-  if (userId === null || films.length === 0) return films;
+  if (userId === null || films.length === 0) return [...films];
   const tmdbIds = films.map((f) => f.id);
   const rows = await queryMany<{
     tmdb_id: number;
@@ -169,7 +165,6 @@ export async function applyFilmDisplayPrefs<T extends TmdbMovie>(
      WHERE p.user_id = ? AND f.tmdb_id IN (?)`,
     [userId, tmdbIds],
   );
-  if (rows.length === 0) return films;
   const map = new Map(rows.map((r) => [r.tmdb_id, r]));
   return films.map((f) => {
     const override = map.get(f.id);
@@ -182,8 +177,7 @@ export async function applyFilmDisplayPrefs<T extends TmdbMovie>(
   });
 }
 
-/** Maps a raw TmdbMovie to the slim FilmSearchResult shape. */
-function toSearchResult(film: TmdbMovie, director: string | null = null): FilmSearchResult {
+function toSearchResult(film: TmdbMovie, director: string | null): FilmSearchResult {
   return {
     tmdb_id: film.id,
     title: film.title,
@@ -193,10 +187,6 @@ function toSearchResult(film: TmdbMovie, director: string | null = null): FilmSe
   };
 }
 
-/**
- * Maps a TmdbMovie to a FilmSearchResult enriched with the fields needed by
- * the Discover trending carousel: backdrop, overview, release_date, rating.
- */
 function toTrendingResult(film: TmdbMovie, director: string | null): FilmSearchResult {
   return {
     tmdb_id: film.id,
@@ -210,99 +200,81 @@ function toTrendingResult(film: TmdbMovie, director: string | null): FilmSearchR
   };
 }
 
-/** Looks up the director name for a single film via TMDB credits. */
-async function resolveDirector(tmdbId: number): Promise<string | null> {
-  try {
-    const credits = await tmdbFetch<TmdbCreditsResult>(`/movie/${tmdbId}/credits`);
-    return credits.crew.find((c) => c.job === 'Director')?.name ?? null;
-  } catch {
-    return null;
+async function fetchFilmList(
+  list: FilmListName,
+  page: number,
+): Promise<{ results: TmdbMovie[]; total_pages: number }> {
+  switch (list) {
+    case 'trending':
+      return tmdbService.getTrendingFilms(page);
+    case 'top-rated':
+      return tmdbService.getTopRatedFilms(page);
+    case 'now-playing':
+      return { results: await tmdbService.getNewReleases(), total_pages: 1 };
   }
 }
 
-/**
- * Fetches the trending films for the current week, upserts them into the local
- * films cache, and returns a paginated FilmSearchResult response.
- * @param page - The page number to fetch (1-indexed).
- * @returns A PaginatedFilmsResult.
- */
+function resolveDirectors(films: readonly TmdbMovie[]): Promise<Array<string | null>> {
+  return Promise.all(films.map((film) => getFilmDirectorName(film.id)));
+}
+
+async function loadFilmListPage({ list, page }: FilmListKey): Promise<FilmListPage> {
+  const { results, total_pages } = await fetchFilmList(list, page);
+  const [directors] = await Promise.all([
+    list === 'now-playing' ? [] : resolveDirectors(results),
+    upsertFilms(results),
+  ]);
+  return { films: results, directors, totalPages: total_pages };
+}
+
 export async function getTrendingFilms(
   page: number,
   userId: number | null = null,
 ): Promise<PaginatedFilmsResult> {
-  const { results, total_pages } = await tmdbService.getTrendingFilms(page);
-  for (const film of results) {
-    await upsertFilm(film);
-  }
-  const overridden = await applyFilmDisplayPrefs(results, userId);
-  const directors = await Promise.all(overridden.map((f) => resolveDirector(f.id)));
+  const listPage = await filmListPages({ list: 'trending', page });
+  const films = await applyFilmDisplayPrefs(listPage.films, userId);
   return {
-    data: overridden.map((film, i) => toTrendingResult(film, directors[i] ?? null)),
+    data: films.map((film, i) => toTrendingResult(film, listPage.directors[i] ?? null)),
     page,
-    total_pages,
+    total_pages: listPage.totalPages,
   };
 }
 
-/**
- * Fetches the top-rated films, upserts them into the local films cache,
- * and returns a paginated FilmSearchResult response.
- * @param page - The page number to fetch (1-indexed).
- * @returns A PaginatedFilmsResult.
- */
 export async function getTopRatedFilms(
   page: number,
   userId: number | null = null,
 ): Promise<PaginatedFilmsResult> {
-  const { results, total_pages } = await tmdbService.getTopRatedFilms(page);
-  for (const film of results) {
-    await upsertFilm(film);
-  }
-  const overridden = await applyFilmDisplayPrefs(results, userId);
-  const directors = await Promise.all(overridden.map((f) => resolveDirector(f.id)));
-  return { data: overridden.map((film, i) => toSearchResult(film, directors[i] ?? null)), page, total_pages };
+  const listPage = await filmListPages({ list: 'top-rated', page });
+  const films = await applyFilmDisplayPrefs(listPage.films, userId);
+  return {
+    data: films.map((film, i) => toSearchResult(film, listPage.directors[i] ?? null)),
+    page,
+    total_pages: listPage.totalPages,
+  };
 }
 
-/**
- * Fetches currently playing films, upserts them into the local films cache,
- * and returns the TMDB response directly.
- * @returns An array of TmdbMovie objects.
- */
 export async function getNewReleases(userId: number | null = null): Promise<TmdbMovie[]> {
-  const films = await tmdbService.getNewReleases();
-  for (const film of films) {
-    await upsertFilm(film);
-  }
-  return applyFilmDisplayPrefs(films, userId);
+  const listPage = await filmListPages({ list: 'now-playing', page: 1 });
+  return applyFilmDisplayPrefs(listPage.films, userId);
 }
 
-/**
- * Searches TMDB for films matching the query, upserts results into the local
- * films cache, and returns a paginated FilmSearchResult response.
- * @param searchQuery - The user-provided search term.
- * @param page - The page number to fetch (1-indexed).
- * @returns A PaginatedFilmsResult.
- */
 export async function searchFilms(
   searchQuery: string,
   page: number,
   userId: number | null = null,
 ): Promise<PaginatedFilmsResult> {
   const { results, total_pages } = await tmdbService.searchFilms(searchQuery, page);
-  for (const film of results) {
-    await upsertFilm(film);
-  }
-  const overridden = await applyFilmDisplayPrefs(results, userId);
-  const directors = await Promise.all(overridden.map((f) => resolveDirector(f.id)));
-  return { data: overridden.map((film, i) => toSearchResult(film, directors[i] ?? null)), page, total_pages };
+  const [directors] = await Promise.all([resolveDirectors(results), upsertFilms(results)]);
+  const films = await applyFilmDisplayPrefs(results, userId);
+  return {
+    data: films.map((film, i) => toSearchResult(film, directors[i] ?? null)),
+    page,
+    total_pages,
+  };
 }
 
-/**
- * Returns full details for a film. Serves from the local cache when fresh
- * (< 7 days old); otherwise fetches from TMDB, upserts the film, genres, and
- * credits into the local DB, then returns the enriched result.
- * @param tmdbId - The TMDB movie ID.
- * @returns A FilmWithGenres object.
- */
+// A film counts as cached only once a detail import gave it a runtime and
+// credits; list endpoints write rows without either.
 export async function getFilmById(tmdbId: number): Promise<FilmWithGenres> {
   const [cached] = await query<Film>(
     `SELECT id, tmdb_id, title, original_title, overview, tagline, poster_path,
@@ -320,84 +292,38 @@ export async function getFilmById(tmdbId: number): Promise<FilmWithGenres> {
     const genres = await loadGenresForFilm(cached.id);
     return { ...cached, genres };
   }
+  return importFilm(tmdbId);
+}
 
-  // Stale or missing — fetch full detail + credits from TMDB in parallel.
+function importFilm(tmdbId: number): Promise<FilmWithGenres> {
+  const running = filmImports.get(tmdbId);
+  if (running) return running;
+  const started = runFilmImport(tmdbId).finally(() => {
+    filmImports.delete(tmdbId);
+  });
+  filmImports.set(tmdbId, started);
+  return started;
+}
+
+async function runFilmImport(tmdbId: number): Promise<FilmWithGenres> {
   const [detail, credits] = await Promise.all([
     tmdbService.getFilmById(tmdbId),
-    tmdbService.getFilmCredits(tmdbId),
+    getTitleCredits('film', tmdbId),
   ]);
 
-  // Upsert the film row (runtime is known for detail responses).
-  await upsertFilm(detail);
-
-  const [inserted] = await query<{ id: number }>(
-    `SELECT id FROM films WHERE tmdb_id = ?`,
-    [tmdbId],
-  );
-  if (!inserted) {
-    throw new AppError('Film cache write failed unexpectedly', 500);
-  }
-  const filmId = inserted.id;
-
-  // Upsert genres, then (re-)link film_genres.
-  for (const genre of detail.genres) {
-    await execute(
-      `INSERT INTO genres (name, tmdb_genre_id) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE name = VALUES(name)`,
-      [genre.name, genre.id],
-    );
-  }
-
-  await execute(`DELETE FROM film_genres WHERE film_id = ?`, [filmId]);
-
-  for (const genre of detail.genres) {
-    const [genreRow] = await query<{ id: number }>(
-      `SELECT id FROM genres WHERE tmdb_genre_id = ?`,
-      [genre.id],
-    );
-    if (genreRow) {
-      await execute(
-        `INSERT IGNORE INTO film_genres (film_id, genre_id) VALUES (?, ?)`,
-        [filmId, genreRow.id],
-      );
+  const filmId = await withTransaction(async (tx) => {
+    await upsertFilms([detail], tx);
+    const [row] = await query<{ id: number }>(`SELECT id FROM films WHERE tmdb_id = ?`, [tmdbId], tx);
+    if (!row) {
+      throw new AppError('Film cache write failed unexpectedly', 500);
     }
-  }
-
-  // Cache credits: directors and top-10 cast.
-  await execute(`DELETE FROM film_credits WHERE film_id = ?`, [filmId]);
-
-  const directors = credits.crew.filter((m) => m.job === 'Director');
-  const cast = credits.cast;
-
-  for (const director of directors) {
-    await execute(
-      `INSERT INTO film_credits
-         (film_id, person_tmdb_id, person_name, role, profile_path, popularity)
-       VALUES (?, ?, ?, 'director', ?, ?)`,
-      [filmId, director.id, director.name, director.profile_path ?? null, director.popularity ?? null],
-    );
-  }
-
-  for (const actor of cast) {
-    await execute(
-      `INSERT INTO film_credits
-         (film_id, person_tmdb_id, person_name, role, character_name,
-          profile_path, popularity, cast_order)
-       VALUES (?, ?, ?, 'actor', ?, ?, ?, ?)`,
-      [
-        filmId,
-        actor.id,
-        actor.name,
-        actor.character ?? null,
-        actor.profile_path ?? null,
-        actor.popularity ?? null,
-        actor.order ?? null,
-      ],
-    );
-  }
+    await replaceFilmGenres(row.id, detail.genres, tx);
+    await replaceFilmCredits(row.id, credits, tx);
+    return row.id;
+  });
 
   return {
-    id: inserted.id,
+    id: filmId,
     tmdb_id: detail.id,
     title: detail.title,
     original_title: detail.original_title,
@@ -415,12 +341,41 @@ export async function getFilmById(tmdbId: number): Promise<FilmWithGenres> {
   };
 }
 
-/**
- * Fetches image assets for a film from TMDB and categorises backdrops by
- * language: titled (iso_639_1 = 'en') and clean (iso_639_1 = null).
- * @param tmdbId - The TMDB movie ID.
- * @returns A FilmImagesResponse with categorised image arrays.
- */
+async function replaceFilmGenres(
+  filmId: number,
+  genres: readonly TmdbGenre[],
+  tx: Transaction,
+): Promise<void> {
+  await upsertGenres(genres, tx);
+  await execute(`DELETE FROM film_genres WHERE film_id = ?`, [filmId], tx);
+  if (genres.length === 0) return;
+  await executeMany(
+    `INSERT INTO film_genres (film_id, genre_id)
+     SELECT ?, id FROM genres WHERE tmdb_genre_id IN (?)`,
+    [filmId, genres.map((genre) => genre.id)],
+    tx,
+  );
+}
+
+async function replaceFilmCredits(
+  filmId: number,
+  credits: TitleCredits,
+  tx: Transaction,
+): Promise<void> {
+  await execute(`DELETE FROM film_credits WHERE film_id = ?`, [filmId], tx);
+  const rows = toCreditValues(filmId, credits);
+  if (rows.length === 0) return;
+  await executeMany(
+    `INSERT INTO film_credits
+       (film_id, person_tmdb_id, person_name, role, character_name,
+        profile_path, popularity, cast_order)
+     VALUES ?
+     ON DUPLICATE KEY UPDATE id = id`,
+    [rows],
+    tx,
+  );
+}
+
 export async function getFilmImages(tmdbId: number): Promise<FilmImagesResponse> {
   const images = await tmdbService.getFilmImages(tmdbId);
   return {
@@ -431,123 +386,12 @@ export async function getFilmImages(tmdbId: number): Promise<FilmImagesResponse>
   };
 }
 
-/**
- * Returns credits for a film. Serves from the local film_credits cache when
- * available; otherwise fetches from TMDB, caches directors and top-10 actors,
- * then returns the result.
- * @param tmdbId - The TMDB movie ID.
- * @returns A FilmCreditsResponse with directors and cast arrays.
- */
-export async function getFilmCredits(tmdbId: number): Promise<FilmCreditsResponse> {
-  const [film] = await query<{ id: number }>(
-    `SELECT id FROM films WHERE tmdb_id = ?`,
-    [tmdbId],
-  );
-
-  // Always fetch fresh from TMDB so the full crew (writers, editors, VFX,
-  // sound, production, …) is available — the local film_credits cache only
-  // stores directors and actors today and would drop the rest.
-  const credits = await tmdbService.getFilmCredits(tmdbId);
-  const directorsTmdb = credits.crew.filter((m) => m.job === 'Director');
-  const cast = credits.cast;
-
-  if (film) {
-    // Refresh the cache of director/actor rows so listings that read this
-    // table (carousels, profile) stay up to date.
-    await execute(`DELETE FROM film_credits WHERE film_id = ?`, [film.id]);
-
-    for (const director of directorsTmdb) {
-      await execute(
-        `INSERT INTO film_credits
-           (film_id, person_tmdb_id, person_name, role, profile_path, popularity)
-         VALUES (?, ?, ?, 'director', ?, ?)`,
-        [film.id, director.id, director.name, director.profile_path ?? null, director.popularity ?? null],
-      );
-    }
-
-    for (const actor of cast) {
-      await execute(
-        `INSERT INTO film_credits
-           (film_id, person_tmdb_id, person_name, role, character_name,
-            profile_path, popularity, cast_order)
-         VALUES (?, ?, ?, 'actor', ?, ?, ?, ?)`,
-        [
-          film.id,
-          actor.id,
-          actor.name,
-          actor.character ?? null,
-          actor.profile_path ?? null,
-          actor.popularity ?? null,
-          actor.order ?? null,
-        ],
-      );
-    }
-  }
-
-  // Sort the crew so headline jobs (Director, Writer, Producer, …) bubble
-  // up; within a department we order by popularity so the most recognisable
-  // collaborator appears first.
-  const departmentRank: Record<string, number> = {
-    Directing: 0,
-    Writing: 1,
-    Production: 2,
-    Editing: 3,
-    Camera: 4,
-    Sound: 5,
-    Art: 6,
-    'Visual Effects': 7,
-    'Costume & Make-Up': 8,
-    Lighting: 9,
-    Crew: 10,
-    Actors: 99,
-  };
-  const sortedCrew = [...credits.crew].sort((a, b) => {
-    const ra = departmentRank[a.department] ?? 50;
-    const rb = departmentRank[b.department] ?? 50;
-    if (ra !== rb) return ra - rb;
-    return (b.popularity ?? 0) - (a.popularity ?? 0);
-  });
-
-  return {
-    directors: directorsTmdb.map((m) => ({
-      person_tmdb_id: m.id,
-      person_name: m.name,
-      profile_path: m.profile_path,
-      popularity: m.popularity,
-    })),
-    cast: cast.map((m) => ({
-      person_tmdb_id: m.id,
-      person_name: m.name,
-      character_name: m.character,
-      cast_order: m.order,
-      profile_path: m.profile_path,
-      popularity: m.popularity,
-    })),
-    crew: sortedCrew.map((m) => ({
-      person_tmdb_id: m.id,
-      person_name: m.name,
-      job: m.job,
-      department: m.department,
-      profile_path: m.profile_path,
-      popularity: m.popularity,
-    })),
-  };
+export function getFilmCredits(tmdbId: number): Promise<TitleCredits> {
+  return getTitleCredits('film', tmdbId);
 }
 
-/**
- * Returns the best available trailer for a film, or null when none exists.
- *
- * Delegates to the shared trailer resolver, which runs the full coverage
- * fallback chain (TMDB official → any trailer → teaser → YouTube search) and
- * caches the outcome on the film row. The film is cached locally first so the
- * resolver has a row to read from and write back to.
- *
- * @param tmdbId - The TMDB movie ID.
- * @returns A TrailerResult or null.
- */
-export async function getFilmTrailer(tmdbId: number): Promise<TrailerResult | null> {
-  const film = await getFilmById(tmdbId);
-  return resolveTrailer('film', film.id, tmdbId, film.title, releaseYear(film.release_date));
+export function getFilmTrailer(tmdbId: number): Promise<TrailerResult | null> {
+  return getTitleTrailer('film', tmdbId, importFilm);
 }
 
 // ─── Detail enrichment ───────────────────────────────────────────────────────

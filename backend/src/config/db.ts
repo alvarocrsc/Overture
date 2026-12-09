@@ -1,5 +1,6 @@
 import mysql from 'mysql2/promise';
-import type { ResultSetHeader } from 'mysql2';
+import type { Connection, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { logError } from '../utils/log-error';
 import { requireEnv } from './env';
 
 const dbHost = requireEnv('DB_HOST');
@@ -24,10 +25,8 @@ const pool = mysql.createPool({
   queueLimit: 0,
 });
 
-/**
- * A recursive type that mirrors mysql2's ExecuteValues, allowing the query
- * helper to accept parameterised SQL values without importing mysql2 internals.
- */
+export type Transaction = PoolConnection;
+
 type SqlParam =
   | string
   | number
@@ -52,46 +51,69 @@ export function assignIfSent<T extends SqlParam>(value: T | undefined): [boolean
   return [value !== undefined, value ?? null];
 }
 
-/**
- * Executes a parameterised SQL query against the connection pool.
- * @param sql - The SQL statement with `?` placeholders.
- * @param params - Optional array of values to bind.
- * @returns An array of rows typed as T.
- */
-export async function query<T>(sql: string, params?: SqlParam[]): Promise<T[]> {
-  const [rows] = await pool.execute<(T & mysql.RowDataPacket)[]>(sql, params);
+function connectionFor(tx: Transaction | undefined): Connection {
+  return tx ?? pool;
+}
+
+export async function query<T>(sql: string, params?: SqlParam[], tx?: Transaction): Promise<T[]> {
+  const [rows] = await connectionFor(tx).execute<(T & RowDataPacket)[]>(sql, params);
   return rows;
 }
 
-/**
- * Executes a SELECT that contains an `IN (?)` clause where one of the
- * parameters is an array that must be expanded into a comma-separated list.
- *
- * mysql2's `pool.execute()` uses server-side prepared statements which do
- * NOT expand JavaScript arrays — passing `[1,2,3]` against `IN (?)` either
- * throws or silently matches nothing. `pool.query()` uses client-side
- * escaping which DOES expand arrays into `(1, 2, 3)`. Use this helper for
- * any query whose param list includes an array bound to an `IN (?)`
- * placeholder.
- */
-export async function queryMany<T>(sql: string, params?: SqlParam[]): Promise<T[]> {
-  const [rows] = await pool.query<(T & mysql.RowDataPacket)[]>(sql, params);
+// Prepared statements (execute) never expand a JS array, so `IN (?)` needs the
+// client-side escaping of query(), which turns [1, 2, 3] into (1, 2, 3).
+export async function queryMany<T>(
+  sql: string,
+  params?: SqlParam[],
+  tx?: Transaction,
+): Promise<T[]> {
+  const [rows] = await connectionFor(tx).query<(T & RowDataPacket)[]>(sql, params);
   return rows;
 }
 
-/**
- * Executes a write (INSERT / UPDATE / DELETE) statement and returns the
- * result header, which includes `insertId` and `affectedRows`.
- * @param sql - The SQL statement with `?` placeholders.
- * @param params - Optional array of values to bind.
- * @returns The ResultSetHeader for the executed statement.
- */
 export async function execute(
   sql: string,
   params?: SqlParam[],
+  tx?: Transaction,
 ): Promise<ResultSetHeader> {
-  const [result] = await pool.execute<ResultSetHeader>(sql, params);
+  const [result] = await connectionFor(tx).execute<ResultSetHeader>(sql, params);
   return result;
+}
+
+// Client-side escaping again: `VALUES ?` with [[row1], [row2]] becomes a
+// multi-row VALUES list, and `IN (?)` expands as in queryMany.
+export async function executeMany(
+  sql: string,
+  params: SqlParam[],
+  tx?: Transaction,
+): Promise<ResultSetHeader> {
+  const [result] = await connectionFor(tx).query<ResultSetHeader>(sql, params);
+  return result;
+}
+
+export async function withTransaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+  const tx = await pool.getConnection();
+  let result: T;
+  try {
+    await tx.beginTransaction();
+    result = await work(tx);
+    await tx.commit();
+  } catch (err) {
+    await rollBackOrDestroy(tx);
+    throw err;
+  }
+  tx.release();
+  return result;
+}
+
+async function rollBackOrDestroy(tx: Transaction): Promise<void> {
+  try {
+    await tx.rollback();
+    tx.release();
+  } catch (rollbackErr) {
+    logError('Could not roll back a transaction; closing its connection', rollbackErr);
+    tx.destroy();
+  }
 }
 
 export default pool;

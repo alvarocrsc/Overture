@@ -1,7 +1,8 @@
-import { query, execute } from '../config/db';
+import { query, executeMany } from '../config/db';
+import type { Transaction } from '../config/db';
 import { tmdbFetch } from '../config/tmdb';
 import { AppError } from '../utils/app-error';
-import type { TmdbSeasonDetail, TmdbSeasonSummary } from '../types/tmdb.types';
+import type { TmdbEpisode, TmdbSeasonDetail, TmdbSeasonSummary } from '../types/tmdb.types';
 
 /** Episode caches are refreshed once they pass this age, matching films/series. */
 const CACHE_TTL_DAYS = 7;
@@ -15,48 +16,39 @@ const CACHE_TTL_DAYS = 7;
  */
 const SPECIALS_SEASON_NUMBER = 0;
 
-/**
- * Upserts the `seasons` rows for a series from the series' own TMDB detail
- * response, which already embeds a `seasons` array — so this costs no extra
- * TMDB call. Episodes are NOT touched here; they are cached lazily, one season
- * at a time, by {@link ensureSeasonEpisodesCached}.
- *
- * @param localSeriesId - The internal `series.id`.
- * @param tmdbSeasons - The `seasons` array from the TMDB `/tv/{id}` response.
- */
 export async function cacheSeasonsFromSeriesPayload(
   localSeriesId: number,
-  tmdbSeasons: TmdbSeasonSummary[] | undefined,
+  tmdbSeasons: readonly TmdbSeasonSummary[] | undefined,
+  tx: Transaction,
 ): Promise<void> {
-  if (!tmdbSeasons) return;
-
-  for (const season of tmdbSeasons) {
-    if (season.season_number === SPECIALS_SEASON_NUMBER) continue;
-
-    await execute(
-      `INSERT INTO seasons
-         (series_id, tmdb_season_id, season_number, name, overview, poster_path,
-          air_date, episode_count)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         name          = VALUES(name),
-         overview      = VALUES(overview),
-         poster_path   = VALUES(poster_path),
-         air_date      = VALUES(air_date),
-         episode_count = VALUES(episode_count),
-         cached_at     = NOW()`,
-      [
-        localSeriesId,
-        season.id,
-        season.season_number,
-        season.name || null,
-        season.overview || null,
-        season.poster_path ?? null,
-        season.air_date || null,
-        season.episode_count ?? null,
-      ],
-    );
-  }
+  const rows = (tmdbSeasons ?? [])
+    .filter((season) => season.season_number !== SPECIALS_SEASON_NUMBER)
+    .map((season) => [
+      localSeriesId,
+      season.id,
+      season.season_number,
+      season.name || null,
+      season.overview || null,
+      season.poster_path ?? null,
+      season.air_date || null,
+      season.episode_count ?? null,
+    ]);
+  if (rows.length === 0) return;
+  await executeMany(
+    `INSERT INTO seasons
+       (series_id, tmdb_season_id, season_number, name, overview, poster_path,
+        air_date, episode_count)
+     VALUES ?
+     ON DUPLICATE KEY UPDATE
+       name          = VALUES(name),
+       overview      = VALUES(overview),
+       poster_path   = VALUES(poster_path),
+       air_date      = VALUES(air_date),
+       episode_count = VALUES(episode_count),
+       cached_at     = NOW()`,
+    [rows],
+    tx,
+  );
 }
 
 /**
@@ -104,37 +96,46 @@ export async function ensureSeasonEpisodesCached(
     `/tv/${tmdbSeriesId}/season/${seasonNumber}`,
   );
 
-  for (const episode of tmdbSeason.episodes) {
-    await execute(
-      `INSERT INTO episodes
-         (season_id, series_id, tmdb_episode_id, season_number, episode_number,
-          name, overview, still_path, air_date, runtime_min, tmdb_rating)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         name        = VALUES(name),
-         overview    = VALUES(overview),
-         still_path  = VALUES(still_path),
-         air_date    = VALUES(air_date),
-         runtime_min = VALUES(runtime_min),
-         tmdb_rating = VALUES(tmdb_rating),
-         cached_at   = NOW()`,
-      [
-        seasonId,
-        localSeriesId,
-        episode.id,
-        seasonNumber,
-        episode.episode_number,
-        episode.name || null,
-        episode.overview || null,
-        episode.still_path ?? null,
-        episode.air_date || null,
-        episode.runtime ?? null,
-        episode.vote_average ?? null,
-      ],
-    );
-  }
+  await cacheSeasonEpisodes(seasonId, localSeriesId, seasonNumber, tmdbSeason.episodes);
 
   return { seasonId };
+}
+
+async function cacheSeasonEpisodes(
+  seasonId: number,
+  localSeriesId: number,
+  seasonNumber: number,
+  episodes: readonly TmdbEpisode[],
+): Promise<void> {
+  if (episodes.length === 0) return;
+  const rows = episodes.map((episode) => [
+    seasonId,
+    localSeriesId,
+    episode.id,
+    seasonNumber,
+    episode.episode_number,
+    episode.name || null,
+    episode.overview || null,
+    episode.still_path ?? null,
+    episode.air_date || null,
+    episode.runtime ?? null,
+    episode.vote_average ?? null,
+  ]);
+  await executeMany(
+    `INSERT INTO episodes
+       (season_id, series_id, tmdb_episode_id, season_number, episode_number,
+        name, overview, still_path, air_date, runtime_min, tmdb_rating)
+     VALUES ?
+     ON DUPLICATE KEY UPDATE
+       name        = VALUES(name),
+       overview    = VALUES(overview),
+       still_path  = VALUES(still_path),
+       air_date    = VALUES(air_date),
+       runtime_min = VALUES(runtime_min),
+       tmdb_rating = VALUES(tmdb_rating),
+       cached_at   = NOW()`,
+    [rows],
+  );
 }
 
 /**

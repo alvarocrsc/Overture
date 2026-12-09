@@ -1,13 +1,13 @@
 import { query, queryMany, execute, sqlInteger } from '../config/db';
 import { tmdbFetch } from '../config/tmdb';
 import { AppError } from '../utils/app-error';
-import { upsertFilm } from './films.service';
-import { upsertSeries } from './series.service';
+import { getFilmDirectorName } from './credits.service';
+import { upsertFilms } from './films.service';
+import { upsertSeriesBatch } from './series.service';
 import type {
   TmdbSearchResponse,
   TmdbTvSearchResponse,
   TmdbPersonSearchResponse,
-  TmdbCreditsResult,
   TmdbSeriesDetail,
 } from '../types/tmdb.types';
 
@@ -149,17 +149,6 @@ function resolveSearchType(raw: string | undefined): RecentType | 'all' | 'media
   return 'all';
 }
 
-/** Fetches the director name for a single movie. Returns null on any failure. */
-async function fetchDirector(tmdbId: number): Promise<string | null> {
-  try {
-    const credits = await tmdbFetch<TmdbCreditsResult>(`/movie/${tmdbId}/credits`);
-    const director = credits.crew.find((c) => c.job === 'Director');
-    return director?.name ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /** Fetches the creator name for a single TV series. Returns null on any failure. */
 async function fetchCreator(tmdbId: number): Promise<string | null> {
   try {
@@ -231,9 +220,11 @@ async function fetchFilmResults(
     page: String(page),
   });
   const slice = data.results.slice(0, limit);
-  const directors = await Promise.all(slice.map((m) => fetchDirector(m.id)));
-  // Upsert into local cache so user_title_display_prefs JOINs resolve.
-  await Promise.all(slice.map((m) => upsertFilm(m)));
+  // The upsert lets the user_title_display_prefs JOIN below resolve.
+  const [directors] = await Promise.all([
+    Promise.all(slice.map((m) => getFilmDirectorName(m.id))),
+    upsertFilms(slice),
+  ]);
   const results = slice.map((m, i) => ({
     tmdb_id: m.id,
     title: m.title,
@@ -258,9 +249,11 @@ async function fetchSeriesResults(
     page: String(page),
   });
   const slice = data.results.slice(0, limit);
-  const creators = await Promise.all(slice.map((s) => fetchCreator(s.id)));
-  // Upsert into local cache so user_title_display_prefs JOINs resolve.
-  await Promise.all(slice.map((s) => upsertSeries(s)));
+  // The upsert lets the user_title_display_prefs JOIN below resolve.
+  const [creators] = await Promise.all([
+    Promise.all(slice.map((s) => fetchCreator(s.id))),
+    upsertSeriesBatch(slice),
+  ]);
   const results = slice.map((s, i) => ({
     tmdb_id: s.id,
     title: s.name,
