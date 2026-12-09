@@ -10,7 +10,6 @@ interface RecentSearchRow {
   display_title: string | null;
   display_subtitle: string | null;
   thumbnail_url: string | null;
-  /** Only set for member-type entries; 1 = following, null = not following. */
   is_following: 1 | null;
 }
 
@@ -19,23 +18,16 @@ interface RecentSearchesResponse {
 }
 
 interface RecentEntry {
-  /** Database row id used by the delete endpoint. */
   rowId: number;
   result: SearchResult;
 }
 
-/** Extracts the leading 4-digit year from a stored date subtitle. */
 function toYear(value: string | null): string | null {
   if (!value) return null;
   const match = value.match(/^(\d{4})/);
   return match ? (match[1] ?? null) : null;
 }
 
-/**
- * Splits a packed `display_subtitle` ("primary::secondary") into its two
- * pieces. Falls back to `[value, null]` for legacy rows stored without a
- * separator.
- */
 function splitSubtitle(value: string | null): [string | null, string | null] {
   if (!value) return [null, null];
   const idx = value.indexOf('::');
@@ -115,10 +107,6 @@ function mapRecent(row: RecentSearchRow): RecentEntry {
   }
 }
 
-/**
- * Fetches the current user's recent searches and exposes mutations
- * to remove a single entry or clear them all. Cached for 1 minute.
- */
 const RECENT_SEARCHES_KEY = ['recent-searches'] as const;
 
 interface RecentSearches {
@@ -192,7 +180,6 @@ function resolveThumb(path: string | null): string | null {
   return posterUrl(path, 'w185');
 }
 
-/** Converts a tapped SearchResult into the POST /search/recent payload. */
 function toRecordPayload(r: SearchResult): RecordPayload {
   switch (r.type) {
     case 'film':

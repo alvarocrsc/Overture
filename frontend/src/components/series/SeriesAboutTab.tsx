@@ -43,32 +43,19 @@ export default function SeriesAboutTab({
   const creditsQ = useSeriesCredits(tmdbId);
   const watchedByQ = useSeriesWatchedBy(tmdbId);
   const wantToWatchQ = useSeriesWantToWatch(tmdbId);
-  // Same query key the series screen already uses, so this is served from cache
-  // rather than costing a second request.
   const imagesQ = useSeriesImages(tmdbId);
 
   const [overviewExpanded, setOverviewExpanded] = useState<boolean>(false);
 
-  // `source` is lifted here rather than owned by the ratings section: the switch
-  // lives in that section visually, but the seasons carousel reads from it too,
-  // so both stay in sync off a single piece of state.
   const [source, setSource] = useState<RatingSource>(user ? 'user' : 'app');
   const [expandedSeason, setExpandedSeason] = useState<number | null>(null);
 
-  /**
-   * Opens the shared rating flow for one episode. Episodes go through the same
-   * two screens as films and whole series — rating, then review — with the
-   * season and episode carried along so the details screen knows to log an
-   * episode rather than the series itself.
-   */
   const openEpisodeLog = (
     seasonNumber: number,
     episodeNumber: number,
     episodeName: string | null,
     stillPath: string | null,
   ): void => {
-    // The episode's own still leads, since it is the image most likely to be
-    // wanted for that review, followed by the series' backdrops.
     const seriesBackdrops = [
       ...(imagesQ.data?.cleanBackdrops ?? []),
       ...(imagesQ.data?.titledBackdrops ?? []),
@@ -115,8 +102,6 @@ export default function SeriesAboutTab({
     seasonNumber: number,
     episode: EpisodeListRow,
   ): void => {
-    // TODO(episode-detail): navigate to the episode detail screen once designed.
-    // Until it exists, tapping a row opens the same log flow as its button.
     handleEpisodeLogPress(seasonNumber, episode);
   };
 

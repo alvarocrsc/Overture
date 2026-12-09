@@ -25,11 +25,6 @@ import { PostersGrid } from '@/src/components/lists/PostersGrid';
 import { ExpandedList } from '@/src/components/lists/ExpandedList';
 import type { ListViewMode, NormalizedListItem } from '@/src/types/lists.types';
 
-/**
- * List detail screen (`/list/[id]`). Renders a list's header, filter bar and
- * its items in either a posters grid or an expanded trailer feed, toggled by
- * the user and seeded from the list's saved `view_mode`.
- */
 export default function ListDetailScreen(): React.JSX.Element {
   const params = useLocalSearchParams<{ id: string }>();
   const listIdNum = Number(params.id);
@@ -41,7 +36,6 @@ export default function ListDetailScreen(): React.JSX.Element {
 
   const [viewMode, setViewMode] = useState<ListViewMode>('posters');
 
-  // Seed the view mode from the list's saved preference once it loads.
   useEffect(() => {
     if (listQ.data) setViewMode(listQ.data.view_mode);
   }, [listQ.data]);
@@ -71,11 +65,8 @@ export default function ListDetailScreen(): React.JSX.Element {
           list={list}
           items={items}
           onLikePress={() => toggleLike(list.is_liked === 1)}
-          // TODO(list-comments): open the list comments screen when it ships.
           onCommentPress={() => undefined}
-          // TODO(list-share): wire up native share when implemented.
           onSharePress={() => undefined}
-          // TODO(list-owner): navigate to the owner's profile when available.
           onOwnerPress={() => undefined}
         />
         <ListFilters

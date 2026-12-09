@@ -3,27 +3,15 @@ import { StyleSheet } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 
 interface Props {
-  /** Total width of the grid (px). */
   width: number;
-  /** Total height of the grid (px). */
   height: number;
-  /** Number of horizontal dotted lines. */
   rows: number;
-  /** Vertical spacing between rows (px). */
   spacing: number;
-  /** Y-offset of the first line (px). Defaults to 0. */
   topOffset?: number;
-  /** Horizontal inset on each side (px). Defaults to 6. */
   inset?: number;
-  /** Stroke color of the dots. Defaults to a low-contrast grey. */
   color?: string;
 }
 
-/**
- * Background pattern of evenly-spaced horizontal dotted lines.
- * Used behind several stats sections (Most Watched, Top Genres) to
- * mimic the engraved-paper look from the Figma design.
- */
 export default function DotGrid({
   width,
   height,

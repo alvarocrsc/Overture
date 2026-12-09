@@ -10,10 +10,6 @@ interface Props {
 
 const CIRCLE_SIZE = 40;
 
-/**
- * Returns the day-of-week single-letter label for a date in the
- * "M T W T F S S" sequence used across the screen.
- */
 function dayLabel(date: Date): string {
   const labels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   return labels[date.getDay()] ?? '';
@@ -56,9 +52,7 @@ export default function StreakDisplay({ streak }: Props): React.JSX.Element {
           const isToday = i === orderedDays.length - 1;
           return (
             <View key={i} style={styles.circleSlot}>
-              {/* Outer dark ring — border shown inside when today */}
               <View style={[styles.circle, isToday && styles.circleTodayBorder]}>
-                {/* Inner blue circle — only when checked */}
                 {checked ? (
                   <View style={styles.circleChecked}>
                     <Ionicons name="checkmark" size={16} color="#1A1A1A" />

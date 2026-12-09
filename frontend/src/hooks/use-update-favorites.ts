@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 
-/** Body shape for a single favorite slot — must match the backend validator. */
 export interface FavoriteInput {
   position: 1 | 2 | 3 | 4;
   tmdb_id: number;

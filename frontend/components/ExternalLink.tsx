@@ -1,23 +1,19 @@
-import { Link, type Href } from 'expo-router';
+import { Link } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import React from 'react';
 import { Platform } from 'react-native';
 
 export function ExternalLink(
-  props: Omit<React.ComponentProps<typeof Link>, 'href'> & { href: string }
+  props: Omit<React.ComponentProps<typeof Link>, 'href'> & { href: `https://${string}` }
 ): React.JSX.Element {
   return (
     <Link
       target="_blank"
       {...props}
-      // External URLs are plain strings; the typed-routes `Href` union doesn't
-      // model them, so cast at the boundary.
-      href={props.href as Href}
+      href={props.href}
       onPress={(e) => {
         if (Platform.OS !== 'web') {
-          // Prevent the default behavior of linking to the default browser on native.
           e.preventDefault();
-          // Open the link in an in-app browser.
           void WebBrowser.openBrowserAsync(props.href);
         }
       }}

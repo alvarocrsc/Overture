@@ -12,18 +12,11 @@ interface MoreOptionsDrawerContentProps {
   onToggleLogged: () => void;
   onChangeRating: (value: number) => void;
   onToggleLiked: () => void;
-  /** Switches the drawer to its Add-to-List step. */
   onPressAddToList: () => void;
   onChangeAppearance: () => void;
   onShare: () => void;
 }
 
-/**
- * Body of the "More options" step rendered inside `BottomDrawer`.
- * Shows the LOGGED / RATING / LIKED stats row plus three action rows
- * (Add to list, Change poster | Backdrop, Share). The bottom "Done"
- * button is provided by the surrounding `BottomDrawer`.
- */
 export default function MoreOptionsDrawerContent({
   isLogged,
   isLiked,

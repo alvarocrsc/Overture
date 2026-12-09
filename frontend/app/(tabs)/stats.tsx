@@ -31,12 +31,6 @@ import TopDecades from '@/src/components/stats/TopDecades';
 import { useStats } from '@/src/hooks/use-stats';
 import type { StatsPeriod } from '@/src/types/stats.types';
 
-/**
- * Stats tab — renders a personal cinema dashboard for the current user.
- * Sections (top to bottom): header + period filter, overview grid,
- * activity calendar, streak, most-watched podiums, films vs series donut,
- * top genres, top decades.
- */
 export default function StatsScreen(): React.JSX.Element {
   const [period, setPeriod] = useState<StatsPeriod>('all');
   const insets = useSafeAreaInsets();

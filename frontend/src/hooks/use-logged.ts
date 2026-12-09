@@ -12,11 +12,6 @@ export interface LoggedMembershipRow {
 
 export const LOGGED_MEMBERSHIP_KEY = ['logged', 'membership'] as const;
 
-/**
- * Loads the lightweight "what have I logged" lookup table for the current
- * user. Single source of truth for the log/tick icon across the Log
- * screen (recents + active search) and the Discover trending carousel.
- */
 export function useLoggedMembership(): UseQueryResult<LoggedMembershipRow[]> {
   const { user } = useAuth();
   return useQuery({
@@ -32,16 +27,6 @@ export function useLoggedMembership(): UseQueryResult<LoggedMembershipRow[]> {
   });
 }
 
-/**
- * Returns whether a single (tmdbId, mediaType) appears in the shared
- * logged-membership cache. Falls back to `false` while the query is
- * loading or the user is not signed in.
- *
- * @param tmdbId - TMDB id of the title.
- * @param mediaType - 'film' or 'series'.
- * @param fallback - Optional initial state (e.g. from the detail
- *   endpoint) used until the membership query has loaded.
- */
 export function useLoggedStatus(
   tmdbId: number,
   mediaType: 'film' | 'series',

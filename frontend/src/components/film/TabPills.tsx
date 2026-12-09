@@ -15,10 +15,6 @@ const TABS: { key: FilmTabKey; label: string }[] = [
   { key: 'photos', label: 'PHOTOS' },
 ];
 
-/**
- * Three-option switcher (About / Trailer / Photos) shown at the top of the
- * film header.
- */
 export default function TabPills({
   active,
   onChange,

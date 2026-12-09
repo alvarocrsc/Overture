@@ -28,11 +28,6 @@ export const filmKeys = {
   displayPrefs: (tmdbId: number) => ['film', tmdbId, 'display-prefs'] as const,
 };
 
-/**
- * Fetches the full film detail (cached record + per-user enrichment).
- *
- * @param tmdbId - The TMDB movie ID, or undefined to skip the query.
- */
 export function useFilmDetail(
   tmdbId: number | undefined,
 ): UseQueryResult<FilmDetail> {
@@ -47,10 +42,6 @@ export function useFilmDetail(
   });
 }
 
-/**
- * Fetches the categorised image assets (posters, backdrops, logos) for a film.
- * Cached for a week since image lists rarely change.
- */
 export function useFilmImages(
   tmdbId: number | undefined,
 ): UseQueryResult<FilmImages> {
@@ -65,9 +56,6 @@ export function useFilmImages(
   });
 }
 
-/**
- * Fetches the app-wide rating distribution + average for a film.
- */
 export function useFilmDistribution(
   tmdbId: number | undefined,
 ): UseQueryResult<FilmDistribution> {
@@ -85,9 +73,6 @@ export function useFilmDistribution(
   });
 }
 
-/**
- * Fetches cast and directors for a film. Cached for a week.
- */
 export function useFilmCredits(
   tmdbId: number | undefined,
 ): UseQueryResult<FilmCredits> {
@@ -102,10 +87,6 @@ export function useFilmCredits(
   });
 }
 
-/**
- * Fetches up to 20 users who have logged this film. Friends-first when
- * authenticated.
- */
 export function useWatchedBy(
   tmdbId: number | undefined,
 ): UseQueryResult<FilmWatchedByRow[]> {
@@ -123,10 +104,6 @@ export function useWatchedBy(
   });
 }
 
-/**
- * Fetches up to 20 users who have this film in their watchlist. Friends-first
- * when authenticated.
- */
 export function useWantToWatch(
   tmdbId: number | undefined,
 ): UseQueryResult<FilmWatchlistedByRow[]> {
@@ -146,10 +123,6 @@ export function useWantToWatch(
   });
 }
 
-/**
- * Fetches the authenticated user's saved display prefs (custom poster/backdrop)
- * for a film. Returns null when no prefs have been saved.
- */
 export function useFilmDisplayPrefs(
   tmdbId: number | undefined,
 ): UseQueryResult<FilmDisplayPrefs | null> {

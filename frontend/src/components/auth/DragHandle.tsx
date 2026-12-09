@@ -1,10 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Colors, Dimensions, Radius } from '@/src/lib/colors';
 
-/**
- * Small horizontal pill shown at the top of every bottom sheet.
- * No props required — purely decorative.
- */
 export function DragHandle(): React.JSX.Element {
   return <View style={styles.handle} />;
 }

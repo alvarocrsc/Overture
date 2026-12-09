@@ -1,16 +1,3 @@
-/**
- * TanStack Query hooks for the lists feature.
- *
- * - `useMyLists` — returns the authenticated user's lists (owned + saved).
- * - `useListDetail(listId)` — fetches one list's metadata + items.
- * - `useListMembership(tmdbId, mediaType)` — derives membership for a
- *   title across every list owned by the user, fanning out one query
- *   per list via `useQueries`. Returns `{ rows, isLoading }` where each
- *   `rows[i]` is `{ list, itemId | null }`.
- * - `useToggleListItem` — mutation that adds/removes a single
- *   (tmdbId, mediaType) from a list. Patches the relevant `['list', id]`
- *   cache optimistically; reverts on error.
- */
 import { useCallback, useMemo } from 'react';
 import {
   useMutation,
@@ -49,25 +36,19 @@ import {
   type ListSummary,
 } from '@/src/services/lists.service';
 
-/** Query key for the user's lists summary. */
 export const MY_LISTS_KEY = ['lists', 'me'] as const;
 
-/** Query key for a single list's full detail. */
 export const listDetailKey = (listId: number): readonly unknown[] =>
   ['list', listId] as const;
 
-/** Query key for another user's public lists. */
 export const userListsKey = (userId: number) =>
   ['lists', 'user', userId] as const;
 
-/** Query key for the contents of a folder (null = root level). */
 export const folderContentsKey = (folderId: number | null) =>
   ['lists', 'folder-contents', folderId] as const;
 
-/** Query key for the user's full folder tree. */
 export const FOLDER_TREE_KEY = ['lists', 'folder-tree'] as const;
 
-/** Loads the user's lists (owned + saved). Disabled when signed out. */
 export function useMyLists(): UseQueryResult<ListSummary[]> {
   const { user } = useAuth();
   return useQuery({
@@ -78,10 +59,6 @@ export function useMyLists(): UseQueryResult<ListSummary[]> {
   });
 }
 
-/**
- * Loads the public lists owned by another user.
- * @param userId - Internal user ID of the profile being viewed.
- */
 export function useUserLists(
   userId: number | null,
 ): UseQueryResult<ListSummary[]> {
@@ -96,7 +73,6 @@ export function useUserLists(
   });
 }
 
-/** Loads a single list's detail (with items). */
 export function useListDetail(
   listId: number | null,
 ): UseQueryResult<ListDetail> {
@@ -113,14 +89,6 @@ export function useListDetail(
   });
 }
 
-/**
- * Optimistically toggles the authenticated user's like on a list.
- *
- * Patches the cached `['list', listId]` detail immediately — flipping
- * `is_liked` and adjusting `likes_count` by ±1 — then reverts on error.
- *
- * @param listId - Internal list ID.
- */
 export function useLikeList(listId: number): {
   toggle: (currentlyLiked: boolean) => void;
   isPending: boolean;
@@ -173,16 +141,13 @@ export function useLikeList(listId: number): {
   return { toggle, isPending };
 }
 
-/** One row in the `useListMembership` result. */
 export interface ListMembershipRow {
   list: ListSummary;
   detail: ListDetail | undefined;
-  /** The list_items.id when the title is in the list, otherwise null. */
   itemId: number | null;
   isLoading: boolean;
 }
 
-/** Locate the ListItem matching the given (tmdbId, mediaType) tuple. */
 function findItem(
   detail: ListDetail | undefined,
   tmdbId: number,
@@ -196,16 +161,6 @@ function findItem(
   );
 }
 
-/**
- * For each list owned by the user, runs a `useQuery` that fetches the
- * list's items and reports whether the given title is present.
- *
- * Only OWNED lists are returned — saved-but-not-owned lists are filtered
- * out because the backend forbids adding items to them.
- *
- * @param tmdbId - TMDB id of the film or series.
- * @param mediaType - 'film' or 'series'.
- */
 export function useListMembership(
   tmdbId: number,
   mediaType: 'film' | 'series',
@@ -245,11 +200,6 @@ export function useListMembership(
   return { rows, isLoading };
 }
 
-/**
- * Optimistically adds or removes a (tmdbId, mediaType) title to/from a
- * list. The optimistic patch updates the `['list', listId]` cache so
- * `useListMembership` re-derives membership immediately.
- */
 export function useToggleListItem(
   tmdbId: number,
   mediaType: 'film' | 'series',
@@ -272,7 +222,6 @@ export function useToggleListItem(
       await qc.cancelQueries({ queryKey: key });
       const snapshot = qc.getQueryData<ListDetail>(key);
       if (snapshot) {
-        // Temporary negative id; replaced with real id after success.
         const tempItem: ListItem = {
           id: -Date.now(),
           position: snapshot.items.length + 1,
@@ -363,10 +312,6 @@ export function useToggleListItem(
   return { toggle, isPending: addMut.isPending || removeMut.isPending };
 }
 
-/**
- * Creates a new list. Invalidates the user's lists summary on success so
- * the Add to List drawer shows the new list immediately.
- */
 export function useCreateList(): {
   create: (payload: CreateListPayload) => Promise<ListSummary>;
   isPending: boolean;
@@ -382,10 +327,6 @@ export function useCreateList(): {
   return { create: mut.mutateAsync, isPending: mut.isPending };
 }
 
-/**
- * Uploads (or replaces) a list's icon. Invalidates the affected list's
- * detail and the lists summary on success.
- */
 export function useUploadListIcon(): {
   upload: (args: { listId: number; imageUri: string }) => Promise<string>;
   isPending: boolean;
@@ -404,11 +345,6 @@ export function useUploadListIcon(): {
   return { upload: mut.mutateAsync, isPending: mut.isPending };
 }
 
-/**
- * Invalidates the user's lists summary and every list's detail.
- * Use after the Add to List drawer is dismissed so other surfaces
- * (film/series detail, profile) reflect the changes.
- */
 export function useInvalidateLists(): () => void {
   const qc = useQueryClient();
   return () => {
@@ -417,11 +353,6 @@ export function useInvalidateLists(): () => void {
   };
 }
 
-/**
- * Loads the contents (subfolders + lists) of a folder. Passing `null`
- * loads the root level. Disabled when signed out.
- * @param folderId - The folder to open, or null for the root level.
- */
 export function useFolderContents(
   folderId: number | null,
 ): UseQueryResult<FolderContents> {
@@ -434,7 +365,6 @@ export function useFolderContents(
   });
 }
 
-/** Loads the user's full folder tree (flat) + root list count. */
 export function useFolderTree(): UseQueryResult<FolderTreeData> {
   const { user } = useAuth();
   return useQuery({
@@ -445,10 +375,6 @@ export function useFolderTree(): UseQueryResult<FolderTreeData> {
   });
 }
 
-/**
- * Creates a folder. Invalidates the affected folder-contents view and the
- * folder tree so the new folder appears immediately.
- */
 export function useCreateFolder(): {
   create: (args: {
     name: string;
@@ -472,11 +398,6 @@ export function useCreateFolder(): {
   return { create: mut.mutateAsync, isPending: mut.isPending };
 }
 
-/**
- * Moves a list into a folder (or back to the root when `folderId` is null).
- * Invalidates every folder-contents view, the folder tree, and the flat
- * lists summary so the list disappears from its old location.
- */
 export function useMoveListToFolder(): {
   move: (args: { listId: number; folderId: number | null }) => Promise<void>;
   isPending: boolean;
@@ -496,11 +417,6 @@ export function useMoveListToFolder(): {
   return { move: mut.mutateAsync, isPending: mut.isPending };
 }
 
-/**
- * Pins a list inside its current folder. Invalidates the folder-contents
- * view the list lives in so the re-ordered list appears immediately.
- * @param folderId - The folder the list lives in (null = root).
- */
 export function usePinList(folderId: number | null): {
   pin: (listId: number) => Promise<void>;
   isPending: boolean;
@@ -515,10 +431,6 @@ export function usePinList(folderId: number | null): {
   return { pin: mut.mutateAsync, isPending: mut.isPending };
 }
 
-/**
- * Removes the pin from a list. Invalidates the same folder-contents view.
- * @param folderId - The folder the list lives in (null = root).
- */
 export function useUnpinList(folderId: number | null): {
   unpin: (listId: number) => Promise<void>;
   isPending: boolean;
@@ -533,11 +445,6 @@ export function useUnpinList(folderId: number | null): {
   return { unpin: mut.mutateAsync, isPending: mut.isPending };
 }
 
-/**
- * Pins a folder inside its parent. Invalidates the folder-contents view
- * so the re-ordered folder appears immediately.
- * @param parentFolderId - The parent of the folder being pinned (null = root).
- */
 export function usePinFolder(parentFolderId: number | null): {
   pin: (folderId: number) => Promise<void>;
   isPending: boolean;
@@ -552,10 +459,6 @@ export function usePinFolder(parentFolderId: number | null): {
   return { pin: mut.mutateAsync, isPending: mut.isPending };
 }
 
-/**
- * Removes the pin from a folder. Invalidates the same folder-contents view.
- * @param parentFolderId - The parent of the folder being unpinned (null = root).
- */
 export function useUnpinFolder(parentFolderId: number | null): {
   unpin: (folderId: number) => Promise<void>;
   isPending: boolean;
@@ -570,10 +473,6 @@ export function useUnpinFolder(parentFolderId: number | null): {
   return { unpin: mut.mutateAsync, isPending: mut.isPending };
 }
 
-/**
- * Deletes a list. Invalidates every folder-contents view and the flat
- * lists summary so the deleted list disappears everywhere.
- */
 export function useDeleteList(): {
   remove: (listId: number) => Promise<void>;
   isPending: boolean;

@@ -6,15 +6,9 @@ import { DragHandle } from './DragHandle';
 
 interface AuthSheetProps {
   children: React.ReactNode;
-  /** Optional animated style — used by screens that shift the sheet above the keyboard. */
   style?: StyleProp<ViewStyle>;
 }
 
-/**
- * Dark bottom sheet with rounded top corners used by the Welcome and
- * Login screens. Renders a DragHandle at the top, followed by children.
- * Accepts an optional `style` prop for animated positioning (e.g. keyboard-aware lift).
- */
 export function AuthSheet({ children, style }: AuthSheetProps): React.JSX.Element {
   return (
     <Animated.View style={[styles.sheet, style]}>

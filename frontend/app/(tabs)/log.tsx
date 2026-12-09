@@ -31,12 +31,6 @@ import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import { useLoggedStatus } from '@/src/hooks/use-logged';
 import type { FilmSearchResult, SearchResult } from '@/src/types/search.types';
 
-/**
- * Log screen — the dedicated search experience for films, series,
- * cast & crew, members and lists. Mirrors the "Add Screen (Dark)"
- * Figma frame: header, search bar, filter pills, recent searches
- * list (or live results when typing).
- */
 export default function LogScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -60,10 +54,6 @@ export default function LogScreen(): React.JSX.Element {
 
   const isSearching = query.trim().length >= 2;
 
-  /**
-   * Navigates to the appropriate detail screen for a tapped search result.
-   * Only film and series results currently have a destination route.
-   */
   const navigateToResult = useCallback(
     (r: SearchResult): void => {
       if (r.type === 'film') {
@@ -108,7 +98,6 @@ export default function LogScreen(): React.JSX.Element {
             </View>
           }
         >
-          {/* ── Search bar ── */}
           <View style={styles.searchWrapper}>
             <LogSearchBar
               inputRef={inputRef}
@@ -119,12 +108,10 @@ export default function LogScreen(): React.JSX.Element {
             />
           </View>
 
-          {/* ── Filter pills ── */}
           <View style={styles.filtersWrapper}>
             <FilterPills selected={filter} onSelect={setFilter} />
           </View>
 
-          {/* ── Body ── */}
           {isSearching ? (
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
@@ -207,7 +194,6 @@ export default function LogScreen(): React.JSX.Element {
   );
 }
 
-/** Unique inner key for a search result regardless of its variant. */
 function itemKey(r: SearchResult): number {
   switch (r.type) {
     case 'film':
@@ -220,7 +206,6 @@ function itemKey(r: SearchResult): number {
   }
 }
 
-/** Adapts a trending-films API row to the FilmSearchResult shape MediaSearchItem expects. */
 function trendingToFilmResult(film: TrendingFilmRaw): FilmSearchResult {
   const year = film.release_date ? film.release_date.slice(0, 4) : null;
   return {

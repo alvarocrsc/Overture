@@ -17,11 +17,6 @@ interface DateSeenSheetProps {
   onClose: () => void;
 }
 
-/**
- * Bottom sheet wrapping the native spinner date picker for "Date seen". On
- * iOS it renders inline inside a dark sheet; on Android the native modal
- * picker is shown directly when `visible` flips on.
- */
 export function DateSeenSheet({
   visible,
   value,
@@ -37,7 +32,6 @@ export function DateSeenSheet({
         display="spinner"
         maximumDate={new Date()}
         onChange={(event: DateTimePickerEvent, selected) => {
-          // On Android the dialog is dismissed automatically.
           onClose();
           if (event.type === 'set' && selected) {
             onChange(selected);

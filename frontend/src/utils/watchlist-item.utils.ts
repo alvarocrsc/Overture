@@ -1,21 +1,6 @@
 import type { WatchlistItemRow } from '@/src/hooks/use-watchlist';
 import type { MediaType, NormalizedListItem } from '@/src/types/lists.types';
 
-/**
- * Collapses a raw {@link WatchlistItemRow} — which carries parallel `film_*`
- * and `series_*` columns — into a single media-agnostic
- * {@link NormalizedListItem}, the shape every shared list component consumes.
- *
- * This lets the watchlist reuse the list detail screen's grid, expanded feed,
- * header collage and count line unchanged. The media type is inferred from
- * whichever tmdb id is present; films take precedence if (unexpectedly) both
- * are set.
- *
- * @param row - The raw watchlist row from the API.
- * @param index - The row's position in the watchlist, used for `position`
- *   (the watchlist is unranked, so this only affects tie-break ordering).
- * @returns A flattened item, or null when neither a film nor a series is linked.
- */
 export function normalizeWatchlistItem(
   row: WatchlistItemRow,
   index: number,
@@ -71,13 +56,6 @@ export function normalizeWatchlistItem(
   return null;
 }
 
-/**
- * Normalizes a watchlist's rows, dropping any that reference neither a film
- * nor a series.
- *
- * @param rows - The raw watchlist rows.
- * @returns The normalized, filtered items.
- */
 export function normalizeWatchlistItems(
   rows: WatchlistItemRow[],
 ): NormalizedListItem[] {

@@ -22,10 +22,6 @@ interface Props {
   onRemove?: () => void;
 }
 
-/**
- * Inner component for member rows so we can call hooks (useFollowActions)
- * without violating the rules of hooks inside a switch statement.
- */
 function MemberResultRow({
   result,
   onPress,

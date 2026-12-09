@@ -4,11 +4,6 @@ import type {
   UserProfile,
 } from '@/src/types/profile.types';
 
-/**
- * Mock profile shown when the backend GET /users/me endpoint has not
- * yet been implemented. Mirrors the user's own profile shape so the
- * screen renders correctly during development.
- */
 export const MOCK_PROFILE: UserProfile = {
   id: 1,
   username: 'alvarocrsc',
@@ -117,7 +112,6 @@ export const MOCK_RECENT_ACTIVITY: RecentActivityItem[] = [
   },
 ];
 
-/** Counts indexed 0-9 corresponding to ratings 0.5, 1, 1.5, …, 5. */
 export const MOCK_RATING_DISTRIBUTION: { value: number; count: number }[] = [
   { value: 0.5, count: 1 },
   { value: 1.0, count: 4 },

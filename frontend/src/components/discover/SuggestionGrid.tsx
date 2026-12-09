@@ -22,8 +22,6 @@ const SUGGESTION_CARDS: CardConfig[] = [
 ];
 
 export default function SuggestionGrid(): React.JSX.Element {
-  // TODO: route to a dedicated recommendation detail screen per card id
-  // once the recommendation feature ships. For now all cards stay on Discover.
   function handlePress(_id: CardConfig['id']) {
     router.push('/(tabs)/discover');
   }

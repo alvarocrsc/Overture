@@ -7,9 +7,6 @@ interface Props {
   data: MostWatchedData;
 }
 
-/**
- * Stacks the directors podium above the actors podium.
- */
 export default function MostWatched({ data }: Props): React.JSX.Element {
   return (
     <View style={styles.container}>

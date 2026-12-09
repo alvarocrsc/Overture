@@ -5,9 +5,6 @@ import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import { ListThumbnail } from '@/src/components/lists/ListThumbnail';
 import type { ListSummary, NormalizedListItem } from '@/src/types/lists.types';
 
-// ---------------------------------------------------------------------------
-// Figma measurements — shared with UserListRow ("Lists list (Dark)").
-// ---------------------------------------------------------------------------
 const ROW_HEIGHT = 42;
 const THUMB_W = 50;
 const THUMB_TEXT_GAP = 12;
@@ -18,19 +15,10 @@ interface ListRowItemProps {
   onPress: () => void;
 }
 
-/**
- * A single list row inside the folder-aware lists overview.
- *
- * Reuses {@link ListThumbnail} for the cover image. Folder-contents lists
- * arrive as summaries (no `items` array), so a one-item collage source is
- * synthesised from `cover_backdrop_path` to keep the thumbnail populated.
- */
 export function ListRowItem({
   list,
   onPress,
 }: ListRowItemProps): React.JSX.Element {
-  // Synthesize a single normalized item from the cover backdrop so the
-  // shared ListThumbnail can render a real image rather than a placeholder.
   const thumbItems: NormalizedListItem[] = list.cover_backdrop_path
     ? [
         {

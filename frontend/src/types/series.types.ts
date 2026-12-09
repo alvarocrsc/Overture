@@ -1,6 +1,5 @@
 import type { Genre, TmdbImage } from './film.types';
 
-/** Full series detail returned by GET /series/:tmdbId. */
 export interface SeriesDetail {
   id: number;
   tmdb_id: number;
@@ -24,14 +23,12 @@ export interface SeriesDetail {
   custom_backdrop_path: string | null;
   is_logged: boolean;
   is_in_watchlist: boolean;
-  /** ID of the watchlist row when is_in_watchlist is true, else null. */
   watchlist_id: number | null;
   is_liked: boolean;
   user_rating: number | null;
   user_log_count: number;
 }
 
-/** Categorised image assets returned by GET /series/:tmdbId/images. */
 export interface SeriesImages {
   titledBackdrops: TmdbImage[];
   cleanBackdrops: TmdbImage[];
@@ -65,9 +62,6 @@ export interface SeriesDirector {
   popularity: number | null;
 }
 
-/**
- * A crew member from GET /series/:tmdbId/credits. 
- */
 export interface SeriesCrewMember {
   person_tmdb_id: number;
   person_name: string;

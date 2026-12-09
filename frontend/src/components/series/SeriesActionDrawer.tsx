@@ -26,10 +26,6 @@ interface SeriesActionDrawerProps {
 
 type Step = 'more' | 'add-to-list' | 'create-list';
 
-/**
- * Per-series action drawer. See `FilmActionDrawer` for the three-step
- * orchestration pattern — this is the series-typed mirror.
- */
 export default function SeriesActionDrawer({
   visible,
   onClose,
@@ -41,7 +37,6 @@ export default function SeriesActionDrawer({
   onChangeAppearance,
 }: SeriesActionDrawerProps): React.JSX.Element {
   const [step, setStep] = useState<Step>('more');
-  // The widget works in stars; the stored value is canonical.
   const [rating, setRating] = useState<number>(
     toStarValue(series.user_rating) ?? 0,
   );

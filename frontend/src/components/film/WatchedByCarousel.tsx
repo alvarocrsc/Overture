@@ -10,7 +10,6 @@ import type { FilmWatchedByRow } from '@/src/types/film.types';
 
 interface WatchedByCarouselProps {
   rows: FilmWatchedByRow[];
-  /** Which media type's rating format applies to the values shown. */
   mediaType: MediaType;
   onPressUser: (userId: number) => void;
 }

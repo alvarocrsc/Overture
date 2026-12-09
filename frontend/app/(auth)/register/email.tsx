@@ -14,10 +14,6 @@ import {
 
 const emailSchema = z.string().email();
 
-/**
- * Register step 1 — email address.
- * Validates the entered email with zod before enabling the Continue button.
- */
 export default function RegisterEmailScreen(): React.JSX.Element {
   const { email, setEmail } = useRegister();
   const [localEmail, setLocalEmail] = useState(email);
@@ -30,7 +26,6 @@ export default function RegisterEmailScreen(): React.JSX.Element {
   };
 
   const handleContinue = (): void => {
-    // Navigate to next step. Route will exist once password.tsx is created.
     router.push('/(auth)/register/password');
   };
 

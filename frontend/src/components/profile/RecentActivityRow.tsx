@@ -21,11 +21,6 @@ interface RecentActivityRowProps {
 
 const MAX_ITEMS = 4;
 
-/**
- * "RECENT ACTIVITY" header + up to 4 poster cards with their star
- * rating below. A rewatch icon overlays cards where `is_rewatch` is
- * true.
- */
 export default function RecentActivityRow({
   items,
   onPressItem,
@@ -133,7 +128,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   posterEmpty: {
-    // size set inline
   },
   ratingRow: {
     marginTop: 5,

@@ -16,18 +16,9 @@ import { Colors, FontFamily } from '@/src/lib/colors';
 
 export interface UserProfileOverlayProps {
   userId: number;
-  /**
-   * Triggers the slide-out animation. Wired up by the OverlayHost so the
-   * back chevron in the banner plays the same animation as the swipe-back
-   * gesture and the tab-bar press.
-   */
   onPressBack: () => void;
 }
 
-/**
- * Other user's public profile rendered as a presented overlay above the
- * tab navigator. 
- */
 export default function UserProfileOverlay({
   userId,
   onPressBack,

@@ -1,15 +1,5 @@
 import type { ListItem, NormalizedListItem } from '@/src/types/lists.types';
 
-/**
- * Collapses a raw {@link ListItem} — which carries parallel `film_*` and
- * `series_*` columns — into a single media-agnostic {@link NormalizedListItem}.
- *
- * The media type is inferred from whichever tmdb id is present. Films take
- * precedence if (unexpectedly) both are set.
- *
- * @param item - The raw list item row from the API.
- * @returns A flattened item, or null when neither a film nor a series is linked.
- */
 export function normalizeListItem(item: ListItem): NormalizedListItem | null {
   const filmTmdbId = item.film_tmdb_id;
   const seriesTmdbId = item.series_tmdb_id;
@@ -59,13 +49,6 @@ export function normalizeListItem(item: ListItem): NormalizedListItem | null {
   };
 }
 
-/**
- * Normalizes a list's items array, dropping any rows that reference neither
- * a film nor a series.
- *
- * @param items - The raw list items.
- * @returns The normalized, filtered items.
- */
 export function normalizeListItems(
   items: ListItem[],
 ): NormalizedListItem[] {

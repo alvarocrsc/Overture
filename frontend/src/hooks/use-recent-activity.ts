@@ -2,10 +2,6 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import api from '@/src/lib/api';
 import type { RecentActivityItem } from '@/src/types/profile.types';
 
-/**
- * Backend row shape returned by GET /ratings/user/:userId — keeps both
- * film and series fields, only one populated per row.
- */
 interface BackendRatingRow {
   id: number;
   value: number;
@@ -27,7 +23,6 @@ interface PaginatedResponse {
   limit: number;
 }
 
-/** Normalises a backend rating row to a `RecentActivityItem`. */
 function normalise(row: BackendRatingRow): RecentActivityItem | null {
   const isFilm = row.film_tmdb_id != null;
   const tmdb_id = isFilm ? row.film_tmdb_id : row.series_tmdb_id;
@@ -47,10 +42,6 @@ function normalise(row: BackendRatingRow): RecentActivityItem | null {
   };
 }
 
-/**
- * Fetches the most recent 4 logged ratings for a user.
- * @param userId - Profile owner's id.
- */
 export function useRecentActivity(
   userId: number | undefined,
 ): UseQueryResult<RecentActivityItem[]> {

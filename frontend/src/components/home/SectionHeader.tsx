@@ -4,23 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily, Spacing } from '@/src/lib/colors';
 
 interface Props {
-  /** Section title text. If titleAccent is provided, that word is rendered in blue. */
   title: string;
-  /** Word or phrase within `title` to render in accent blue. */
   titleAccent?: string;
-  /** Secondary subtitle text below the title. */
   subtitle?: string;
-  /** Word or phrase within `subtitle` to render in accent blue. */
   subtitleAccent?: string;
-  /** If provided, renders a right chevron on the right. Not rendered when undefined. */
   onSeeAll?: () => void;
 }
 
-/**
- * Section header for Home screen sections. Renders the title with an optional
- * blue accent word, a subtitle, and an optional right-chevron "see all" action.
- * The chevron is vertically centered relative to the combined title+subtitle stack.
- */
 export default function SectionHeader({
   title,
   titleAccent,

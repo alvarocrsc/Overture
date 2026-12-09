@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import { FontFamily } from '@/src/lib/colors';
 import { posterUrlFromPath } from '@/src/lib/tmdb';
 
-// Hardcoded posters for the "What should I watch right now?" card.
 const IMG_ANGELS_EGG = posterUrlFromPath('/dcEUGvckbePFzPKhGXnS9T3kZMG.jpg', 'w342');
 const IMG_2001 = posterUrlFromPath('/ve72VxNqjGM69Uky4WTo2bK6rfq.jpg', 'w342');
 const IMG_PERSONA = posterUrlFromPath('/yPTntWP9Wvew8vHN0jB7Z1EvEUN.jpg', 'w342');

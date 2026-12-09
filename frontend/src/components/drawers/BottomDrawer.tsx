@@ -24,41 +24,17 @@ import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 
 interface BottomDrawerProps {
   visible: boolean;
-  /** Called when the drawer should fully close (Done / backdrop / drag-down). */
   onClose: () => void;
-  /** Backdrop image (typically film/series backdrop) for the blurred bg. */
   backdropImageUri: string | null | undefined;
-  /** Title logo PNG (transparent) that floats above the drawer. */
   logoUri: string | null | undefined;
-  /** Fallback text rendered when no logo is available. */
   titleFallback: string;
-  /** Optional smaller subtitle rendered under the logo / title. */
   tagline?: string | null;
-  /** Defaults to "Done". */
   doneLabel?: string;
-  /** Defaults to `onClose` if not provided. */
   onDone?: () => void;
-  /** Hides the bottom Done button if explicitly false. Defaults to true. */
   showDoneButton?: boolean;
   children: React.ReactNode;
 }
 
-/**
- * Reusable bottom-sheet drawer used by every Overture surface that
- * needs the "logo above sheet" look — film / series action drawer,
- * Add-to-list flow, etc.
- *
- * The drawer:
- * - Renders inside a transparent modal that lets a blurred backdrop
- *   image fill the screen.
- * - Floats the title (logo or fallback text) above the sheet.
- * - Sizes itself to the children's natural height and animates the
- *   change smoothly via `withSpring`, so the same shell can host
- *   multi-step content (More Options → Add to List).
- * - Slides up on open and down on close via a Reanimated shared
- *   value driven both by an `onUpdate` pan gesture and the
- *   `visible` prop.
- */
 export default function BottomDrawer({
   visible,
   onClose,
@@ -74,16 +50,10 @@ export default function BottomDrawer({
   const insets = useSafeAreaInsets();
   const { height: SCREEN_HEIGHT } = useWindowDimensions();
 
-  // Distance to translate the drawer (and logo) downwards.  0 = open.
   const translateY = useSharedValue(SCREEN_HEIGHT);
-  // Backdrop dim/blur opacity, animated independently for a softer
-  // fade compared to the spring-driven sheet.
   const backdropOpacity = useSharedValue(0);
-  // Measured height of the drawer; animated so multi-step contents
-  // transition smoothly.
   const drawerHeight = useSharedValue(0);
 
-  // Distance from sheet top to the logo's bottom edge.
   const LOGO_BOTTOM_GAP = 28;
 
   const handleClose = useCallback((): void => {
@@ -98,7 +68,6 @@ export default function BottomDrawer({
     }
   }, [onDone, onClose]);
 
-  // Animate open / close in reaction to the `visible` prop.
   useEffect(() => {
     if (visible) {
       translateY.value = withSpring(0, { damping: 38, stiffness: 180 });
@@ -114,7 +83,6 @@ export default function BottomDrawer({
       const next = e.nativeEvent.layout.height;
       if (next > 0) {
         if (drawerHeight.value === 0) {
-          // First measurement — snap, don't animate.
           drawerHeight.value = next;
         } else {
           drawerHeight.value = withSpring(next, {
@@ -168,7 +136,6 @@ export default function BottomDrawer({
       onRequestClose={handleClose}
     >
       <View style={styles.root}>
-        {/* Blurred backdrop image */}
         {backdropImageUri ? (
           <View style={StyleSheet.absoluteFill}>
             <Image
@@ -182,10 +149,8 @@ export default function BottomDrawer({
           <View style={[StyleSheet.absoluteFill, styles.fallbackBg]} />
         )}
 
-        {/* Dim overlay (animated) */}
         <Animated.View style={[styles.dim, backdropStyle]} pointerEvents="none" />
 
-        {/* Tap-outside-to-dismiss area covers everything above the drawer. */}
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={handleClose}
@@ -193,7 +158,6 @@ export default function BottomDrawer({
           accessibilityLabel="Dismiss"
         />
 
-        {/* Floating logo + tagline */}
         <Animated.View
           style={[styles.logoWrap, logoAnimatedStyle]}
           pointerEvents="none"
@@ -212,7 +176,6 @@ export default function BottomDrawer({
           {tagline ? <Text style={styles.tagline}>{tagline}</Text> : null}
         </Animated.View>
 
-        {/* The drawer itself */}
         <GestureDetector gesture={pan}>
           <Animated.View style={[styles.drawer, drawerAnimatedStyle]}>
             <View

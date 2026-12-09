@@ -18,25 +18,15 @@ import TrendingCarousel from '@/src/components/discover/TrendingCarousel';
 import type { TrendingFilm } from '@/src/components/discover/TrendingCard';
 import { useTrending } from '@/src/hooks/use-trending';
 
-/**
- * Discover screen — entry point for finding new content. Top section hosts
- * a tap-to-navigate search bar and four "Some suggestions" recommendation
- * cards; below that is a horizontally-scrolling "Trending this week"
- * carousel sourced from TMDB via the backend.
- */
 export default function DiscoverScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { data: trendingRaw, isLoading: trendingLoading } = useTrending('films');
 
-  // Tapping the search bar routes to the Log tab and immediately focuses
-  // its TextInput so the user can start typing without an extra tap.
   function handleSearchPress() {
     router.push({ pathname: '/(tabs)/log', params: { focus: 'true' } });
   }
 
-  function handleNotificationPress() {
-    // TODO: route to a notifications screen once implemented.
-  }
+  function handleNotificationPress() {}
 
   function handleCardPress(film: TrendingFilm) {
     router.push({
@@ -81,12 +71,10 @@ export default function DiscoverScreen(): React.JSX.Element {
           </View>
         }
       >
-        {/* ── Search ── */}
         <View style={styles.searchWrapper}>
           <DiscoverSearchBar onPress={handleSearchPress} />
         </View>
 
-        {/* ── Some suggestions ── */}
         <View style={styles.section}>
           <SectionHeader
             title="Some suggestions"
@@ -96,7 +84,6 @@ export default function DiscoverScreen(): React.JSX.Element {
           <SuggestionGrid />
         </View>
 
-        {/* ── Trending this week ── */}
         <View style={styles.section}>
           <SectionHeader
             title="Trending this week"

@@ -18,14 +18,6 @@ interface ProgressBarProps {
   totalSteps: number;
 }
 
-/**
- * Pill-shaped progress indicator for the multi-step register flow.
- * The filled portion animates with a spring transition whenever
- * currentStep changes.
- *
- * @param currentStep - The current step (1-based).
- * @param totalSteps - Total number of steps.
- */
 export function ProgressBar({ currentStep, totalSteps }: ProgressBarProps): React.JSX.Element {
   const fillWidth = useSharedValue(0);
 

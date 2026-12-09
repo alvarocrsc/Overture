@@ -22,11 +22,6 @@ interface FavoritesRowProps {
 
 const SLOTS: readonly (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
 
-/**
- * "FAVORITES" header + 4 poster slots. Empty slots show a "+" placeholder
- * for the profile owner; filled slots show an × remove button when the
- * profile owner is viewing.
- */
 export default function FavoritesRow({
   favorites,
   isOwnProfile,

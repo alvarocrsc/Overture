@@ -11,9 +11,7 @@ import type { FilmDistributionBin } from '@/src/types/film.types';
 
 interface FilmDistributionChartProps {
   distribution: FilmDistributionBin[];
-  /** App-wide average rating on the canonical 0-10 scale, or null. */
   average: number | null;
-  /** Which media type's rating format the scale is labelled in. */
   mediaType: MediaType;
 }
 
@@ -81,13 +79,11 @@ export default function FilmDistributionChart({
             inset={6}
           />
 
-          {/* Header */}
           <View style={styles.header} pointerEvents="none">
             <Text style={styles.headerSmall}>Rating</Text>
             <Text style={styles.headerLarge}>DISTRIBUTION</Text>
           </View>
 
-          {/* Bars */}
           <View style={styles.bars} pointerEvents="none">
             {bins.map((d, i) => {
               const ratio = d.count / max;
@@ -110,12 +106,10 @@ export default function FilmDistributionChart({
             })}
           </View>
 
-          {/* Left scale: single star */}
           <View style={styles.scaleLeft} pointerEvents="none">
             <RatingDisplay value={2} mediaType={mediaType} size={10} />
           </View>
 
-          {/* Right side: average (idle) OR count + 5-star scale (scrubbing) */}
           <View style={styles.scaleRight} pointerEvents="none">
             {showCount ? (
               <Text style={styles.activeCount}>

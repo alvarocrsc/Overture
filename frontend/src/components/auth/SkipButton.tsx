@@ -10,17 +10,9 @@ import {
 
 interface SkipButtonProps {
   onPress: () => void;
-  /** Optional button label. Defaults to "Skip". */
   label?: string;
 }
 
-/**
- * Small rounded-pill skip button displayed in the top-right corner of
- * register steps that allow skipping.
- *
- * @param onPress - Action triggered when the button is pressed.
- * @param label - Optional override for the button text. Defaults to "Skip".
- */
 export function SkipButton({ onPress, label = 'Skip' }: SkipButtonProps): React.JSX.Element {
   return (
     <Pressable

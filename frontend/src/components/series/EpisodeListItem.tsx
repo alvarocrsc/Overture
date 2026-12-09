@@ -11,7 +11,6 @@ import {
 } from '@/src/utils/episode-rating-color.utils';
 import type { EpisodeListRow } from '@/src/types/episode-ratings.types';
 
-/** Still thumbnail size (16:9, matching TMDB stills). */
 const STILL_WIDTH = 96;
 const STILL_HEIGHT = 54;
 
@@ -19,17 +18,10 @@ const OVERVIEW_LINES = 3;
 
 interface EpisodeListItemProps {
   episode: EpisodeListRow;
-  /** Opens the log flow for this episode. */
   onLogPress: (episode: EpisodeListRow) => void;
-  /** Opens the episode itself (row body tap). */
   onPress: (episode: EpisodeListRow) => void;
 }
 
-/**
- * One episode inside an expanded season: still, number and title, air date and
- * runtime, a truncated overview, and — on the right — the rating badge plus a
- * watched toggle.
- */
 export default function EpisodeListItem({
   episode,
   onLogPress,
@@ -107,10 +99,6 @@ export default function EpisodeListItem({
   );
 }
 
-/**
- * Builds the "september 10 1993 · 49m" line, dropping whichever half is
- * missing so a lone separator never appears.
- */
 function formatMeta(airDate: string | null, runtimeMin: number | null): string {
   const parts: string[] = [];
   if (airDate) {

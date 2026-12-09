@@ -16,77 +16,38 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Colors, FontFamily } from '@/src/lib/colors';
 
-// ---------------------------------------------------------------------------
-// Layout — sourced from Figma "Lists list Extended (Dark)" (node 1403:114).
-// ---------------------------------------------------------------------------
-
-/** How far the content shifts left when the actions are revealed. */
 const REVEAL_LEFT = 49;
-/**
- * How far the content shifts right when the Pin pill is revealed.
- * PIN_LEFT (8) + PILL_W (48) + right-gap (8) = 64.
- */
-const REVEAL_RIGHT = 64;
-/** Pill button width. */
 const PILL_W = 48;
-/** Pill button height in resting state (Figma: 28px). */
 const PILL_H = 28;
-/** Full row height — also the maximum pill height during over-drag. */
 const ROW_H = 42;
 const PILL_H_MAX = ROW_H;
-/** Gap between pill bottom and label top. */
 const LABEL_MARGIN_TOP = 2;
-/** Gap between action pills (Figma: 10px). */
 const BTN_GAP = 10;
 
-/** Distance from the container's right edge for each pill (derived from Figma). */
 const DELETE_RIGHT = 0;
-const MOVE_RIGHT = PILL_W + BTN_GAP;       // 58
-const SHARE_RIGHT = (PILL_W + BTN_GAP) * 2; // 116
+const MOVE_RIGHT = PILL_W + BTN_GAP;
+const SHARE_RIGHT = (PILL_W + BTN_GAP) * 2;
 
-/** Pill colours from Figma. */
 const SHARE_COLOR = '#1a77da';
 const MOVE_COLOR  = '#797aff';
 const DELETE_COLOR = '#e24b4a';
 
-/** Spring for slide and over-drag snap-back. */
 const SPRING = { damping: 40, stiffness: 320 } as const;
 
-// --------------- Left over-drag rubber-band constants ----------------------
-/** Dampening factor past a reveal limit (lower = more resistance). */
 const RUBBER_BAND = 0.3;
-/** Actual (dampened) px of left over-drag at which left pills reach PILL_H_MAX. */
 const GROW_THRESHOLD = 18;
-/** Extra actual px past GROW_THRESHOLD before left pills reach maximum spread. */
 const SEPARATE_EXTRA = 20;
-/** Maximum extra gap (px) added between pills during the separation phase. */
 const SEPARATE_SPREAD = 26;
-/** Maximum icon scale multiplier at full growth. */
 const ICON_SCALE_MAX = 1.3;
 
-// --------------- Pin / right-swipe constants -------------------------------
-/** Colour for the Pin pill — matches iOS Notes orange. */
 const PIN_COLOR = '#f7961d';
-/** Left-edge offset of the Pin cell from the container's left edge. */
 const PIN_LEFT = 8;
-/** Gap kept between the pill's right edge and the list thumbnail. */
 const THUMB_GAP = 8;
-/**
- * Raw user-input px past REVEAL_RIGHT at which the haptic fires and
- * stronger resistance kicks in.  On release past this point the pin
- * action triggers automatically.
- */
+const REVEAL_RIGHT = PIN_LEFT + PILL_W + THUMB_GAP;
 const ELONGATE_RAW_TRIGGER = 100;
-/** Heavier resistance factor for phase 2 (past haptic threshold). */
 const RUBBER_BAND_ELONGATE = 0.12;
-/** Absolute maximum pill width (safety cap — should never be visible). */
 const PIN_W_MAX = 300;
 
-// ---------------------------------------------------------------------------
-// Custom SVG icons — paths taken verbatim from assets/icons/*.svg
-// ---------------------------------------------------------------------------
-
-/** Upload arrow icon (used for the Share action). */
 function UploadIcon(): React.JSX.Element {
   return (
     <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
@@ -104,7 +65,6 @@ function UploadIcon(): React.JSX.Element {
   );
 }
 
-/** Folder icon (used for the Move action). */
 function FolderIcon(): React.JSX.Element {
   return (
     <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
@@ -118,7 +78,6 @@ function FolderIcon(): React.JSX.Element {
   );
 }
 
-/** Trash-bin icon (used for the Delete action). */
 function TrashIcon(): React.JSX.Element {
   return (
     <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
@@ -136,7 +95,6 @@ function TrashIcon(): React.JSX.Element {
   );
 }
 
-/** Pin icon — solid push-pin (used when the list is NOT yet pinned). */
 function PinSolidIcon({ color = 'white' }: { color?: string }): React.JSX.Element {
   return (
     <Svg width={15} height={15} viewBox="0 0 15 15" fill="none">
@@ -148,7 +106,6 @@ function PinSolidIcon({ color = 'white' }: { color?: string }): React.JSX.Elemen
   );
 }
 
-/** Unpin icon — push-pin with a line through it (used when the list IS pinned). */
 function UnpinIcon(): React.JSX.Element {
   return (
     <Svg width={15} height={15} viewBox="0 0 15 15" fill="none">
@@ -166,54 +123,21 @@ function UnpinIcon(): React.JSX.Element {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 interface SwipeableListRowProps {
-  /**
-   * Which side is currently revealed, or null if closed.
-   * 'left'  → Share / Move / Delete actions visible.
-   * 'right' → Pin action visible.
-   */
   openSide: 'left' | 'right' | null;
-  /** Called when a left-swipe settles into the open position. */
   onOpenLeft: () => void;
-  /** Called when a right-swipe (Pin) settles into the open position. */
   onOpenRight: () => void;
-  /** Called when the row snaps closed from either direction. */
   onClose: () => void;
   onSharePress: () => void;
-  /** Optional — pass a no-op when showMove is false. */
   onMovePress: () => void;
   onDeletePress: () => void;
   onPinPress: () => void;
-  /** Whether the list is currently pinned — controls the pill icon and label. */
   isPinned: boolean;
-  /**
-   * When false, the Move pill is hidden and Share sits directly beside Delete.
-   * @default true
-   */
   showMove?: boolean;
-  /**
-   * When true, a chevron-forward overlay is rendered at the trailing edge and
-   * fades out on any swipe (left or right). Use for folder rows.
-   * @default false
-   */
   trailingChevron?: boolean;
   children: React.ReactNode;
 }
 
-/**
- * A swipe-to-reveal row built with the modern Gesture API + Reanimated.
- *
- * • Swipe LEFT  → reveals Share / Move / Delete pills (right side).
- * • Swipe RIGHT → reveals Pin pill (left side).
- * • Both sides share rubber-band resistance past the reveal point, pill
- *   growth up to ROW_H, and label-fade on over-drag.
- * • Left side additionally staggers the three buttons as they appear/disappear.
- * • All visibility is gesture-driven via derived openProgress / pinProgress.
- */
 export function SwipeableListRow({
   openSide,
   onOpenLeft,
@@ -230,31 +154,20 @@ export function SwipeableListRow({
 }: SwipeableListRowProps): React.JSX.Element {
   const translateX = useSharedValue(0);
   const startX     = useSharedValue(0);
-  /**
-   * Set to 1 once the haptic fires during a right over-drag.
-   * Reset to 0 when the user pulls back into the normal range or a new gesture begins.
-   */
   const hapticFired = useSharedValue(0);
 
-  // ---- Derived progress values ---------------------------------------------
-
-  /** 0 = closed, 1 = fully open-left. Dead zone of -5px prevents the
-   * delete pill from flashing during the spring recoil after a right swipe. */
   const openProgress = useDerivedValue(() =>
     interpolate(translateX.value, [-20, -REVEAL_LEFT], [0, 1], Extrapolation.CLAMP),
   );
 
-  /** 0 = closed, 1 = fully open-right (pin revealed). */
   const pinProgress = useDerivedValue(() =>
     interpolate(translateX.value, [0, REVEAL_RIGHT], [0, 1], Extrapolation.CLAMP),
   );
 
-  /** Actual (dampened) px dragged past −REVEAL_LEFT (left over-drag). */
   const overDrag = useDerivedValue(() =>
     Math.max(0, -(translateX.value + REVEAL_LEFT)),
   );
 
-  // Left-side growth
   const growProgress = useDerivedValue(() =>
     interpolate(overDrag.value, [0, GROW_THRESHOLD], [0, 1], Extrapolation.CLAMP),
   );
@@ -267,11 +180,6 @@ export function SwipeableListRow({
     ),
   );
 
-  // Right-side (pin) height growth is no longer needed — width-only elongation.
-  // rightGrowProgress is unused; kept derived value removed.
-
-  // ---- External open-state control -----------------------------------------
-
   useEffect(() => {
     if (openSide === 'left') {
       translateX.value = withSpring(-REVEAL_LEFT, SPRING);
@@ -282,15 +190,8 @@ export function SwipeableListRow({
     }
   }, [openSide, translateX]);
 
-  // ---- Gesture -------------------------------------------------------------
-
-  /** Called on the JS thread to fire a light-impact haptic (subtle, like a long-press tick). */
   const triggerHaptic = (): void => {
-    try {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch {
-      // silently ignore if haptics not available on this device/build
-    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   };
 
   const pan = Gesture.Pan()
@@ -303,42 +204,29 @@ export function SwipeableListRow({
     .onUpdate((e) => {
       const raw = startX.value + e.translationX;
 
-      // Three-position model: closed (0), open-right (+REVEAL_RIGHT), open-left (-REVEAL_LEFT).
-      // Each gesture can only move one step from where it started.
-      // — Starting at open-right: can only swipe back toward 0 (clamp raw ≥ 0).
-      // — Starting at open-left:  can only swipe back toward 0 (clamp raw ≤ 0).
-      // — Starting at closed:     can swipe to either side freely.
       const isStartRight = startX.value >= REVEAL_RIGHT / 2;
       const isStartLeft  = startX.value <= -REVEAL_LEFT / 2;
 
       let clamped = raw;
       if (isStartRight) {
-        // Coming from pin-open: only allow swiping back to closed (≥ 0).
         clamped = Math.max(0, raw);
       } else if (isStartLeft) {
-        // Coming from actions-open: only allow swiping back to closed (≤ 0).
         clamped = Math.min(0, raw);
       }
 
       if (clamped <= 0) {
-        // Left side — rubber-band past REVEAL_LEFT.
         translateX.value = clamped >= -REVEAL_LEFT
           ? clamped
           : -REVEAL_LEFT + (clamped + REVEAL_LEFT) * RUBBER_BAND;
       } else if (clamped <= REVEAL_RIGHT) {
-        // Normal right drag — no resistance.
         translateX.value = clamped;
-        hapticFired.value = 0; // reset if user pulls back into normal range
+        hapticFired.value = 0;
       } else {
-        // Right over-drag — elongation zone with two-phase resistance.
         const rawOver = clamped - REVEAL_RIGHT;
-        // Fire haptic exactly once when crossing the trigger threshold.
         if (hapticFired.value === 0 && rawOver >= ELONGATE_RAW_TRIGGER) {
           hapticFired.value = 1;
           scheduleOnRN(triggerHaptic);
         }
-        // Phase 1: normal RUBBER_BAND resistance.
-        // Phase 2: much heavier RUBBER_BAND_ELONGATE resistance past the trigger.
         translateX.value = rawOver <= ELONGATE_RAW_TRIGGER
           ? REVEAL_RIGHT + rawOver * RUBBER_BAND
           : REVEAL_RIGHT
@@ -352,13 +240,11 @@ export function SwipeableListRow({
       const isStartLeft  = startX.value <= -REVEAL_LEFT / 2;
 
       if (hapticFired.value === 1) {
-        // User dragged far enough → auto-pin and snap back to closed.
         hapticFired.value = 0;
         translateX.value = withSpring(0, SPRING);
         scheduleOnRN(onClose);
         scheduleOnRN(onPinPress);
       } else if (!isStartRight && !isStartLeft) {
-        // Starting from closed — snap to whichever side won.
         if (x <= -REVEAL_LEFT / 2 || e.velocityX < -600) {
           translateX.value = withSpring(-REVEAL_LEFT, SPRING);
           scheduleOnRN(onOpenLeft);
@@ -370,7 +256,6 @@ export function SwipeableListRow({
           scheduleOnRN(onClose);
         }
       } else {
-        // Starting from an open position — either close or stay open.
         if (isStartRight && (x <= REVEAL_RIGHT / 2 || e.velocityX < -600)) {
           translateX.value = withSpring(0, SPRING);
           scheduleOnRN(onClose);
@@ -379,10 +264,8 @@ export function SwipeableListRow({
           scheduleOnRN(onClose);
         } else if (isStartRight) {
           translateX.value = withSpring(REVEAL_RIGHT, SPRING);
-          // already open-right, no callback needed
         } else {
           translateX.value = withSpring(-REVEAL_LEFT, SPRING);
-          // already open-left, no callback needed
         }
       }
     });
@@ -390,8 +273,6 @@ export function SwipeableListRow({
   const contentStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
   }));
-
-  // ---- Left-side pill styles (growth + label fade) -------------------------
 
   const pillGrowStyle = useAnimatedStyle(() => {
     const h = interpolate(growProgress.value, [0, 1], [PILL_H, PILL_H_MAX]);
@@ -405,24 +286,11 @@ export function SwipeableListRow({
     transform: [{ scale: interpolate(growProgress.value, [0, 1], [1, 1.25]) }],
   }));
 
-  // ---- Right-side (pin) pill styles ----------------------------------------
-
-  /**
-   * Width is derived directly from translateX so the pill always fills exactly
-   * the space between PIN_LEFT and the content's left edge (minus THUMB_GAP).
-   * This prevents both clipping and overflow at any swipe distance.
-   */
   const pinPillStyle = useAnimatedStyle(() => {
-    // Available space = how far the content has shifted right, minus margins.
     const available = translateX.value - PIN_LEFT - THUMB_GAP;
     const w = Math.max(PILL_W, Math.min(available, PIN_W_MAX));
     return { width: w };
   });
-
-  // ---- Left-side stagger (per-pill visibility + separation) ----------------
-  //   3-pill mode (showMove=true):  Delete 0→0.5, Move 0.25→0.75, Share 0.5→1.0
-  //   2-pill mode (showMove=false): Delete 0→0.5, Share 0.25→1.0
-  //   Separation animation only applies to 3-pill layout.
 
   const deleteCellStyle = useAnimatedStyle(() => {
     const vis = interpolate(openProgress.value, [0, 0.5], [0, 1], Extrapolation.CLAMP);
@@ -438,31 +306,22 @@ export function SwipeableListRow({
       ? interpolate(openProgress.value, [0.5, 1], [0, 1], Extrapolation.CLAMP)
       : interpolate(openProgress.value, [0.25, 1], [0, 1], Extrapolation.CLAMP);
     const sep = separateProgress.value * SEPARATE_SPREAD;
-    // In 2-pill mode Share sits at MOVE_RIGHT (no separation multiplier).
     const baseRight = showMove ? SHARE_RIGHT : MOVE_RIGHT;
     const sepMultiplier = showMove ? 2 : 0;
     return { right: baseRight + sep * sepMultiplier, opacity: vis, transform: [{ scale: vis }] };
   });
-
-  // ---- Right-side (pin) cell style -----------------------------------------
-  // Opacity-only visibility — no scale transform, so the pill never shifts left
-  // from its anchor at PIN_LEFT, preventing clipping on the left edge.
 
   const pinCellStyle = useAnimatedStyle(() => {
     const vis = interpolate(pinProgress.value, [0, 0.6], [0, 1], Extrapolation.CLAMP);
     return { opacity: vis };
   });
 
-  // ---- Pin indicator badge (shown on the row when pinned, fades on any swipe) ----
-
   const pinIndicatorBadgeStyle = useAnimatedStyle(() => {
-    // Fade out quickly as soon as the user starts swiping in either direction.
     const leftFade  = interpolate(openProgress.value, [0, 0.2], [1, 0], Extrapolation.CLAMP);
     const rightFade = interpolate(pinProgress.value,  [0, 0.2], [1, 0], Extrapolation.CLAMP);
     return { opacity: Math.min(leftFade, rightFade) };
   });
 
-  /** Closes the row then fires an action. */
   const runAction = (action: () => void): void => {
     onClose();
     action();
@@ -470,7 +329,6 @@ export function SwipeableListRow({
 
   return (
     <View style={styles.container}>
-      {/* Pin container — left side, revealed by swiping right. */}
       <View
         style={styles.pinContainer}
         pointerEvents={openSide === 'right' ? 'box-none' : 'none'}
@@ -490,16 +348,12 @@ export function SwipeableListRow({
         </Animated.View>
       </View>
 
-      {/* Swipeable content — shifts left or right to reveal pills. */}
       <GestureDetector gesture={pan}>
         <Animated.View style={[styles.content, contentStyle]}>
           {children}
         </Animated.View>
       </GestureDetector>
 
-      {/* Pin indicator badge — absolutely positioned at the row's trailing edge.
-          Lives outside the sliding content so it stays fixed while fading out.
-          When a trailing chevron is also shown, offset leftward to avoid overlap. */}
       {isPinned && (
         <Animated.View
           style={[
@@ -513,7 +367,6 @@ export function SwipeableListRow({
         </Animated.View>
       )}
 
-      {/* Trailing chevron overlay — fixed at the row's right edge, fades on any swipe. */}
       {trailingChevron && (
         <Animated.View
           style={[styles.trailingChevron, pinIndicatorBadgeStyle]}
@@ -523,12 +376,10 @@ export function SwipeableListRow({
         </Animated.View>
       )}
 
-      {/* Actions container — right side, revealed by swiping left. */}
       <View
         style={styles.actionsContainer}
         pointerEvents={openSide === 'left' ? 'box-none' : 'none'}
       >
-        {/* Share (Upload) — leftmost, appears last when opening */}
         <Animated.View style={[styles.actionCell, shareCellStyle]}>
           <Pressable
             onPress={() => runAction(onSharePress)}
@@ -543,7 +394,6 @@ export function SwipeableListRow({
           </Pressable>
         </Animated.View>
 
-        {/* Move (Folder) — middle: only rendered in 3-pill mode */}
         {showMove && (
           <Animated.View style={[styles.actionCell, moveCellStyle]}>
             <Pressable
@@ -560,7 +410,6 @@ export function SwipeableListRow({
           </Animated.View>
         )}
 
-        {/* Delete (Trash) — rightmost, appears first when opening */}
         <Animated.View style={[styles.actionCell, deleteCellStyle]}>
           <Pressable
             onPress={() => runAction(onDeletePress)}
@@ -579,10 +428,6 @@ export function SwipeableListRow({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const styles = StyleSheet.create({
   container: {
     overflow: 'hidden',
@@ -590,15 +435,12 @@ const styles = StyleSheet.create({
   content: {
     backgroundColor: Colors.background,
   },
-  /** Absolute overlay for the Pin pill — left side. */
   pinContainer: {
     ...StyleSheet.absoluteFillObject,
   },
-  /** Absolute overlay for Share/Move/Delete pills — right side. */
   actionsContainer: {
     ...StyleSheet.absoluteFillObject,
   },
-  /** Cell for each right-side action pill. left/right position driven by animated style. */
   actionCell: {
     position: 'absolute',
     top: 0,
@@ -607,10 +449,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
-  /**
-   * Pin cell — left-anchored at PIN_LEFT, wide enough for the fully elongated pill.
-   * Uses opacity-only animation so the pill's left edge never moves.
-   */
   pinCell: {
     position: 'absolute',
     left: PIN_LEFT,
@@ -620,7 +458,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'flex-start',
   },
-  /** Pin indicator badge — fixed at the trailing edge of the row, fades on swipe. */
   pinIndicatorBadge: {
     position: 'absolute',
     right: 4,
@@ -629,11 +466,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  /** Shifted left when a trailing chevron is also displayed. */
   pinIndicatorBadgeWithChevron: {
     right: 28,
   },
-  /** Chevron overlay for folder rows — same fade behaviour as the pin indicator badge. */
   trailingChevron: {
     position: 'absolute',
     right: 4,
@@ -648,7 +483,6 @@ const styles = StyleSheet.create({
   pillPressed: {
     opacity: 0.75,
   },
-  /** Static pill base — height and borderRadius animated via pillGrowStyle on left side. */
   pill: {
     width: PILL_W,
     height: PILL_H,
@@ -656,7 +490,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  /** Pin pill — fixed height/radius; only width is animated via pinPillStyle. */
   pinPill: {
     width: PILL_W,
     height: PILL_H,

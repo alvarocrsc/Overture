@@ -26,29 +26,12 @@ import BottomDrawer from '@/src/components/drawers/BottomDrawer';
 import CreateListDrawerContent from '@/src/components/drawers/CreateListDrawerContent';
 import type { ListSummary } from '@/src/types/lists.types';
 
-// ---------------------------------------------------------------------------
-// Figma measurements — "Lists list (Dark)" frame, node 1394:114
-// ---------------------------------------------------------------------------
-/** Horizontal padding on both sides of the 390px screen → 350px content. */
 const SCREEN_H_PAD = 20;
-/** "Create new list" button y-position from screen top. */
 const CREATE_BTN_TOP = 125;
-/** "Create new list" button height. */
 const CREATE_BTN_H = 40;
-/** Gap between list rows (Figma: 57px start-to-start − 42px row height). */
 const ROW_GAP = 15;
-/** Title y-position (status-bar-relative). */
 const TITLE_TOP = 71;
 
-/**
- * Screen that shows all of a user's lists.
- *
- * Route: `/user-lists/[userId]`
- *
- * If the authenticated user matches `userId` this renders the own-profile
- * variant (owned + saved lists, plus a "Create new list" button).
- * Otherwise it renders the public lists for the given user.
- */
 export default function UserListsScreen(): React.JSX.Element {
   const params = useLocalSearchParams<{ userId: string }>();
   const insets = useSafeAreaInsets();
@@ -57,8 +40,6 @@ export default function UserListsScreen(): React.JSX.Element {
   const userId = Number(params.userId);
   const isOwn = user != null && userId === user.id;
 
-  // Conditionally call hooks — but Rules of Hooks requires we always call both
-  // and choose the appropriate result below.
   const myListsQ = useMyLists();
   const userListsQ = useUserLists(isOwn ? null : userId);
 
@@ -81,7 +62,6 @@ export default function UserListsScreen(): React.JSX.Element {
 
   const listHeaderContent = (
     <>
-      {/* ── "Create new list" button (own profile only) ── */}
       {isOwn && (
         <Pressable
           style={({ pressed }) => [
@@ -110,7 +90,6 @@ export default function UserListsScreen(): React.JSX.Element {
     <View style={styles.screen}>
       <StatusBar style="light" />
 
-      {/* ── Back button ── */}
       <Pressable
         style={[styles.backBtn, { top: insets.top + 10 }]}
         onPress={() => router.back()}
@@ -119,12 +98,10 @@ export default function UserListsScreen(): React.JSX.Element {
         <Ionicons name="chevron-back" size={24} color={Colors.white} />
       </Pressable>
 
-      {/* ── Page title ── */}
       <Text style={[styles.title, { top: insets.top + TITLE_TOP - 34 }]}>
         Lists
       </Text>
 
-      {/* ── Lists ── */}
       {listsQuery.isLoading ? (
         <View style={styles.loading}>
           <ActivityIndicator color={Colors.white} />
@@ -150,7 +127,6 @@ export default function UserListsScreen(): React.JSX.Element {
         />
       )}
 
-      {/* ── Create list drawer ── */}
       <BottomDrawer
         visible={drawerVisible}
         onClose={handleDrawerClose}
@@ -198,7 +174,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_H_PAD,
   },
   listHeader: {
-    // The create button sits above the first row.
     marginBottom: ROW_GAP,
   },
   createBtn: {
@@ -208,7 +183,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     height: CREATE_BTN_H,
     paddingLeft: 20,
-    // Width from Figma: 340px (5px indent from 350px content area).
     marginLeft: 5,
     marginRight: 5,
   },

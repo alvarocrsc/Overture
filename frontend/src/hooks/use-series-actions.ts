@@ -10,7 +10,6 @@ import { seriesKeys } from './use-series-detail';
 import type { SeriesDisplayPrefs } from '@/src/types/series.types';
 
 interface LogSeriesInput {
-  /** Rating value in 0.5 increments, 0.5–5. */
   value: number;
   watched_on?: string;
   is_rewatch?: boolean;
@@ -26,11 +25,6 @@ interface UpdateDisplayPrefsInput {
   custom_backdrop_path?: string | null;
 }
 
-/**
- * Bundle of mutations for interacting with a single series. Mirrors
- * useFilmActions but uses the series tmdb_id when creating ratings/watchlist
- * entries.
- */
 interface SeriesActions {
   logSeries: UseMutationResult<void, Error, LogSeriesInput>;
   removeLog: UseMutationResult<void, Error, number>;

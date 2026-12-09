@@ -11,7 +11,6 @@ interface Props {
   item: FilmSearchResult | SeriesSearchResult;
   isLogged?: boolean;
   isInWatchlist?: boolean;
-  /** When true, the log and watchlist action icons are hidden. */
   hideActions?: boolean;
   onPress: () => void;
   onLogPress: () => void;
@@ -123,10 +122,6 @@ export default function MediaSearchItem({
   );
 }
 
-/**
- * Recent searches store full image URLs; live search results store
- * TMDB paths. Detect which one we have and resolve accordingly.
- */
 function resolveThumbnail(path: string | null): string | null {
   if (!path) return null;
   if (path.startsWith('http')) return path;
@@ -175,7 +170,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   titleSeries: {
-    // reserves room for the icon so it never overflows the container
     paddingRight: 18,
   },
   seriesIcon: {

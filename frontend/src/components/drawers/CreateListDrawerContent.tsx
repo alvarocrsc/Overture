@@ -22,8 +22,6 @@ interface CreateListDrawerContentProps {
   onListCreated: (newList: ListSummary) => void;
 }
 
-// Sheet-specific surface colors (follow the local-const pattern used by the
-// other drawer content components).
 const ICON_BG = '#0e0e0e';
 const FIELD_BG = '#292929';
 const TOGGLE_TRACK = '#1b1b1b';
@@ -31,16 +29,6 @@ const TOGGLE_ACTIVE = 'rgba(126, 126, 126, 0.19)';
 const SAVE_DISABLED = '#8e8e8e';
 const DIVIDER = '#3a3a3a';
 
-/**
- * Body of the "Create list" step rendered inside `BottomDrawer`.
- *
- * Collects a name, optional description, optional icon image, ranked flag
- * and default view mode, then creates the list (and uploads the icon if
- * one was chosen) before handing the new list back to the parent.
- *
- * The icon is only uploaded after the list is created — until Save is
- * pressed the picked image lives purely as a local URI.
- */
 export default function CreateListDrawerContent({
   tmdbId: _tmdbId,
   mediaType: _mediaType,
@@ -97,8 +85,6 @@ export default function CreateListDrawerContent({
       return;
     }
 
-    // The list now exists. Upload the icon as a best-effort follow-up so a
-    // failed image upload never discards the created list.
     if (iconUri) {
       try {
         await upload({ listId: newList.id, imageUri: iconUri });
@@ -113,7 +99,6 @@ export default function CreateListDrawerContent({
 
   return (
     <View>
-      {/* Header */}
       <View style={styles.header}>
         <Pressable
           onPress={onBack}
@@ -129,7 +114,6 @@ export default function CreateListDrawerContent({
         <View style={styles.backButton} />
       </View>
 
-      {/* Icon + Ranked toggle */}
       <View style={styles.iconRow}>
         <Pressable
           onPress={() => void handlePickIcon()}
@@ -170,7 +154,6 @@ export default function CreateListDrawerContent({
         </View>
       </View>
 
-      {/* Name */}
       <Text style={styles.fieldLabel}>NAME</Text>
       <View style={styles.fieldBox}>
         <TextInput
@@ -186,7 +169,6 @@ export default function CreateListDrawerContent({
         />
       </View>
 
-      {/* Description */}
       <View style={[styles.fieldBox, styles.descriptionBox]}>
         <TextInput
           value={description}
@@ -202,7 +184,6 @@ export default function CreateListDrawerContent({
         />
       </View>
 
-      {/* Default view mode */}
       <Text style={styles.fieldLabel}>DEFAULT VIEW MODE</Text>
       <View style={styles.viewModeBox}>
         <Pressable
@@ -240,7 +221,6 @@ export default function CreateListDrawerContent({
         </Pressable>
       </View>
 
-      {/* Save */}
       <Pressable
         onPress={() => void handleSave()}
         disabled={!canSave}
@@ -256,11 +236,6 @@ export default function CreateListDrawerContent({
       </Pressable>
 
       {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
-
-      {/* TODOs (deferred):
-          - Navigate to the new list's detail screen after creation.
-          - Ranked ordering UI (drag-to-reorder) on the detail screen.
-          - Collaborative lists (invite other members). */}
     </View>
   );
 }
@@ -269,7 +244,6 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
   },
-  // ── Header ───────────────────────────────────────────────────────────────
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -290,7 +264,6 @@ const styles = StyleSheet.create({
     color: Colors.white,
     letterSpacing: LetterSpacing.tight,
   },
-  // ── Icon + Ranked toggle ─────────────────────────────────────────────────
   iconRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -346,7 +319,6 @@ const styles = StyleSheet.create({
   toggleTextActive: {
     color: Colors.white,
   },
-  // ── Fields ───────────────────────────────────────────────────────────────
   fieldLabel: {
     fontFamily: FontFamily.semiBold,
     fontSize: 10,
@@ -378,7 +350,6 @@ const styles = StyleSheet.create({
     minHeight: 80,
     paddingVertical: 0,
   },
-  // ── View mode ────────────────────────────────────────────────────────────
   viewModeBox: {
     backgroundColor: FIELD_BG,
     borderRadius: 12,
@@ -405,7 +376,6 @@ const styles = StyleSheet.create({
     backgroundColor: DIVIDER,
     marginHorizontal: 14,
   },
-  // ── Save ─────────────────────────────────────────────────────────────────
   saveButton: {
     height: 43,
     borderRadius: 12,

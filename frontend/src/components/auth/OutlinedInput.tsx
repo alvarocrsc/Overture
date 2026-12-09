@@ -24,25 +24,10 @@ interface OutlinedInputProps {
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   secureTextEntry?: boolean;
-  /** When true renders a password-visibility toggle icon on the right. */
   showToggle?: boolean;
-  /** Focuses the input after the screen transition settles (400 ms delay). */
   autoFocus?: boolean;
 }
 
-/**
- * Bordered input used on the Login screen. Renders a full-width pill
- * with a white 1 px border. When showToggle is true an eye icon toggles
- * the password visibility.
- *
- * @param value - Controlled input value.
- * @param onChangeText - Change handler.
- * @param placeholder - Placeholder label.
- * @param keyboardType - React Native keyboard type.
- * @param autoCapitalize - Capitalisation behaviour.
- * @param secureTextEntry - Whether the input is masked by default.
- * @param showToggle - Renders an eye toggle for password fields.
- */
 export function OutlinedInput({
   value,
   onChangeText,

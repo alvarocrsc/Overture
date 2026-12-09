@@ -6,14 +6,8 @@ import DotGrid from './DotGrid';
 import type { MostWatchedPerson } from '@/src/types/stats.types';
 
 interface Props {
-  /** Up to 3 entries; index 0 = #1, index 1 = #2, index 2 = #3. */
   items: MostWatchedPerson[];
   label: 'DIRECTORS' | 'ACTORS';
-  /**
-   * When true (used for actors), the bar content is laid out bottom-up:
-   * name + count at the top, avatar in the middle, rank at the bottom.
-   * The section title also moves to the bottom-left.
-   */
   mirror?: boolean;
 }
 
@@ -88,19 +82,16 @@ function Bar({ layout, person, mirror }: BarProps): React.JSX.Element {
         },
       ]}
     >
-      {/* Rank — top in directors, bottom (dangling end) in actors. */}
       <Text style={[styles.rank, mirror ? styles.rankBottom : styles.rankTop]}>
         #{layout.rank}
       </Text>
 
-      {/* Avatar */}
       <View style={[styles.avatar, { top: layout.avatarTop }]}>
         {profileUri ? (
           <Image source={{ uri: profileUri }} style={styles.avatarImage} />
         ) : null}
       </View>
 
-      {/* Name + count — bottom in directors, top (ceiling end) in actors. */}
       <View
         style={[
           styles.textBlock,
@@ -130,7 +121,6 @@ export default function MostWatchedPodium({
 
   return (
     <View style={styles.container}>
-      {/* Background dotted lines */}
       <DotGrid
         width={CONTAINER_W}
         height={CONTAINER_H}
@@ -138,7 +128,6 @@ export default function MostWatchedPodium({
         spacing={DOT_SPACING}
       />
 
-      {/* Podium bars */}
       {layout.map((slot) => (
         <Bar
           key={slot.rank}
@@ -148,7 +137,6 @@ export default function MostWatchedPodium({
         />
       ))}
 
-      {/* Section title — top-right for directors, bottom-right for actors. */}
       <View
         style={[
           styles.titleBlock,

@@ -39,7 +39,6 @@ const OVERTURE_LOGO = require<number>('@/assets/images/overture-logo.png');
 const SCREEN_PADDING = 20;
 const CELL_GAP = 3;
 const MAX_CELL_SIZE = 32;
-/** Cell size ceiling in compact mode, so more of the grid fits on screen. */
 const MAX_COMPACT_CELL_SIZE = 18;
 const ROW_LABEL_WIDTH = 18;
 const CELL_RADIUS = 5;
@@ -53,28 +52,11 @@ const EXPAND_DURATION = 220;
 
 interface EpisodeRatingsSectionProps {
   tmdbId: number;
-  /** Whose ratings to show. Shared with the seasons carousel. */
   source: RatingSource;
   onSourceChange: (source: RatingSource) => void;
-  /** Fired when any episode cell is tapped in an expanded state. */
   onEpisodeCellPress: (seasonNumber: number, episodeNumber: number) => void;
 }
 
-/**
- * The "Episode Ratings" heatmap on the series screen.
- *
- * Has three states, all animated rather than jumping:
- * - **Collapsed** — one cell per season, showing that season's average.
- * - **Expanded** — the full grid, one cell per episode: seasons across,
- *   episode numbers down.
- * - **Expanded compact** — the same grid at a smaller cell size, so a long
- *   running show fits on screen without scrolling.
- *
- * The grid grows with the content rather than scrolling internally: it sits
- * inside the series screen's own scroll view, and nesting a second vertical
- * scroller inside that would fight it for the gesture. Compact mode is what
- * makes a 25-episode, 10-season show manageable.
- */
 export default function EpisodeRatingsSection({
   tmdbId,
   source,
@@ -92,7 +74,6 @@ export default function EpisodeRatingsSection({
 
   const seasons = useMemo<SeasonSummary[]>(() => seasonsQ.data ?? [], [seasonsQ.data]);
 
-  /** Fast lookup for the sparse cell payload, keyed "season:episode". */
   const cellsByKey = useMemo<Map<string, GridCell>>(() => {
     const map = new Map<string, GridCell>();
     for (const cell of gridQ.data?.cells ?? []) {
@@ -103,18 +84,12 @@ export default function EpisodeRatingsSection({
 
   const contentWidth = screenWidth - SCREEN_PADDING * 2;
 
-  /** Cell size for the collapsed row: one cell per season, capped at the Figma size. */
   const collapsedCellSize = useMemo(() => {
     if (seasons.length === 0) return MAX_CELL_SIZE;
     const available = contentWidth - CELL_GAP * (seasons.length - 1);
     return Math.min(MAX_CELL_SIZE, Math.floor(available / seasons.length));
   }, [contentWidth, seasons.length]);
 
-  /**
-   * Cell size for the expanded grid. Columns share the width left after the
-   * episode-number gutter, capped so a show with two seasons does not render
-   * absurdly wide cells.
-   */
   const expandedCellSize = useMemo(() => {
     if (seasons.length === 0) return MAX_CELL_SIZE;
     const available =
@@ -123,13 +98,11 @@ export default function EpisodeRatingsSection({
     return Math.max(8, Math.min(cap, Math.floor(available / seasons.length)));
   }, [contentWidth, seasons.length, isCompact]);
 
-  /** Tallest season decides how many rows the grid has. */
   const maxEpisodes = useMemo(
     () => seasons.reduce((max, s) => Math.max(max, s.episode_count), 0),
     [seasons],
   );
 
-  // The progress marker is personal, so it has no meaning in app-average mode.
   const currentEpisode =
     source === 'user' ? (gridQ.data?.currentEpisode ?? null) : null;
 
@@ -220,14 +193,9 @@ interface SourceSwitchProps {
   onChange: (source: RatingSource) => void;
   avatarUrl: string | null;
   username: string;
-  /** Signed-out users only ever see app-wide averages. */
   disabled: boolean;
 }
 
-/**
- * Two-position switch choosing between the user's own ratings and the
- * app-wide average. The selected pill slides rather than cutting across.
- */
 function SourceSwitch({
   source,
   onChange,
@@ -280,7 +248,6 @@ interface CollapsedSeasonRowProps {
   cellSize: number;
 }
 
-/** One cell per season, showing that season's average rating. */
 function CollapsedSeasonRow({
   seasons,
   cellSize,
@@ -334,7 +301,6 @@ interface ExpandedGridProps {
   onCellPress: (seasonNumber: number, episodeNumber: number) => void;
 }
 
-/** The full heatmap: seasons across the top, episode numbers down the side. */
 function ExpandedGrid({
   seasons,
   maxEpisodes,
@@ -368,7 +334,6 @@ function ExpandedGrid({
           </View>
 
           {seasons.map((season) => {
-            // Seasons are uneven, so a row can run past a short season's end.
             if (episodeNumber > season.episode_count) {
               return (
                 <View

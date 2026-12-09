@@ -27,13 +27,6 @@ interface CastCrewGenresTabsProps {
 
 const INITIAL_VISIBLE = 10;
 
-/**
- * Three-option switcher (Cast / Crew / Genres) with a vertical list of
- * the selected category. Cast rows show avatar + name + character; crew
- * rows show avatar + name + job (one row per job, so a person can appear
- * multiple times with different jobs); genres render as a stack of
- * pill rows.
- */
 export default function CastCrewGenresTabs({
   cast,
   crew,
@@ -63,7 +56,6 @@ export default function CastCrewGenresTabs({
 
   return (
     <View style={styles.container}>
-      {/* Tab switcher */}
       <View style={styles.tabs}>
         {(['cast', 'crew', 'genres'] as const).map((tab) => {
           const isActive = tab === activeTab;
@@ -82,7 +74,6 @@ export default function CastCrewGenresTabs({
         })}
       </View>
 
-      {/* List */}
       <View style={styles.list}>
         {list.kind === 'people'
           ? list.rows.slice(0, visibleCount).map((row, idx) => {

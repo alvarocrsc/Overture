@@ -8,16 +8,11 @@ import {
 
 export type LogMediaType = 'film' | 'series';
 
-/**
- * Identifies a single episode when the log flow is being used to rate one.
- * Null for a film or a whole series.
- */
 export interface LogEpisodeInfo {
   seasonNumber: number;
   episodeNumber: number;
 }
 
-/** Initial film/series data passed in when entering the log flow. */
 interface LogTitleInfo {
   tmdbId: number;
   mediaType: LogMediaType;
@@ -25,17 +20,10 @@ interface LogTitleInfo {
   year: string | null;
   director: string | null;
   posterPath: string | null;
-  /** TMDB backdrop paths available for attachment to a review. */
   availableBackdrops: string[];
-  /**
-   * Set when rating one episode rather than the whole title. The flow is
-   * otherwise identical — only the endpoint the details screen submits to
-   * changes.
-   */
   episode: LogEpisodeInfo | null;
 }
 
-/** Mutable user input collected across the log flow. */
 interface LogUserInput {
   rating: number;
   watchedOn: Date;
@@ -48,23 +36,16 @@ export interface LogContextValue extends LogTitleInfo, LogUserInput {
   setRating: (v: number) => void;
   setWatchedOn: (d: Date) => void;
   setReviewBody: (s: string) => void;
-  /** Adds the backdrop path if absent (cap 10), removes it if present. */
   toggleBackdrop: (path: string) => void;
   setIsRewatch: (v: boolean) => void;
-  /** Resets all collected user input to defaults. */
   reset: () => void;
 }
 
 const MAX_BACKDROPS = 10;
-/** Canonical 0.0-10.0 scale — the midpoint, i.e. 2.5 stars. */
 const DEFAULT_RATING = 5.0;
 
 const LogContext = createContext<LogContextValue | null>(null);
 
-/**
- * Hook returning the active log context. Must be used inside LogProvider.
- * @throws If called outside of LogProvider.
- */
 export function useLog(): LogContextValue {
   const ctx = useContext(LogContext);
   if (!ctx) {
@@ -77,13 +58,6 @@ interface LogProviderProps extends LogTitleInfo {
   children: React.ReactNode;
 }
 
-/**
- * Provides shared log-flow state to the rating + details screens. The title
- * info (tmdbId, mediaType, etc.) is fixed for the lifetime of the flow and
- * passed in via props from the route layout. User input (rating, watchedOn,
- * review, backdrops) is initialised to sensible defaults and mutated by the
- * screens via the setters returned from useLog().
- */
 export function LogProvider({
   tmdbId,
   mediaType,

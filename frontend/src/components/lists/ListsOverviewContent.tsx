@@ -38,34 +38,19 @@ import FolderNameInputDrawerContent from '@/src/components/drawers/FolderNameInp
 import MoveToFolderDrawerContent from '@/src/components/drawers/MoveToFolderDrawerContent';
 import type { ListFolder, ListSummary } from '@/src/types/lists.types';
 
-// ---------------------------------------------------------------------------
-// Figma measurements — "Lists list (Dark)" frame.
-// ---------------------------------------------------------------------------
 const SCREEN_H_PAD = 20;
 const ROW_GAP = 15;
 
-/** A union row so lists and folders render in a single FlatList. */
 type OverviewRow =
   | { kind: 'list'; list: ListSummary }
   | { kind: 'folder'; folder: ListFolder };
 
-/** Identifies which row has a swipe panel open. Both lists and folders use
- * numeric IDs; the kind field prevents collisions between them. */
 type OpenRow = { id: number; kind: 'list' | 'folder'; side: 'left' | 'right' } | null;
 
 interface ListsOverviewContentProps {
-  /** The folder being viewed, or null for the root level. */
   folderId: number | null;
 }
 
-/**
- * Folder-aware lists overview shared by `/lists/me` and
- * `/lists/folder/[folderId]`.
- *
- * Renders the lists inside the current folder first (each swipe-to-reveal
- * with Share / Move / Delete actions) followed by the folder's subfolders.
- * Only one swipe row is open at a time, tracked by `openRowId`.
- */
 export default function ListsOverviewContent({
   folderId,
 }: ListsOverviewContentProps): React.JSX.Element {
@@ -82,9 +67,7 @@ export default function ListsOverviewContent({
   const folders = data?.folders ?? [];
   const currentFolder = data?.currentFolder ?? null;
 
-  // openRow tracks which row is open and which direction (left = actions, right = pin).
   const [openRow, setOpenRow] = useState<OpenRow>(null);
-  // Drawer visibility / targets.
   const [createListVisible, setCreateListVisible] = useState(false);
   const [folderInputVisible, setFolderInputVisible] = useState(false);
   const [moveTarget, setMoveTarget] = useState<ListSummary | null>(null);
@@ -101,7 +84,6 @@ export default function ListsOverviewContent({
 
   const handleShare = (list: ListSummary): void => {
     setOpenRow(null);
-    // TODO: replace with a real shareable deep link once list URLs exist.
     void Share.share({
       message: `Check out the list "${list.title}" on Overture`,
     });
@@ -147,7 +129,6 @@ export default function ListsOverviewContent({
       {
         text: 'Delete',
         style: 'destructive',
-        // TODO: implement deleteFolder backend endpoint and hook.
         onPress: () => { void folder; },
       },
     ]);
@@ -238,7 +219,6 @@ export default function ListsOverviewContent({
     <View style={styles.screen}>
       <StatusBar style="light" />
 
-      {/* Back button */}
       <Pressable
         style={[styles.backBtn, { top: insets.top + 10 }]}
         onPress={() => router.back()}
@@ -247,12 +227,10 @@ export default function ListsOverviewContent({
         <Ionicons name="chevron-back" size={24} color={Colors.white} />
       </Pressable>
 
-      {/* Title — vertically aligned with the back button (both at insets.top + 10). */}
       <Text style={[styles.title, { top: insets.top + 5}]} numberOfLines={1}>
         {currentFolder?.name ?? 'Lists'}
       </Text>
 
-      {/* Content */}
       {isLoading ? (
         <View style={styles.loading}>
           <ActivityIndicator color={Colors.white} />
@@ -277,7 +255,6 @@ export default function ListsOverviewContent({
         />
       )}
 
-      {/* Create list drawer */}
       <BottomDrawer
         visible={createListVisible}
         onClose={() => setCreateListVisible(false)}
@@ -294,7 +271,6 @@ export default function ListsOverviewContent({
         />
       </BottomDrawer>
 
-      {/* New folder drawer */}
       <BottomDrawer
         visible={folderInputVisible}
         onClose={() => setFolderInputVisible(false)}
@@ -310,7 +286,6 @@ export default function ListsOverviewContent({
         />
       </BottomDrawer>
 
-      {/* Move to folder drawer */}
       <BottomDrawer
         visible={moveTarget !== null}
         onClose={() => setMoveTarget(null)}

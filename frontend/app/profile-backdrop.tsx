@@ -28,20 +28,9 @@ import {
 } from '@/src/lib/colors';
 import type { BackdropOption } from '@/src/types/profile.types';
 
-/** Characters required before a search replaces the rated-titles list. */
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DEBOUNCE_MS = 400;
 
-/**
- * Profile banner picker.
- *
- * Opens on the user's own titles ordered by how highly they rated them, and
- * switches to a TMDB title search once they type. Choosing a backdrop saves
- * immediately — there is no confirm step, so the profile reflects the change
- * as soon as the tick lands.
- *
- * Reached from Settings for now; it belongs in Edit profile once that exists.
- */
 export default function ProfileBackdropScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
 
@@ -64,8 +53,6 @@ export default function ProfileBackdropScreen(): React.JSX.Element {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       const trimmed = text.trim();
-      // Below the threshold the query resets to '', which is the rated list —
-      // so backspacing out of a search returns there rather than searching "a".
       setDebouncedSearch(trimmed.length >= MIN_SEARCH_LENGTH ? trimmed : '');
     }, SEARCH_DEBOUNCE_MS);
   }, []);
@@ -111,7 +98,6 @@ export default function ProfileBackdropScreen(): React.JSX.Element {
         )
       : null;
 
-  // Null while removing — variables is null then, and no cell should spin.
   const pending = updateBackdrop.isPending ? updateBackdrop.variables : null;
   const pendingKey = pending
     ? backdropOptionKey(pending.media_type, pending.tmdb_id)

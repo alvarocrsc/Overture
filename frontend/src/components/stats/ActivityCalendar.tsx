@@ -14,17 +14,11 @@ interface Props {
 
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
-/**
- * Returns the index (0-6) of a date column when the week starts on Monday.
- */
 function mondayWeekday(date: Date): number {
   const d = date.getDay();
   return d === 0 ? 6 : d - 1;
 }
 
-/**
- * Formats a Date to ISO YYYY-MM-DD using local time.
- */
 function toISODate(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -33,22 +27,12 @@ function toISODate(date: Date): string {
 }
 
 interface Cell {
-  /** Day-of-month number, or null for blanks before the 1st. */
   day: number | null;
-  /** ISO YYYY-MM-DD for this cell (null for spacers). */
   iso: string | null;
-  /** Matching CalendarEntry for the date, if any. */
   entry: CalendarEntry | null;
 }
 
-/**
- * Monthly calendar grid showing the user's logged activity for the
- * current calendar month. Days with logged films show the title's
- * backdrop and the highest rating given that day.
- */
 export default function ActivityCalendar({ calendar }: Props): React.JSX.Element {
-  // Stats aggregate films and series together, so there is no single media
-  // type; the calendar is labelled with the film format.
   const ratingFormat = useRatingFormat('film');
   const today = new Date();
   const todayISO = toISODate(today);
@@ -95,8 +79,6 @@ export default function ActivityCalendar({ calendar }: Props): React.JSX.Element
               return (
               <View key={cIdx} style={styles.cellWrapper}>
                 {cell.day === null ? (
-                  // Transparent spacer — keeps grid columns aligned without
-                  // showing a filled cell for days outside the current month.
                   <View style={styles.cellSpacer} />
                 ) : cell.entry ? (
                   <View style={styles.cellFilled}>
@@ -109,7 +91,6 @@ export default function ActivityCalendar({ calendar }: Props): React.JSX.Element
                       />
                     ) : null}
                     <View style={styles.cellOverlay} />
-                    {/* Day number + rating on the same baseline row */}
                     <View style={styles.cellTopRow}>
                       <Text style={styles.cellDay}>{cell.day}</Text>
                       <View style={styles.cellRating}>

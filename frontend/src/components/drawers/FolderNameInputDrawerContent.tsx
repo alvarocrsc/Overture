@@ -19,24 +19,11 @@ const FIELD_BG = '#292929';
 const CONFIRM_DISABLED = '#8e8e8e';
 
 interface FolderNameInputDrawerContentProps {
-  /** Parent folder for the new folder, or null to create at the root. */
   parentFolderId: number | null;
-  /** Returns to the previous step without creating anything. */
   onCancel: () => void;
-  /** Called with the created folder once the request succeeds. */
   onCreated: (folder: ListFolder) => void;
 }
 
-/**
- * Body of the "New Folder" step rendered inside `BottomDrawer`.
- *
- * Collects a folder name and creates the folder under `parentFolderId`.
- *
- * Keyboard handling: `useKeyboardAnimation` adds animated `paddingBottom`
- * equal to the keyboard height. Because BottomDrawer measures its children
- * via `onLayout`, the sheet automatically grows and slides above the keyboard
- * as the user types.
- */
 export default function FolderNameInputDrawerContent({
   parentFolderId,
   onCancel,
@@ -46,8 +33,6 @@ export default function FolderNameInputDrawerContent({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { create, isPending } = useCreateFolder();
 
-  // Track keyboard height in a Reanimated SharedValue so BottomDrawer's
-  // onLayout callback sees the increased height and slides the sheet up.
   const kbHeight = useSharedValue(0);
   useKeyboardHandler(
     {
@@ -85,7 +70,6 @@ export default function FolderNameInputDrawerContent({
 
   return (
     <Animated.View style={paddingStyle}>
-      {/* Header */}
       <View style={styles.header}>
         <Pressable
           onPress={onCancel}
@@ -104,7 +88,6 @@ export default function FolderNameInputDrawerContent({
         <View style={styles.backButton} />
       </View>
 
-      {/* Name */}
       <Text style={styles.fieldLabel}>NAME</Text>
       <View style={styles.fieldBox}>
         <TextInput
@@ -124,7 +107,6 @@ export default function FolderNameInputDrawerContent({
         />
       </View>
 
-      {/* Confirm */}
       <Pressable
         onPress={() => {
           void handleConfirm();

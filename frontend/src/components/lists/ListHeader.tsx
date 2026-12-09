@@ -7,11 +7,8 @@ import { UserAvatar } from '@/src/components/shared/UserAvatar';
 import { ListThumbnail } from '@/src/components/lists/ListThumbnail';
 import type { ListDetail, NormalizedListItem } from '@/src/types/lists.types';
 
-/** Card / chip background colour from Figma. */
 const CARD_BG = '#292929';
-/** Collage thumbnail width from Figma (174×146). */
 const THUMBNAIL_WIDTH = 174;
-/** Content width from Figma (390 − 2×20 screen padding). */
 const CONTENT_WIDTH = 350;
 
 interface ListHeaderProps {
@@ -23,11 +20,6 @@ interface ListHeaderProps {
   onOwnerPress: () => void;
 }
 
-/**
- * The shared header rendered above both the posters grid and the expanded
- * list: collage, title, item-count line, creator card and the interactions
- * bar (likes / comments / share), followed by a separator.
- */
 export function ListHeader({
   list,
   items,
@@ -102,7 +94,6 @@ export function ListHeader({
   );
 }
 
-/** Builds the "X FILMS & Y SERIES" count line, omitting empty categories. */
 function formatCount(filmCount: number, seriesCount: number): string {
   const parts: string[] = [];
   if (filmCount > 0) parts.push(`${filmCount} ${filmCount === 1 ? 'FILM' : 'FILMS'}`);

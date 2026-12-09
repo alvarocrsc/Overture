@@ -27,12 +27,6 @@ import {
   TAB_BAR_BOTTOM_OFFSET,
 } from '@/src/lib/colors';
 
-/**
- * Review Screen 1: "Introduce your rating".
- * Lets the user set a rating and continue to the review details screen —
- * with the five-star picker or the 0-10 ruler, whichever scale they prefer
- * for this media type. Either way the value it stores is canonical.
- */
 export default function LogRatingScreen(): React.JSX.Element {
   const log = useLog();
   const insets = useSafeAreaInsets();

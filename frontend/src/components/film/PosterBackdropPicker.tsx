@@ -22,10 +22,8 @@ interface PosterBackdropPickerProps {
   onClose: () => void;
   images: FilmImages | undefined;
   isLoading: boolean;
-  /** Currently selected custom poster path, or null for the default. */
   currentPosterPath: string | null;
   currentBackdropPath: string | null;
-  /** Save the picked path. Pass null to clear back to TMDB default. */
   onSelectPoster: (path: string | null) => void;
   onSelectBackdrop: (path: string | null) => void;
 }
@@ -35,11 +33,6 @@ const BACKDROP_COLUMNS = 2;
 const POSTER_GAP = 10;
 const SCREEN_PADDING = 16;
 
-/**
- * Full-screen modal letting the user pick a custom poster or backdrop
- * sourced from the TMDB images endpoint. Selection saves immediately and
- * closes the picker.
- */
 export default function PosterBackdropPicker({
   visible,
   onClose,

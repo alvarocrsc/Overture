@@ -21,20 +21,10 @@ import PhotosTab from '@/src/components/film/PhotosTab';
 import type { FilmTabKey } from '@/src/components/film/TabPills';
 
 interface SeriesDetailScreenProps {
-  /** When provided, used instead of the route's `useLocalSearchParams`. */
   tmdbId?: number;
-  /** When provided, overrides `router.back()` for the header back chevron. */
   onPressBack?: () => void;
 }
 
-/**
- * Series detail screen. Mirrors the film detail screen but pulls from the
- * series endpoints and shows a creator label instead of director.
- *
- * Renders both as a route (`/series/[tmdbId]`) and as an overlay layer on
- * top of presented overlays — in the overlay case `tmdbId` and
- * `onPressBack` are passed in as props.
- */
 export default function SeriesDetailScreen(
   { tmdbId: tmdbIdProp, onPressBack }: SeriesDetailScreenProps = {},
 ): React.JSX.Element {
@@ -151,9 +141,7 @@ export default function SeriesDetailScreen(
           <SeriesAboutTab
             series={series}
             onPressLogMore={() => setDrawerVisible(true)}
-            onPressUser={(_userId) => {
-              // Profile navigation will be wired separately.
-            }}
+            onPressUser={() => {}}
           />
         ) : null}
 

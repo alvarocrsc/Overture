@@ -94,7 +94,6 @@ export function SwipeableStarRating({
             >
               {isHalf ? (
                 <>
-                  {/* Empty star underneath, half-star overlay on top. */}
                   <View style={styles.absoluteFill}>
                     <FullStarIcon size={starSize} color={EMPTY_COLOR} />
                   </View>

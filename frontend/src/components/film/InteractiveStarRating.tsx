@@ -5,17 +5,11 @@ import { HalfStarIcon } from '@/src/components/icons/HalfStarIcon';
 import { Colors } from '@/src/lib/colors';
 
 interface InteractiveStarRatingProps {
-  /** Current value in 0.5 increments, 0–5. */
   value: number;
-  /** Called when the user taps to change the rating. */
   onChange: (value: number) => void;
-  /** Star size in pixels. Defaults to 22. */
   size?: number;
-  /** Active star colour. Defaults to accentBlue. */
   color?: string;
-  /** Inactive star background. Defaults to a translucent white. */
   emptyColor?: string;
-  /** Horizontal gap between stars. Defaults to 4. */
   gap?: number;
 }
 
@@ -47,7 +41,6 @@ export default function InteractiveStarRating({
               : 'empty';
         return (
           <View key={i} style={{ width: size, height: size }}>
-            {/* Visible star */}
             {fill === 'full' ? (
               <FullStarIcon size={size} color={color} />
             ) : fill === 'half' ? (
@@ -61,7 +54,6 @@ export default function InteractiveStarRating({
               <FullStarIcon size={size} color={emptyColor} />
             )}
 
-            {/* Tap targets: two halves */}
             <View style={styles.targets} pointerEvents="box-none">
               <Pressable
                 onPressIn={() => setPressed(starValue - 0.5)}

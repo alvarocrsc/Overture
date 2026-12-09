@@ -3,20 +3,10 @@ import Svg, { G, Rect, Path, Ellipse, Defs, ClipPath } from 'react-native-svg';
 import { getAvatarColor, getAvatarBgColor } from '@/src/lib/avatar-color';
 
 interface CatAvatarProps {
-  /** Username used to deterministically select the body color */
   username: string;
   size?: number;
 }
 
-/**
- * Default avatar component showing a cat illustration.
- * The body color is derived deterministically from the username
- * so the same user always gets the same color across all devices.
- * Used wherever avatarUrl is null.
- *
- * @param username - The user's username.
- * @param size - The rendered size (width and height). Defaults to 40.
- */
 export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.Element {
   const bodyColor = getAvatarColor(username);
   const bgColor = getAvatarBgColor(username);
@@ -30,10 +20,8 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
       </Defs>
 
       <G clipPath="url(#clip0_716_144)">
-        {/* Background circle — light tint of the body color */}
         <Rect width="1550" height="1550" rx="775" fill={bgColor} />
 
-        {/* Body — this is the only path that uses bodyColor */}
         <Path
           d="M989.778 490.301C1000.01 465.146 1035.62 465.506 1045.47 490.579L1045.7 491.177L1194.51 892.62C1194.93 893.729 1195.8 894.826 1197.18 895.579C1234.08 915.746 1275.16 944.112 1307.29 979.146C1339.32 1014.08 1364 1057.42 1364 1107C1364 1201.53 1296.3 1261.04 1221.99 1295.86C1158.57 1325.57 1086.18 1339.56 1033.71 1343.08L1086.34 1542.91L1092.95 1568H469.716L475.537 1543.39L523.312 1341.47C453.594 1333.08 380.328 1315.39 322.021 1282.92C256.699 1246.56 208 1190.13 208 1107C208 1003.67 283.889 928.787 359.668 888.404C361.247 887.563 362.184 886.355 362.589 885.231L503.939 492.881L504.167 492.27C513.91 466.797 550.009 466.594 560.038 491.955L560.271 492.563L689.885 840H847.544L989.778 490.301Z"
           fill={bodyColor}
@@ -41,7 +29,6 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           strokeWidth="40"
         />
 
-        {/* Left whiskers */}
         <Path
           d="M293 1025C130.5 1037.5 69 909 69 909M293 1197C122 1201 69 1313 69 1313M293 1108C293 1108 164 1151 43 1108"
           stroke="black"
@@ -49,7 +36,6 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           strokeLinecap="round"
         />
 
-        {/* Right whiskers */}
         <Path
           d="M1257 1025C1419.5 1037.5 1481 909 1481 909M1257 1197C1428 1201 1481 1313 1481 1313M1257 1108C1257 1108 1386 1151 1507 1108"
           stroke="black"
@@ -57,7 +43,6 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           strokeLinecap="round"
         />
 
-        {/* Right ear detail */}
         <Path
           fillRule="evenodd"
           clipRule="evenodd"
@@ -65,7 +50,6 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           fill="black"
         />
 
-        {/* Left ear detail */}
         <Path
           fillRule="evenodd"
           clipRule="evenodd"
@@ -73,13 +57,11 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           fill="black"
         />
 
-        {/* Belly / lower body */}
         <Path
           d="M774.018 969C956.872 969 1000.46 1119.46 1009.33 1163.78C1010.21 1168.19 1016.3 1169.79 1019.35 1166.48C1067.5 1114.24 1197.8 1041.43 1358.9 1106C1360.92 1106.81 1362.21 1108.81 1361.99 1110.96C1354.06 1187.95 1280.11 1321.91 1034.33 1345.98C867.964 1358.59 872.66 1476.72 900.891 1560.55C901.994 1563.83 899.586 1567.25 896.132 1567.26L651.098 1567.98C647.886 1567.99 645.495 1565.03 646.188 1561.89C664.065 1480.93 680.299 1359.37 513.711 1346.74C276.347 1328.74 215.713 1207.16 207.021 1110.7C206.839 1108.68 207.957 1106.77 209.772 1105.87C356.371 1033.44 485.855 1111.73 539.909 1167.57C543.04 1170.8 548.976 1168.89 549.617 1164.44C556.035 1119.87 591.255 969 774.018 969Z"
           fill="white"
         />
 
-        {/* Belly outline */}
         <Path
           fillRule="evenodd"
           clipRule="evenodd"
@@ -87,11 +69,9 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           fill="black"
         />
 
-        {/* Eyes */}
         <Ellipse cx="990" cy="1094" rx="66" ry="116" fill="black" />
         <Ellipse cx="544" cy="1092" rx="66" ry="116" fill="black" />
 
-        {/* Nose */}
         <Path
           d="M689 1250L758.256 1171L831 1250"
           stroke="black"
@@ -100,13 +80,11 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           strokeLinejoin="round"
         />
 
-        {/* Left cheek white */}
         <Path
           d="M437.072 943.441C443.449 961.002 475.672 965.415 509.046 953.298C542.419 941.18 564.304 917.12 557.928 899.559C551.552 881.998 519.328 877.585 485.955 889.702C452.581 901.82 430.696 925.88 437.072 943.441Z"
           fill="white"
         />
 
-        {/* Left cheek outline */}
         <Path
           fillRule="evenodd"
           clipRule="evenodd"
@@ -114,13 +92,11 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           fill="black"
         />
 
-        {/* Right cheek white */}
         <Path
           d="M1084.93 945.441C1078.55 963.002 1046.33 967.415 1012.95 955.298C979.581 943.18 957.696 919.12 964.072 901.559C970.448 883.998 1002.67 879.585 1036.05 891.702C1069.42 903.82 1091.3 927.88 1084.93 945.441Z"
           fill="white"
         />
 
-        {/* Right cheek outline */}
         <Path
           fillRule="evenodd"
           clipRule="evenodd"
@@ -128,10 +104,8 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
           fill="black"
         />
 
-        {/* Mouth white area */}
         <Ellipse cx="760.114" cy="1088" rx="67.7249" ry="40" fill="white" />
 
-        {/* Mouth outline */}
         <Path
           fillRule="evenodd"
           clipRule="evenodd"
@@ -140,7 +114,6 @@ export function CatAvatar({ username, size = 40 }: CatAvatarProps): React.JSX.El
         />
       </G>
 
-      {/* Circular border */}
       <Rect
         x="0.5"
         y="0.5"

@@ -46,18 +46,12 @@ function renderOverlayContent(
     }
     case 'person':
     case 'list':
-      // Stubs for future detail screens.
       return null;
     default:
       return null;
   }
 }
 
-/**
- * Renders the overlay stack above the tab navigator. The floating tab
- * bar is owned by `<GlobalTabBar />` in the root layout — this host
- * only manages the slide animations and stack lifecycle.
- */
 export default function OverlayHost(): React.JSX.Element | null {
   const {
     stack,

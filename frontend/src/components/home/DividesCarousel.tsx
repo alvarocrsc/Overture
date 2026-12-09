@@ -57,12 +57,6 @@ function toCardProps(item: DividesRow) {
   };
 }
 
-/**
- * Stacked deck carousel for the "Divides your friends" section.
- *
- * Three cards are always visible: the front card as a full DividesCard, and
- * two poster-only peeks behind it. 
- */
 export function DividesCarousel({ items }: DividesCarouselProps): React.JSX.Element {
   const { width: screenWidth } = useWindowDimensions();
   const peek2Left = screenWidth - SCREEN_PADDING_LEFT - 20 - PEEK_CARD_WIDTH_REST;
@@ -156,7 +150,6 @@ export function DividesCarousel({ items }: DividesCarouselProps): React.JSX.Elem
   return (
     <View style={styles.container}>
 
-      {/* ── Peek-3 (incoming, fades in at back position) ─────────────── */}
       <Animated.View style={[styles.peek2Wrapper, { left: peek2Left }, peek3Style]}>
         <Image
           source={uri3 ? { uri: uri3 } : undefined}
@@ -170,7 +163,6 @@ export function DividesCarousel({ items }: DividesCarouselProps): React.JSX.Elem
         <Animated.View pointerEvents="none" style={[styles.darkOverlay, peek3DarkStyle]} />
       </Animated.View>
 
-      {/* ── Peek-2 (moves to peek-1 slot) ────────────────────────────── */}
       <Animated.View style={[styles.peekWrapper, peek2Style]}>
         <Image
           source={uri2 ? { uri: uri2 } : undefined}
@@ -184,14 +176,12 @@ export function DividesCarousel({ items }: DividesCarouselProps): React.JSX.Elem
         <Animated.View pointerEvents="none" style={[styles.darkOverlay, peek2DarkStyle]} />
       </Animated.View>
 
-      {/* ── Peek-1 (tap to advance, expands to become next front card) ── */}
       <GestureDetector gesture={tapGesture}>
         <Animated.View style={[styles.cardWrapper, peek1Style]}>
           <DividesCard {...toCardProps(peek1Item)} onSeeDebate={() => {}} />
         </Animated.View>
       </GestureDetector>
 
-      {/* ── Front card (shrinks to poster and slides left) ───────────── */}
       <Animated.View style={[styles.cardWrapper, styles.frontCard, frontStyle]}>
         <DividesCard {...toCardProps(frontItem)} onSeeDebate={() => {}} />
         <Animated.View

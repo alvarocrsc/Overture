@@ -24,12 +24,6 @@ import {
 
 const NEXT_ROUTE = '/(auth)/register/favorites';
 
-/**
- * Register step 4 — profile picture.
- * Allows the user to pick a photo from their library or skip.
- * The user is already authenticated at this point (account was created
- * at the username step), so we upload directly to /users/me/avatar.
- */
 export default function RegisterProfilePictureScreen(): React.JSX.Element {
   const { avatarUri, setAvatarUri } = useRegister();
   const [localUri, setLocalUri] = useState<string | null>(avatarUri);
@@ -91,7 +85,6 @@ export default function RegisterProfilePictureScreen(): React.JSX.Element {
 
       <Text style={styles.subtitle}>Show us who&apos;s watching.</Text>
 
-      {/* Avatar preview */}
       <Pressable
         onPress={() => void handlePickImage()}
         style={styles.avatarWrapper}
@@ -108,7 +101,6 @@ export default function RegisterProfilePictureScreen(): React.JSX.Element {
         )}
       </Pressable>
 
-      {/* Upload button */}
       <PrimaryButton
         label="Upload photo"
         onPress={() => void handlePickImage()}

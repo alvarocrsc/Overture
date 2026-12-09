@@ -10,19 +10,6 @@ interface Props {
   onReady?: () => void;
 }
 
-/**
- * Chrome-free YouTube player built on top of the YouTube IFrame Player API,
- * hosted inside `react-native-webview`. Uses the `youtube-nocookie.com`
- * embed host and a neutral `baseUrl`
- *
- * Behaviour:
- * - Loads muted 
- * - Waits until the player has buffered ~25% (or 10 seconds) of the video
- *   before signalling `onReady`, so playback doesn't stutter once visible.
- * - Loops automatically by replaying on the `ended` state.
- * - Mute is toggled programmatically via `injectJavaScript` calling the
- *   IFrame API's `mute()` / `unMute()` methods.
- */
 function YoutubeBackgroundPlayer({
   videoId,
   width,
@@ -78,9 +65,6 @@ function YoutubeBackgroundPlayer({
   );
 }
 
-/**
- * Builds the HTML payload that hosts the YouTube IFrame Player. 
- */
 function buildHtml(videoId: string, width: number, height: number): string {
   const overscan = 1.4;
   const iframeW = Math.round(width * overscan);

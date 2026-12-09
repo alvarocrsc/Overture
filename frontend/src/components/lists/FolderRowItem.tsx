@@ -5,9 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, FontFamily, LetterSpacing } from '@/src/lib/colors';
 import type { ListFolder } from '@/src/types/lists.types';
 
-// ---------------------------------------------------------------------------
-// Layout — matches the list-row dimensions ("Lists list (Dark)").
-// ---------------------------------------------------------------------------
 const ROW_HEIGHT = 42;
 const THUMB_W = 50;
 const THUMB_TEXT_GAP = 12;
@@ -18,11 +15,6 @@ interface FolderRowItemProps {
   onPress: () => void;
 }
 
-/**
- * A folder row inside the lists overview. Mirrors {@link ListRowItem}'s
- * dimensions but shows a filled folder glyph and a "{n} LISTS" subtitle.
- * Folders are not swipeable.
- */
 export function FolderRowItem({
   folder,
   onPress,

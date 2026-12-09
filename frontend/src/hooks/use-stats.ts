@@ -9,12 +9,6 @@ interface StatsApiResponse {
   data: StatsResponse;
 }
 
-/**
- * Fetches the authenticated user's stats for the given period.
- * Cached for 2 minutes since stats can change as new entries are logged.
- *
- * @param period - month / year / all
- */
 export function useStats(period: StatsPeriod): UseQueryResult<StatsResponse> {
   return useQuery({
     queryKey: ['stats', period],

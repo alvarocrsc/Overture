@@ -14,11 +14,6 @@ import {
 const HAS_VIDEO = true;
 const VIDEO_SOURCE = require<number>('@/assets/videos/welcome-bg.mp4');
 
-/**
- * Welcome screen — first screen shown to unauthenticated users.
- * Top half: looping muted background video.
- * Bottom half: AuthSheet with Register CTA and sign-in link.
- */
 export default function WelcomeScreen(): React.JSX.Element {
   const insets = useSafeAreaInsets();
 
@@ -30,7 +25,6 @@ export default function WelcomeScreen(): React.JSX.Element {
 
   return (
     <View style={styles.root}>
-      {/* ── Background video ──────────────────────────────────── */}
       <View style={styles.videoContainer}>
         {HAS_VIDEO && (
           <VideoView
@@ -42,26 +36,20 @@ export default function WelcomeScreen(): React.JSX.Element {
         )}
       </View>
 
-      {/* ── Bottom sheet ─────────────────────────────────────── */}
       <AuthSheet>
-        {/* Heading */}
         <Text style={styles.heading}>Welcome!</Text>
 
-        {/* Subtitle */}
         <Text style={styles.subtitle}>Please create an account to continue</Text>
 
-        {/* Register button */}
         <View style={styles.buttonRow}>
           <PrimaryButton
             label="Register"
             onPress={() =>
-              // Route will exist once email step is created (subsequent task).
               router.push('/(auth)/register/email')
             }
           />
         </View>
 
-        {/* Legal */}
         <Text style={[styles.legal, styles.legalLead]}>
           {'By signing in, you agree to our '}
           <Text style={styles.legalBold}>Terms of Service</Text>
@@ -70,7 +58,6 @@ export default function WelcomeScreen(): React.JSX.Element {
           {'.'}
         </Text>
 
-        {/* Sign in link */}
         <View style={[styles.signInRow, { paddingBottom: insets.bottom + 4 }]}>
           <Text style={styles.signInGray}>{'Already have an account? '}</Text>
           <Pressable
