@@ -4,9 +4,7 @@ import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Colors, FontFamily, LetterSpacing, Radius } from '@/src/lib/colors';
-import { SCREEN_PADDING_H, useLayout } from '@/src/lib/layout';
 import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
-import { embeddedPlayerHeight } from '@/src/utils/embedded-player-size.utils';
 import {
   buildTrailerPlayerHtml,
   YOUTUBE_EMBED_BASE_URL,
@@ -24,7 +22,6 @@ export default function TrailerPlayer({
   tmdbId,
 }: TrailerPlayerProps): React.JSX.Element {
   const { data: trailerKey, isLoading } = useTitleTrailer(mediaType, tmdbId);
-  const { contentWidth } = useLayout();
 
   if (isLoading) {
     return (
@@ -45,7 +42,7 @@ export default function TrailerPlayer({
 
   return (
     <View style={styles.container}>
-      <View style={[styles.trailerContainer, { height: embeddedPlayerHeight(contentWidth) }]}>
+      <View style={styles.trailerContainer}>
         <WebView
           source={{ html: buildTrailerPlayerHtml(trailerKey), baseUrl: YOUTUBE_EMBED_BASE_URL }}
           style={styles.trailerWebview}
@@ -73,11 +70,12 @@ export default function TrailerPlayer({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: SCREEN_PADDING_H,
+    paddingHorizontal: 20,
     paddingTop: 20,
   },
   trailerContainer: {
     width: '100%',
+    aspectRatio: 16 / 9,
     borderRadius: Radius.button,
     overflow: 'hidden',
     backgroundColor: Colors.cardBackground,
