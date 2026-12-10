@@ -13,6 +13,9 @@ import {
   getMyFriendsActivity,
   getMyDivides,
   getMyBackdropOptions,
+  getMyTitleBackdrops,
+  saveMyProfileBanner,
+  clearMyProfileBanner,
   uploadAvatar,
 } from '../controllers/users.controller';
 import { verifyAccessToken, optionalAccessToken } from '../middleware/auth';
@@ -33,6 +36,13 @@ router.put('/me/favorites', verifyAccessToken, updateMyFavorites);
 router.get('/me/friends-activity', verifyAccessToken, getMyFriendsActivity);
 router.get('/me/divides', verifyAccessToken, getMyDivides);
 router.get('/me/backdrop-options', verifyAccessToken, getMyBackdropOptions);
+router.get(
+  '/me/backdrop-options/:mediaType/:tmdbId/backdrops',
+  verifyAccessToken,
+  getMyTitleBackdrops,
+);
+router.put('/me/profile-banner', verifyAccessToken, saveMyProfileBanner);
+router.delete('/me/profile-banner', verifyAccessToken, clearMyProfileBanner);
 
 router.get('/:id', optionalAccessToken, getUserById);
 router.get('/:id/favorites', getUserFavoritesById);

@@ -4,9 +4,11 @@ import checkFile from 'eslint-plugin-check-file';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { configs as tseslintConfigs } from 'typescript-eslint';
 import overture, {
+  clientImageSizeRestrictions,
   commentRules,
   errorHandlerArityRestrictions,
   errorResponseRestrictions,
+  imageLanguageRestrictions,
   syntaxRestrictions,
   typescriptRules,
   uploadRestrictions,
@@ -51,6 +53,8 @@ const backendSyntaxRestrictions = [
   ...errorResponseRestrictions,
   ...errorHandlerArityRestrictions,
   ...utcDateRestrictions,
+  ...clientImageSizeRestrictions,
+  ...imageLanguageRestrictions,
 ];
 
 const controllerRestrictions = [

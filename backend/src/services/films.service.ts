@@ -9,9 +9,11 @@ import { getTitleTrailer } from './trailer.service';
 import type { TrailerResult } from './trailer.service';
 import { AppError } from '../utils/app-error';
 import { inLockOrder } from '../utils/lock-order';
+import { inTitleLanguages } from '../utils/image-language';
+import type { TitleLanguageImages } from '../utils/image-language';
 import { createUpstreamCache } from '../utils/upstream-cache';
 import type { Film } from '../models/film.model';
-import type { TmdbMovie, TmdbImage } from '../types/tmdb.types';
+import type { TmdbMovie } from '../types/tmdb.types';
 
 export interface FilmSearchResult {
   tmdb_id: number;
@@ -32,13 +34,6 @@ export interface PaginatedFilmsResult {
 
 export interface FilmWithGenres extends Film {
   genres: Array<{ id: number; name: string }>;
-}
-
-export interface FilmImagesResponse {
-  titledBackdrops: TmdbImage[];
-  cleanBackdrops: TmdbImage[];
-  posters: TmdbImage[];
-  logos: TmdbImage[];
 }
 
 type FilmListName = 'trending' | 'top-rated' | 'now-playing';
@@ -361,14 +356,9 @@ async function replaceFilmCredits(
   );
 }
 
-export async function getFilmImages(tmdbId: number): Promise<FilmImagesResponse> {
-  const images = await tmdbService.getFilmImages(tmdbId);
-  return {
-    titledBackdrops: images.backdrops.filter((img) => img.iso_639_1 === 'en'),
-    cleanBackdrops: images.backdrops.filter((img) => img.iso_639_1 === null),
-    posters: images.posters,
-    logos: images.logos,
-  };
+export async function getFilmImages(tmdbId: number): Promise<TitleLanguageImages> {
+  const [title, images] = await Promise.all([getFilmById(tmdbId), tmdbService.getFilmImages(tmdbId)]);
+  return inTitleLanguages(images, title.original_language);
 }
 
 export function getFilmCredits(tmdbId: number): Promise<TitleCredits> {

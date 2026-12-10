@@ -60,9 +60,7 @@ export async function getFilmById(tmdbId: number): Promise<TmdbMovieDetail> {
 }
 
 export async function getFilmImages(tmdbId: number): Promise<TmdbImageResult> {
-  return tmdbFetch<TmdbImageResult>(`/movie/${tmdbId}/images`, {
-    include_image_language: 'en,null',
-  });
+  return tmdbFetch<TmdbImageResult>(`/movie/${tmdbId}/images`);
 }
 
 export async function getFilmCredits(tmdbId: number): Promise<TmdbCreditsResult> {
@@ -104,9 +102,7 @@ export async function getSeriesById(tmdbId: number): Promise<TmdbSeriesDetail> {
 }
 
 export async function getSeriesImages(tmdbId: number): Promise<TmdbImageResult> {
-  return tmdbFetch<TmdbImageResult>(`/tv/${tmdbId}/images`, {
-    include_image_language: 'en,null',
-  });
+  return tmdbFetch<TmdbImageResult>(`/tv/${tmdbId}/images`);
 }
 
 export async function getSeriesAggregateCredits(

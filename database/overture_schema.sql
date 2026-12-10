@@ -491,11 +491,12 @@ CREATE TABLE `title_likes` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tmdb_logo_cache` (
+CREATE TABLE `tmdb_title_art_cache` (
   `media_type` enum('film','series') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `tmdb_id` int NOT NULL,
-  `logo_path` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `checked_at` datetime NOT NULL,
+  `logos` json NOT NULL,
+  `backdrops` json NOT NULL,
+  `checked_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`media_type`,`tmdb_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

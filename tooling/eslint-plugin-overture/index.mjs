@@ -14,10 +14,12 @@ import sqlUpdateAssignIfSent from './rules/sql-update-assign-if-sent.mjs';
 
 export {
   apiErrorMessageRestrictions,
+  clientImageSizeRestrictions,
   commentRules,
   doubleCastRestrictions,
   errorHandlerArityRestrictions,
   errorResponseRestrictions,
+  imageLanguageRestrictions,
   syntaxRestrictions,
   typescriptRules,
   uploadRestrictions,

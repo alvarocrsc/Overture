@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -48,13 +48,7 @@ export default function SeriesHeader({
   const posterPath = series.custom_poster_path ?? series.poster_path;
   const backdropUri = backdropUrl(backdropPath, 'w1280');
 
-  const logoPath = useMemo<string | null>(() => {
-    const logos = images?.logos ?? [];
-    const en = logos.find((l) => l.iso_639_1 === 'en');
-    const fallback = en ?? logos[0];
-    return fallback ? fallback.file_path : null;
-  }, [images]);
-  const logoUri = logoUrl(logoPath, 'w500');
+  const logoUri = logoUrl(images?.logo?.file_path, 'w500');
 
   const year = series.first_air_date ? series.first_air_date.slice(0, 4) : null;
   const seasons = series.seasons_count;

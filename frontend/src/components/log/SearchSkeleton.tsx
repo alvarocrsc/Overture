@@ -1,8 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Colors } from '@/src/lib/colors';
 import type { FilterType } from './FilterPills';
-
-const SKELETON_BG = '#1a1a1a';
 
 function MediaSkeleton() {
   return (
@@ -87,19 +86,19 @@ const styles = StyleSheet.create({
     width: 50,
     height: 75,
     borderRadius: 3,
-    backgroundColor: SKELETON_BG,
+    backgroundColor: Colors.skeleton,
   },
   avatar: {
     width: 50,
     height: 50,
     borderRadius: 100,
-    backgroundColor: SKELETON_BG,
+    backgroundColor: Colors.skeleton,
   },
   collage: {
     width: 50,
     height: 42,
     borderRadius: 3,
-    backgroundColor: SKELETON_BG,
+    backgroundColor: Colors.skeleton,
   },
   textStack: {
     flex: 1,
@@ -109,7 +108,7 @@ const styles = StyleSheet.create({
   line: {
     height: 10,
     borderRadius: 4,
-    backgroundColor: SKELETON_BG,
+    backgroundColor: Colors.skeleton,
   },
   titleLine: {
     width: '70%',

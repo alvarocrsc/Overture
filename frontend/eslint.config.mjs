@@ -9,6 +9,7 @@ import { configs as tseslintConfigs } from 'typescript-eslint';
 import overture, {
   commentRules,
   apiErrorMessageRestrictions,
+  imageLanguageRestrictions,
   syntaxRestrictions,
   typescriptRules,
 } from '../tooling/eslint-plugin-overture/index.mjs';
@@ -101,7 +102,12 @@ export default defineConfig([
       'react-hooks/exhaustive-deps': 'error',
       'react-native/no-inline-styles': 'error',
       'overture/no-await-in-loop': 'error',
-      'no-restricted-syntax': ['error', ...syntaxRestrictions, ...apiErrorMessageRestrictions],
+      'no-restricted-syntax': [
+        'error',
+        ...syntaxRestrictions,
+        ...apiErrorMessageRestrictions,
+        ...imageLanguageRestrictions,
+      ],
       '@typescript-eslint/no-restricted-imports': [
         'error',
         { paths: [...nativeApiRestrictions, axiosRestriction] },
@@ -109,6 +115,15 @@ export default defineConfig([
       'no-restricted-globals': [
         'error',
         { name: 'fetch', message: 'Send requests through the axios instance in src/lib/api.ts.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Math',
+          property: 'random',
+          message:
+            'Random visuals must stay stable for the whole visit: pick with seededPick(items, visitSeed, key) from src/utils/seeded-pick.utils.ts, seeding once per screen with useState(Date.now). Math.random() in render reshuffles on every re-render, recycle and refetch.',
+        },
       ],
       'check-file/filename-naming-convention': [
         'error',
@@ -128,7 +143,7 @@ export default defineConfig([
     files: ['src/lib/api.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: nativeApiRestrictions }],
-      'no-restricted-syntax': ['error', ...syntaxRestrictions],
+      'no-restricted-syntax': ['error', ...syntaxRestrictions, ...imageLanguageRestrictions],
     },
   },
   {

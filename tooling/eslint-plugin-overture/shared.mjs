@@ -76,6 +76,30 @@ export const utcDateRestrictions = [
   },
 ];
 
+export const clientImageSizeRestrictions = [
+  {
+    selector:
+      'CallExpression[callee.property.name=/^(object|strictObject|looseObject|extend)$/] > ObjectExpression > Property:matches([key.name=/^(source_)?(width|height)$/], [key.value=/^(source_)?(width|height)$/])',
+    message:
+      "Never accept image dimensions in a request schema: drop the field and read width and height from the image's source on the server (getTitleImages for a TMDB file path).",
+  },
+];
+
+export const imageLanguageRestrictions = [
+  {
+    selector:
+      "Property[key.name='include_image_language'], Literal[value=/include_image_language/], TemplateElement[value.raw=/include_image_language/]",
+    message:
+      "Request TMDB images in every language: drop include_image_language and filter or pick in code with titleLanguageOrder(), inLanguages() and pickTitleLogo() (backend/src/utils/image-language.ts). A fixed filter hides the title's original-language logos and images.",
+  },
+  {
+    selector:
+      "BinaryExpression[operator=/^[!=]==?$/]:matches([left.property.name='iso_639_1'], [left.name='iso_639_1'])[right.type='Literal'][right.raw!='null'], BinaryExpression[operator=/^[!=]==?$/]:matches([right.property.name='iso_639_1'], [right.name='iso_639_1'])[left.type='Literal'][left.raw!='null']",
+    message:
+      "Never compare iso_639_1 to a fixed language: order and pick images by the title's language order on the server (titleLanguageOrder(), inLanguages(), pickTitleLogo() in backend/src/utils/image-language.ts) and render the result.",
+  },
+];
+
 export const commentRules = {
   'overture/no-jsdoc': 'error',
   'overture/no-banner-comments': 'error',

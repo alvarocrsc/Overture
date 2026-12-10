@@ -1,177 +1,172 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { Stack } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useCallback, useRef, useState } from 'react';
+import { Alert, Keyboard, StyleSheet, View, type FlatList } from 'react-native';
+import { router, useNavigation } from 'expo-router';
+import { usePreventRemove } from '@react-navigation/native';
 
-import { BackButton } from '@/src/components/auth/BackButton';
+import BannerBackdropPicker from '@/src/components/banner/BannerBackdropPicker';
+import BannerCropEditor from '@/src/components/banner/BannerCropEditor';
+import BannerEditorHeader from '@/src/components/banner/BannerEditorHeader';
+import BannerEmptyMessage from '@/src/components/banner/BannerEmptyMessage';
+import BannerGrid from '@/src/components/banner/BannerGrid';
+import BannerTitleTile from '@/src/components/banner/BannerTitleTile';
+import {
+  EDITOR_TOP_GAP,
+  PINNED_BOTTOM_GAP,
+  SEARCH_TOP_GAP,
+  useBannerLayout,
+} from '@/src/components/banner/banner-layout';
 import LogSearchBar from '@/src/components/log/LogSearchBar';
-import BackdropPickerGrid, {
-  backdropOptionKey,
-} from '@/src/components/profile/BackdropPickerGrid';
 import { useBackdropOptions } from '@/src/hooks/use-backdrop-options';
-import { useMyProfile } from '@/src/hooks/use-profile';
-import { useUpdateProfileBackdrop } from '@/src/hooks/use-update-profile-backdrop';
-import {
-  Colors,
-  FontFamily,
-  LetterSpacing,
-  Spacing,
-  TAB_BAR_BOTTOM_OFFSET,
-  TAB_BAR_HEIGHT,
-} from '@/src/lib/colors';
-import type { BackdropOption } from '@/src/types/profile.types';
+import { useBannerDraft } from '@/src/hooks/use-banner-draft';
+import { useBannerSearch } from '@/src/hooks/use-banner-search';
+import { getApiErrorMessage } from '@/src/lib/api';
+import { Colors } from '@/src/lib/colors';
+import { seededPick } from '@/src/utils/seeded-pick.utils';
+import type { BackdropOption, BannerBackdrop, PickedTitle } from '@/src/types/profile.types';
 
-const MIN_SEARCH_LENGTH = 2;
-const SEARCH_DEBOUNCE_MS = 400;
+const NO_OPTIONS: readonly BackdropOption[] = [];
+
+function titleKey(option: BackdropOption): string {
+  return `${option.media_type}-${option.tmdb_id}`;
+}
+
+function tileBackdropPath(option: BackdropOption, visitSeed: number): string {
+  return seededPick(option.backdrop_candidates, visitSeed, titleKey(option)) ?? option.backdrop_path;
+}
+
+function showSaveError(error: Error): void {
+  Alert.alert('Could not save banner', getApiErrorMessage(error, 'Something went wrong. Please try again.'));
+}
 
 export default function ProfileBackdropScreen(): React.JSX.Element {
-  const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const { searchSideMargin, tileWidth, tileHeight, tileScale } = useBannerLayout();
+  const gridRef = useRef<FlatList<BackdropOption>>(null);
+  const [visitSeed] = useState(Date.now);
+  const [selectedTitle, setSelectedTitle] = useState<PickedTitle | null>(null);
 
-  const [searchText, setSearchText] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const profileQ = useMyProfile();
-  const optionsQ = useBackdropOptions(debouncedSearch);
-  const updateBackdrop = useUpdateProfileBackdrop();
-
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
+  const resetToTopRated = useCallback((): void => {
+    setSelectedTitle(null);
+    gridRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, []);
 
-  const handleSearchChange = useCallback((text: string): void => {
-    setSearchText(text);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      const trimmed = text.trim();
-      setDebouncedSearch(trimmed.length >= MIN_SEARCH_LENGTH ? trimmed : '');
-    }, SEARCH_DEBOUNCE_MS);
-  }, []);
+  const search = useBannerSearch(resetToTopRated);
+  const { handleSearchChange, showPickedTitle } = search;
+  const banner = useBannerDraft(showSaveError);
+  const { placeBackdrop } = banner;
+  const optionsQ = useBackdropOptions(search.debouncedQuery);
+  const { fetchNextPage } = optionsQ;
+  const titles = optionsQ.data?.items ?? NO_OPTIONS;
 
-  const handleClearSearch = useCallback((): void => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    setSearchText('');
-    setDebouncedSearch('');
-  }, []);
+  usePreventRemove(banner.isDirty, ({ data }) => {
+    Alert.alert('Discard changes?', 'Your banner changes have not been saved.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+    ]);
+  });
 
-  const handleSelect = useCallback(
-    (option: BackdropOption): void => {
-      updateBackdrop.mutate(
-        { tmdb_id: option.tmdb_id, media_type: option.media_type },
-        {
-          onError: (e: Error) =>
-            Alert.alert('Could not update banner', e.message),
-        },
-      );
+  const handleTextEdit = useCallback(
+    (text: string): void => {
+      setSelectedTitle(null);
+      handleSearchChange(text);
     },
-    [updateBackdrop],
+    [handleSearchChange],
   );
 
-  const handleRemove = useCallback((): void => {
-    updateBackdrop.mutate(null, {
-      onError: (e: Error) => Alert.alert('Could not remove banner', e.message),
-    });
-  }, [updateBackdrop]);
+  const handleTitlePress = useCallback(
+    (option: BackdropOption): void => {
+      Keyboard.dismiss();
+      setSelectedTitle({ mediaType: option.media_type, tmdbId: option.tmdb_id });
+      showPickedTitle(option.title);
+    },
+    [showPickedTitle],
+  );
+
+  const handleBackdropSelect = useCallback(
+    (backdrop: BannerBackdrop): void => {
+      if (selectedTitle !== null) placeBackdrop(selectedTitle, backdrop);
+    },
+    [placeBackdrop, selectedTitle],
+  );
 
   const handleLoadMore = useCallback((): void => {
-    void optionsQ.fetchNextPage();
-  }, [optionsQ]);
+    void fetchNextPage();
+  }, [fetchNextPage]);
 
-  const items = useMemo(() => optionsQ.data?.items ?? [], [optionsQ.data]);
-  const isSearching = debouncedSearch.length > 0;
+  const handleBack = useCallback((): void => router.back(), []);
 
-  const selectedTmdbId = profileQ.data?.profile_backdrop_tmdb_id ?? null;
-  const selectedKey =
-    selectedTmdbId != null
-      ? backdropOptionKey(
-          profileQ.data?.profile_backdrop_media_type ?? null,
-          selectedTmdbId,
-        )
-      : null;
-
-  const pending = updateBackdrop.isPending ? updateBackdrop.variables : null;
-  const pendingKey = pending
-    ? backdropOptionKey(pending.media_type, pending.tmdb_id)
-    : null;
-
-  const listHeader = (
-    <View style={styles.listHeader}>
-      <LogSearchBar
-        value={searchText}
-        onChangeText={handleSearchChange}
-        onClear={handleClearSearch}
+  const renderTitle = useCallback(
+    (option: BackdropOption): React.ReactElement => (
+      <BannerTitleTile
+        option={option}
+        backdropPath={tileBackdropPath(option, visitSeed)}
+        width={tileWidth}
+        height={tileHeight}
+        scale={tileScale}
+        onPress={handleTitlePress}
       />
-      <View style={styles.sectionRow}>
-        <Text style={styles.sectionLabel}>
-          {isSearching ? 'Search results' : 'Your highest rated'}
-        </Text>
-        {selectedKey != null && !isSearching ? (
-          <Pressable
-            onPress={handleRemove}
-            disabled={updateBackdrop.isPending}
-            hitSlop={8}
-            style={({ pressed }) => pressed && styles.pressed}
-            accessibilityRole="button"
-            accessibilityLabel="Remove profile banner"
-          >
-            <Text style={styles.removeLabel}>Remove</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    </View>
+    ),
+    [handleTitlePress, tileHeight, tileScale, tileWidth, visitSeed],
   );
 
-  const listEmpty = optionsQ.isLoading ? (
-    <ActivityIndicator color={Colors.accentBlue} style={styles.loader} />
-  ) : (
-    <Text style={styles.emptyText}>
-      {isSearching
-        ? 'No titles with a banner image matched that search.'
-        : 'Log and rate a few titles and their backdrops will show up here.'}
-    </Text>
+  const emptyTitles = (
+    <BannerEmptyMessage>
+      {optionsQ.isError
+        ? getApiErrorMessage(optionsQ.error, 'Could not load titles. Please try again.')
+        : search.debouncedQuery.length > 0
+          ? `No results for '${search.debouncedQuery}'.`
+          : 'Rate some titles to see them here, or search above.'}
+    </BannerEmptyMessage>
   );
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Stack.Screen options={{ headerShown: false }} />
+    <View style={styles.root}>
+      <BannerEditorHeader
+        isDirty={banner.isDirty}
+        isSaving={banner.isSaving}
+        onBack={handleBack}
+        onSave={banner.save}
+      />
 
-      <View style={styles.header}>
-        <View style={styles.backButton}>
-          <BackButton />
-        </View>
-        <Text style={styles.title}>Profile banner</Text>
-        <Text style={styles.subtitle}>
-          Pick the backdrop shown behind your profile.
-        </Text>
+      <View style={styles.editor}>
+        <BannerCropEditor
+          backdrop={banner.editorDraft?.backdrop ?? null}
+          initialCrop={banner.editorDraft?.crop ?? null}
+          onCropChange={banner.setCrop}
+          onRemove={banner.removeBackdrop}
+        />
       </View>
 
-      <BackdropPickerGrid
-        items={items}
-        selectedKey={selectedKey}
-        pendingKey={pendingKey}
-        hasNextPage={optionsQ.hasNextPage}
-        isFetchingNextPage={optionsQ.isFetchingNextPage}
-        onLoadMore={handleLoadMore}
-        onSelect={handleSelect}
-        ListHeaderComponent={listHeader}
-        ListEmptyComponent={listEmpty}
-        contentContainerStyle={[
-          styles.listContent,
-          {
-            paddingBottom:
-              insets.bottom + TAB_BAR_HEIGHT + TAB_BAR_BOTTOM_OFFSET + 24,
-          },
-        ]}
-      />
+      <View style={[styles.search, { marginHorizontal: searchSideMargin }]}>
+        <LogSearchBar
+          variant="filled"
+          placeholder="Search for movies and shows"
+          value={search.searchText}
+          onChangeText={handleTextEdit}
+          onClear={search.handleClearSearch}
+        />
+      </View>
+
+      <View style={styles.gridArea}>
+        <BannerGrid
+          ref={gridRef}
+          items={titles}
+          keyOf={titleKey}
+          renderTile={renderTitle}
+          isLoading={optionsQ.isPending}
+          hasMore={optionsQ.hasNextPage}
+          isLoadingMore={optionsQ.isFetchingNextPage}
+          onLoadMore={handleLoadMore}
+          emptyContent={emptyTitles}
+        />
+        {selectedTitle !== null ? (
+          <BannerBackdropPicker
+            title={selectedTitle}
+            selectedFilePath={banner.editorDraft?.backdrop.filePath ?? null}
+            onSelect={handleBackdropSelect}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -181,69 +176,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  header: {
-    paddingHorizontal: Spacing.screenH,
-    paddingTop: 8,
-    paddingBottom: 8,
+  editor: {
+    marginTop: EDITOR_TOP_GAP,
   },
-  backButton: {
-    marginBottom: 6,
+  search: {
+    marginTop: SEARCH_TOP_GAP,
+    marginBottom: PINNED_BOTTOM_GAP,
   },
-  title: {
-    fontFamily: FontFamily.black,
-    fontSize: 32,
-    color: Colors.white,
-    letterSpacing: LetterSpacing.tight,
-    includeFontPadding: false,
-  },
-  subtitle: {
-    marginTop: 2,
-    fontFamily: FontFamily.regular,
-    fontSize: 14,
-    color: Colors.textMuted,
-    letterSpacing: LetterSpacing.tight,
-    includeFontPadding: false,
-  },
-  listContent: {
-    paddingHorizontal: Spacing.screenH,
-  },
-  listHeader: {
-    paddingBottom: 4,
-  },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-    marginBottom: 12,
-  },
-  sectionLabel: {
-    fontFamily: FontFamily.regular,
-    fontSize: 13,
-    color: Colors.textMuted,
-    letterSpacing: LetterSpacing.tight,
-    includeFontPadding: false,
-  },
-  removeLabel: {
-    fontFamily: FontFamily.medium,
-    fontSize: 13,
-    color: Colors.errorRed,
-    letterSpacing: LetterSpacing.tight,
-    includeFontPadding: false,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  loader: {
-    marginTop: 40,
-  },
-  emptyText: {
-    marginTop: 32,
-    fontFamily: FontFamily.light,
-    fontSize: 14,
-    color: Colors.textMuted,
-    letterSpacing: LetterSpacing.tight,
-    textAlign: 'center',
-    includeFontPadding: false,
+  gridArea: {
+    flex: 1,
   },
 });

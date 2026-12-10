@@ -68,9 +68,7 @@ export default function SeriesActionDrawer({
   const backdropPath = series.custom_backdrop_path ?? series.backdrop_path;
   const backdropImageUri = backdropUrl(backdropPath, 'w1280');
 
-  const logo =
-    images?.logos.find((l) => l.iso_639_1 === 'en') ?? images?.logos[0];
-  const logoSrc = logo ? logoUrl(logo.file_path, 'w300') : null;
+  const logoSrc = logoUrl(images?.logo?.file_path, 'w300');
 
   return (
     <BottomDrawer
