@@ -11,8 +11,6 @@ import {
 
 interface Props {
   videoId: string;
-  width: number;
-  height: number;
   muted: boolean;
   playback: PlayerPlayback;
   onReady?: () => void;
@@ -22,8 +20,6 @@ interface Props {
 
 function YoutubeBackgroundPlayer({
   videoId,
-  width,
-  height,
   muted,
   playback,
   onReady,
@@ -33,10 +29,7 @@ function YoutubeBackgroundPlayer({
   const webViewRef = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
 
-  const html = useMemo(
-    () => buildBackgroundPlayerHtml(videoId, width, height),
-    [videoId, width, height],
-  );
+  const html = useMemo(() => buildBackgroundPlayerHtml(videoId), [videoId]);
 
   useEffect(() => {
     if (!webViewRef.current || !ready) return;
@@ -58,11 +51,11 @@ function YoutubeBackgroundPlayer({
   };
 
   return (
-    <View style={[styles.container, { width, height }]} pointerEvents="none">
+    <View style={styles.container} pointerEvents="none">
       <WebView
         ref={webViewRef}
         source={{ html, baseUrl: YOUTUBE_EMBED_BASE_URL }}
-        style={[styles.webview, { width, height }]}
+        style={styles.webview}
         originWhitelist={['*']}
         javaScriptEnabled
         domStorageEnabled
@@ -100,9 +93,10 @@ function readMessageType(raw: string): string | null {
 
 const styles = StyleSheet.create({
   container: {
-    overflow: 'hidden',
+    flex: 1,
   },
   webview: {
+    flex: 1,
     backgroundColor: 'transparent',
   },
 });

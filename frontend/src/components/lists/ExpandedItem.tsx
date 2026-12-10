@@ -11,10 +11,9 @@ import { useLatestRating } from '@/src/hooks/use-logged';
 import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import { useRatingFormat } from '@/src/hooks/use-rating-format';
 import { formatRating } from '@/src/utils/rating-format.utils';
+import { embeddedPlayerFits, embeddedPlayerHeight } from '@/src/utils/embedded-player-size.utils';
 import BackdropTrailer from '@/src/components/shared/BackdropTrailer';
 import type { NormalizedListItem } from '@/src/types/lists.types';
-
-const BACKDROP_ASPECT = 186 / 350;
 
 interface ExpandedItemProps {
   item: NormalizedListItem;
@@ -39,7 +38,7 @@ export function ExpandedItem({
   isRanked,
   obstructedTop,
 }: ExpandedItemProps): React.JSX.Element {
-  const backdropHeight = Math.round(width * BACKDROP_ASPECT);
+  const backdropHeight = embeddedPlayerHeight(width);
   const backdropRef = useAnimatedRef<Animated.View>();
   const [isReady, setIsReady] = useState(false);
   const [playerStarted, setPlayerStarted] = useState(false);
@@ -52,7 +51,7 @@ export function ExpandedItem({
 
   const watchlist = useWatchlistToggle(item.tmdbId, item.mediaType);
   const ratingFormat = useRatingFormat(item.mediaType);
-  const canPlay = active && Boolean(trailerKey) && !trailerEnded;
+  const canPlay = active && Boolean(trailerKey) && embeddedPlayerFits(width) && !trailerEnded;
   const clear = useAutoplayClearance(backdropRef, { enabled: canPlay, obstructedTop });
 
   useEffect(() => {
@@ -86,8 +85,6 @@ export function ExpandedItem({
         <BackdropTrailer
           backdropUri={backdropUri}
           videoId={showPlayer && trailerKey ? trailerKey : null}
-          width={width}
-          height={backdropHeight}
           muted={isMuted}
           playback={clear ? 'playing' : 'paused'}
           onReady={() => setIsReady(true)}

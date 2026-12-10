@@ -16,8 +16,6 @@ import type { PlayerPlayback } from '@/src/lib/youtube-embed';
 interface BackdropTrailerProps {
   backdropUri: string | null;
   videoId: string | null;
-  width: number;
-  height: number;
   muted: boolean;
   playback: PlayerPlayback;
   onReady: () => void;
@@ -28,8 +26,6 @@ interface BackdropTrailerProps {
 export default function BackdropTrailer({
   backdropUri,
   videoId,
-  width,
-  height,
   muted,
   playback,
   onReady,
@@ -90,8 +86,6 @@ export default function BackdropTrailer({
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <YoutubeBackgroundPlayer
             videoId={videoId}
-            width={width}
-            height={height}
             muted={muted}
             playback={ending ? 'paused' : playback}
             onReady={onReady}

@@ -54,45 +54,19 @@ export const YOUTUBE_EMBED_BASE_URL = `https://${readAppId()}`;
 export const YOUTUBE_EMBED_USER_AGENT =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
-const OVERSCAN = 1.4;
-
-export function buildBackgroundPlayerHtml(videoId: string, width: number, height: number): string {
-  const iframeW = Math.round(width * OVERSCAN);
-  const iframeH = Math.round(height * OVERSCAN);
-  const offsetX = Math.round((iframeW - width) / 2);
-  const offsetY = Math.round((iframeH - height) / 2);
-
+export function buildBackgroundPlayerHtml(videoId: string): string {
   return `<!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
     <style>
-      html, body {
-        margin: 0;
-        padding: 0;
-        width: ${width}px;
-        height: ${height}px;
-        background: transparent;
-        overflow: hidden;
-      }
-      .stage {
-        position: absolute;
-        left: -${offsetX}px;
-        top: -${offsetY}px;
-        width: ${iframeW}px;
-        height: ${iframeH}px;
-      }
-      .stage iframe {
-        width: 100%;
-        height: 100%;
-        border: 0;
-        pointer-events: none;
-      }
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+      iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
     </style>
   </head>
   <body>
-    <div class="stage"><div id="player"></div></div>
+    <div id="player"></div>
     <script>
       var tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
@@ -107,6 +81,8 @@ export function buildBackgroundPlayerHtml(videoId: string, width: number, height
       window.onYouTubeIframeAPIReady = function () {
         window.__player = new YT.Player('player', {
           host: 'https://www.youtube-nocookie.com',
+          width: '100%',
+          height: '100%',
           videoId: ${JSON.stringify(videoId)},
           playerVars: ${JSON.stringify(AUTOPLAY_PLAYER_VARS)},
           events: {

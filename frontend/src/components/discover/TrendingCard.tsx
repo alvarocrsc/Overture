@@ -7,6 +7,7 @@ import { backdropUrl } from '@/src/lib/tmdb';
 import { useAutoplayClearance } from '@/src/hooks/use-autoplay-clearance';
 import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
 import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
+import { embeddedPlayerFits, embeddedPlayerHeight } from '@/src/utils/embedded-player-size.utils';
 import type { PlayerPlayback } from '@/src/lib/youtube-embed';
 import BackdropTrailer from '@/src/components/shared/BackdropTrailer';
 
@@ -34,8 +35,6 @@ interface Props {
   onPress?: () => void;
 }
 
-const BACKDROP_ASPECT = 186 / 350;
-
 function cardPlayback(active: boolean, clear: boolean): PlayerPlayback {
   if (!active) return 'cued';
   return clear ? 'playing' : 'paused';
@@ -53,14 +52,14 @@ export default function TrendingCard({
   onTrailerPlaying,
   onPress,
 }: Props): React.JSX.Element {
-  const backdropHeight = Math.round(cardWidth * BACKDROP_ASPECT);
+  const backdropHeight = embeddedPlayerHeight(cardWidth);
   const backdropRef = useAnimatedRef<Animated.View>();
   const [isReady, setIsReady] = useState(false);
   const [playerMounted, setPlayerMounted] = useState(false);
   const [trailerEnded, setTrailerEnded] = useState(false);
   const { data: trailerKey } = useTitleTrailer('film', film?.tmdb_id, trailerEnabled);
   const watchlist = useWatchlistToggle(film?.tmdb_id ?? 0, 'film');
-  const hasTrailer = Boolean(trailerKey);
+  const hasTrailer = Boolean(trailerKey) && embeddedPlayerFits(cardWidth);
   const canPlay = active && hasTrailer && !trailerEnded;
   const clear = useAutoplayClearance(backdropRef, { enabled: canPlay });
   const keepsPlayer = canPlay || (isNext && hasTrailer);
@@ -114,8 +113,6 @@ export default function TrendingCard({
         <BackdropTrailer
           backdropUri={backdropUri}
           videoId={showPlayer && trailerKey ? trailerKey : null}
-          width={cardWidth}
-          height={backdropHeight}
           muted={muted}
           playback={cardPlayback(active, clear)}
           onReady={() => setIsReady(true)}
