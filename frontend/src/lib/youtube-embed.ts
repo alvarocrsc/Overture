@@ -11,11 +11,12 @@ interface AutoplayPlayerVars {
 }
 
 interface TrailerPlayerVars {
-  controls: 1;
-  playsinline: 1;
+  controls: 0;
+  playsinline: 0;
   rel: 0;
   iv_load_policy: 3;
-  fs: 1;
+  fs: 0;
+  disablekb: 1;
 }
 
 const AUTOPLAY_PLAYER_VARS = {
@@ -28,11 +29,12 @@ const AUTOPLAY_PLAYER_VARS = {
 } satisfies AutoplayPlayerVars;
 
 const TRAILER_PLAYER_VARS = {
-  controls: 1,
-  playsinline: 1,
+  controls: 0,
+  playsinline: 0,
   rel: 0,
   iv_load_policy: 3,
-  fs: 1,
+  fs: 0,
+  disablekb: 1,
 } satisfies TrailerPlayerVars;
 
 function readAppId(): string {

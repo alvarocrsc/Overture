@@ -118,6 +118,11 @@ export const youtubePlayerParamRestrictions = [
     message:
       'Never pass playlist, loop, modestbranding, showinfo, autohide or autoplay to a YouTube player: playlist and loop switch it to playlist mode, which adds previous/next buttons; YouTube ignores modestbranding, showinfo and autohide; and playback starts with the IFrame API (playVideo()) from src/lib/youtube-embed.ts. Set parameters only in its typed AutoplayPlayerVars and TrailerPlayerVars.',
   },
+  {
+    selector: `Property:matches([key.name='controls'], [key.value='controls'])[value.value!=0], TSPropertySignature[key.name='controls'] > TSTypeAnnotation > TSLiteralType > Literal[value!=0], Literal[value=/[?&]controls=[^0]/], TemplateElement[value.raw=/[?&]controls=[^0]/]`,
+    message:
+      'YouTube players run with controls=0: the control bar opens YouTube settings (captions, quality, speed) that users must not reach. The Trailer tab is watched full screen in the native iOS player through playsinline=0. Set parameters only in AutoplayPlayerVars and TrailerPlayerVars in src/lib/youtube-embed.ts.',
+  },
 ];
 
 const YOUTUBE_PLAYBACK_START_CALL =

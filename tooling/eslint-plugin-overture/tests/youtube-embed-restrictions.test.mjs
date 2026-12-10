@@ -42,6 +42,12 @@ ruleTester.run('no-restricted-syntax (youtube player parameters)', noRestrictedS
     { code: 'player.loop = false;', options: youtubePlayerParamRestrictions },
     { code: 'const query = `${base}?controls=0&rel=0`;', options: youtubePlayerParamRestrictions },
     { code: "const label = 'Autoplay trailers';", options: youtubePlayerParamRestrictions },
+    {
+      code: 'const vars = { controls: 0, playsinline: 0, rel: 0, iv_load_policy: 3, fs: 0, disablekb: 1 };',
+      options: youtubePlayerParamRestrictions,
+    },
+    { code: 'interface TrailerPlayerVars { controls: 0; playsinline: 0; }', options: youtubePlayerParamRestrictions },
+    { code: "const query = 'rel=0&controls=0';", options: youtubePlayerParamRestrictions },
   ],
   invalid: [
     { code: 'const vars = { playlist: videoId, loop: 1 };', options: youtubePlayerParamRestrictions, errors: 2 },
@@ -50,6 +56,11 @@ ruleTester.run('no-restricted-syntax (youtube player parameters)', noRestrictedS
     { code: 'const vars = { controls: 0, autoplay: 1 };', options: youtubePlayerParamRestrictions, errors: 1 },
     { code: "const params = 'playsinline=1&autoplay=1';", options: youtubePlayerParamRestrictions, errors: 1 },
     { code: 'const src = `${base}?loop=1&playlist=${id}`;', options: youtubePlayerParamRestrictions, errors: 1 },
+    { code: 'const vars = { controls: 1, playsinline: 0 };', options: youtubePlayerParamRestrictions, errors: 1 },
+    { code: "const vars = { 'controls': showControls };", options: youtubePlayerParamRestrictions, errors: 1 },
+    { code: 'interface TrailerPlayerVars { controls: 1; playsinline: 1; }', options: youtubePlayerParamRestrictions, errors: 1 },
+    { code: "const params = 'playsinline=1&controls=1&rel=0';", options: youtubePlayerParamRestrictions, errors: 1 },
+    { code: 'const src = `${base}?rel=0&controls=2`;', options: youtubePlayerParamRestrictions, errors: 1 },
   ],
 });
 
