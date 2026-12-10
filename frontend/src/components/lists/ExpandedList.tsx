@@ -22,6 +22,7 @@ interface ExpandedListProps {
   onItemPress: (item: NormalizedListItem) => void;
   ListHeaderComponent?: React.ReactElement | null;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  obstructedTop: number;
 }
 
 export function ExpandedList({
@@ -30,6 +31,7 @@ export function ExpandedList({
   onItemPress,
   ListHeaderComponent,
   contentContainerStyle,
+  obstructedTop,
 }: ExpandedListProps): React.JSX.Element {
   const { width } = useWindowDimensions();
   const itemWidth = width - SCREEN_PADDING * 2;
@@ -77,6 +79,7 @@ export function ExpandedList({
           onMuteToggle={toggleMute}
           onPress={() => onItemPress(item)}
           isRanked={isRanked}
+          obstructedTop={obstructedTop}
         />
       )}
     />

@@ -77,6 +77,10 @@ export const TAB_BAR_HEIGHT = 55;
 
 export const TAB_BAR_BOTTOM_OFFSET = 0;
 
+export const FLOATING_BACK_BUTTON_SIZE = 32;
+
+export const FLOATING_BACK_BUTTON_OFFSET = 6;
+
 export const LONG_PRESS_DELAY = 250;
 
 export const Dimensions = {

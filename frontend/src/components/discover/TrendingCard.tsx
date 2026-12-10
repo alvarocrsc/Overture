@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
+import { useAutoplayClearance } from '@/src/hooks/use-autoplay-clearance';
 import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
 import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import YoutubeBackgroundPlayer from './YoutubeBackgroundPlayer';
@@ -41,13 +43,26 @@ export default function TrendingCard({
   onPress,
 }: Props): React.JSX.Element {
   const backdropHeight = Math.round(cardWidth * BACKDROP_ASPECT);
+  const backdropRef = useAnimatedRef<Animated.View>();
   const [isReady, setIsReady] = useState(false);
+  const [playerStarted, setPlayerStarted] = useState(false);
+  const [trailerEnded, setTrailerEnded] = useState(false);
   const { data: trailerKey } = useTitleTrailer('film', film?.tmdb_id, trailerEnabled);
   const watchlist = useWatchlistToggle(film?.tmdb_id ?? 0, 'film');
+  const canPlay = active && Boolean(trailerKey) && !trailerEnded;
+  const clear = useAutoplayClearance(backdropRef, { enabled: canPlay });
 
   useEffect(() => {
-    if (!active) setIsReady(false);
+    if (!active) {
+      setIsReady(false);
+      setPlayerStarted(false);
+      setTrailerEnded(false);
+    }
   }, [active]);
+
+  useEffect(() => {
+    if (canPlay && clear) setPlayerStarted(true);
+  }, [canPlay, clear]);
 
   if (!film) {
     return (
@@ -63,11 +78,20 @@ export default function TrendingCard({
   const ratingDisplay =
     film.tmdb_rating != null ? (film.tmdb_rating / 2).toFixed(1) : null;
   const backdropUri = backdropUrl(film.backdrop_path, 'w780');
-  const showTrailer = active && Boolean(trailerKey);
+  const showPlayer = canPlay && playerStarted;
+
+  function handleTrailerEnded(): void {
+    setTrailerEnded(true);
+    setIsReady(false);
+  }
 
   return (
     <View style={[styles.card, { width: cardWidth }]}>
-      <View style={[styles.backdropWrapper, { width: cardWidth, height: backdropHeight }]}>
+      <Animated.View
+        ref={backdropRef}
+        collapsable={false}
+        style={[styles.backdropWrapper, { width: cardWidth, height: backdropHeight }]}
+      >
         {backdropUri ? (
           <Image
             source={{ uri: backdropUri }}
@@ -79,28 +103,23 @@ export default function TrendingCard({
           <View style={[StyleSheet.absoluteFill, styles.backdropFallback]} />
         )}
 
-        {showTrailer && trailerKey && (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              styles.playerLayer,
-              !isReady && styles.playerHidden,
-            ]}
-            pointerEvents="none"
-          >
+        {showPlayer && trailerKey && (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <YoutubeBackgroundPlayer
               videoId={trailerKey}
               width={cardWidth}
               height={backdropHeight}
               muted={muted}
+              playing={clear}
               onReady={() => setIsReady(true)}
+              onEnded={handleTrailerEnded}
             />
           </View>
         )}
 
         <Pressable onPress={onPress} style={StyleSheet.absoluteFill} />
 
-        {showTrailer && isReady && onToggleMute && (
+        {showPlayer && isReady && onToggleMute && (
           <Pressable
             onPress={onToggleMute}
             hitSlop={10}
@@ -140,7 +159,7 @@ export default function TrendingCard({
             )}
           </View>
         </View>
-      </View>
+      </Animated.View>
 
       <View style={styles.bottomRow}>
         <Text style={styles.overview} numberOfLines={3}>
@@ -171,12 +190,6 @@ const styles = StyleSheet.create({
   },
   backdropFallback: {
     backgroundColor: '#1a1a1a',
-  },
-  playerLayer: {
-    backgroundColor: '#000',
-  },
-  playerHidden: {
-    opacity: 0,
   },
   skeleton: {
     backgroundColor: '#1a1a1a',

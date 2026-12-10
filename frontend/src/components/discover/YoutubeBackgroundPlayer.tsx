@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import {
   buildBackgroundPlayerHtml,
+  playerCommandScript,
   YOUTUBE_EMBED_BASE_URL,
   YOUTUBE_EMBED_USER_AGENT,
 } from '@/src/lib/youtube-embed';
@@ -12,7 +13,9 @@ interface Props {
   width: number;
   height: number;
   muted: boolean;
+  playing: boolean;
   onReady?: () => void;
+  onEnded?: () => void;
 }
 
 function YoutubeBackgroundPlayer({
@@ -20,7 +23,9 @@ function YoutubeBackgroundPlayer({
   width,
   height,
   muted,
+  playing,
   onReady,
+  onEnded,
 }: Props): React.JSX.Element {
   const webViewRef = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
@@ -32,19 +37,16 @@ function YoutubeBackgroundPlayer({
 
   useEffect(() => {
     if (!webViewRef.current || !ready) return;
-    const cmd = muted ? 'mute' : 'unMute';
-    webViewRef.current.injectJavaScript(`
-      (function() {
-        try { if (window.__player && window.__player.${cmd}) window.__player.${cmd}(); } catch (e) {}
-        true;
-      })();
-    `);
-  }, [muted, ready]);
+    webViewRef.current.injectJavaScript(playerCommandScript(muted, playing));
+  }, [muted, playing, ready]);
 
   const onMessage = (event: WebViewMessageEvent) => {
-    if (readMessageType(event.nativeEvent.data) === 'ready' && !ready) {
+    const type = readMessageType(event.nativeEvent.data);
+    if (type === 'ready' && !ready) {
       setReady(true);
       onReady?.();
+    } else if (type === 'ended') {
+      onEnded?.();
     }
   };
 
@@ -91,7 +93,6 @@ function readMessageType(raw: string): string | null {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#000',
     overflow: 'hidden',
   },
   webview: {

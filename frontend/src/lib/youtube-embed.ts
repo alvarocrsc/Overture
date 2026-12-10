@@ -73,7 +73,7 @@ export function buildBackgroundPlayerHtml(videoId: string, width: number, height
         padding: 0;
         width: ${width}px;
         height: ${height}px;
-        background: #000;
+        background: transparent;
         overflow: hidden;
       }
       .stage {
@@ -104,46 +104,18 @@ export function buildBackgroundPlayerHtml(videoId: string, width: number, height
         }
       }
 
-      var notifiedReady = false;
-      var bufferTimer = null;
-
-      function checkBuffer() {
-        try {
-          if (!window.__player || !window.__player.getVideoLoadedFraction) return;
-          var fraction = window.__player.getVideoLoadedFraction() || 0;
-          var duration = (window.__player.getDuration && window.__player.getDuration()) || 0;
-          var bufferedSeconds = fraction * duration;
-          var enoughFraction = fraction >= 0.25;
-          var enoughSeconds = bufferedSeconds >= 10;
-          if ((enoughFraction || enoughSeconds) && !notifiedReady) {
-            notifiedReady = true;
-            if (bufferTimer) { clearInterval(bufferTimer); bufferTimer = null; }
-            post({ type: 'ready' });
-          }
-        } catch (e) {}
-      }
-
       window.onYouTubeIframeAPIReady = function () {
         window.__player = new YT.Player('player', {
           host: 'https://www.youtube-nocookie.com',
           videoId: ${JSON.stringify(videoId)},
           playerVars: ${JSON.stringify(AUTOPLAY_PLAYER_VARS)},
           events: {
-            onReady: function (e) {
-              try { e.target.mute(); } catch (err) {}
-              try { e.target.playVideo(); } catch (err) {}
-              bufferTimer = setInterval(checkBuffer, 250);
-              setTimeout(function () {
-                if (!notifiedReady) {
-                  notifiedReady = true;
-                  if (bufferTimer) { clearInterval(bufferTimer); bufferTimer = null; }
-                  post({ type: 'ready' });
-                }
-              }, 4000);
+            onReady: function () {
+              post({ type: 'ready' });
             },
             onStateChange: function (e) {
-              if (e.data === 0) {
-                try { e.target.seekTo(0); e.target.playVideo(); } catch (err) {}
+              if (e.data === YT.PlayerState.ENDED) {
+                post({ type: 'ended' });
               }
             }
           }
@@ -152,6 +124,19 @@ export function buildBackgroundPlayerHtml(videoId: string, width: number, height
     </script>
   </body>
 </html>`;
+}
+
+export function playerCommandScript(muted: boolean, playing: boolean): string {
+  const volume = muted ? 'mute' : 'unMute';
+  const playback = playing ? 'playVideo' : 'pauseVideo';
+  return `(function () {
+  var player = window.__player;
+  if (player && player.${volume} && player.${playback}) {
+    player.${volume}();
+    player.${playback}();
+  }
+  true;
+})();`;
 }
 
 function toQueryString(vars: Readonly<Record<string, number>>): string {

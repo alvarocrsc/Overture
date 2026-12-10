@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
+import { useAutoplayClearance } from '@/src/hooks/use-autoplay-clearance';
 import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
 import { useLatestRating } from '@/src/hooks/use-logged';
 import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
@@ -24,6 +26,7 @@ interface ExpandedItemProps {
   onMuteToggle: () => void;
   onPress: () => void;
   isRanked: boolean;
+  obstructedTop: number;
 }
 
 export function ExpandedItem({
@@ -35,9 +38,13 @@ export function ExpandedItem({
   onMuteToggle,
   onPress,
   isRanked,
+  obstructedTop,
 }: ExpandedItemProps): React.JSX.Element {
   const backdropHeight = Math.round(width * BACKDROP_ASPECT);
+  const backdropRef = useAnimatedRef<Animated.View>();
   const [isReady, setIsReady] = useState(false);
+  const [playerStarted, setPlayerStarted] = useState(false);
+  const [trailerEnded, setTrailerEnded] = useState(false);
 
   const isFilm = item.mediaType === 'film';
   const { data: trailerKey } = useTitleTrailer(item.mediaType, item.tmdbId, trailerEnabled);
@@ -46,18 +53,37 @@ export function ExpandedItem({
 
   const watchlist = useWatchlistToggle(item.tmdbId, item.mediaType);
   const ratingFormat = useRatingFormat(item.mediaType);
+  const canPlay = active && Boolean(trailerKey) && !trailerEnded;
+  const clear = useAutoplayClearance(backdropRef, { enabled: canPlay, obstructedTop });
 
   useEffect(() => {
-    if (!active) setIsReady(false);
+    if (!active) {
+      setIsReady(false);
+      setPlayerStarted(false);
+      setTrailerEnded(false);
+    }
   }, [active]);
 
+  useEffect(() => {
+    if (canPlay && clear) setPlayerStarted(true);
+  }, [canPlay, clear]);
+
   const backdropUri = backdropUrl(item.backdropPath, 'w1280');
-  const showTrailer = active && Boolean(trailerKey);
+  const showPlayer = canPlay && playerStarted;
   const creditLabel = isFilm ? 'DIRECTED BY' : 'CREATED BY';
+
+  function handleTrailerEnded(): void {
+    setTrailerEnded(true);
+    setIsReady(false);
+  }
 
   return (
     <View style={styles.card}>
-      <View style={[styles.backdropWrapper, { width, height: backdropHeight }]}>
+      <Animated.View
+        ref={backdropRef}
+        collapsable={false}
+        style={[styles.backdropWrapper, { width, height: backdropHeight }]}
+      >
         {backdropUri ? (
           <Image
             source={{ uri: backdropUri }}
@@ -69,21 +95,16 @@ export function ExpandedItem({
           <View style={[StyleSheet.absoluteFill, styles.backdropFallback]} />
         )}
 
-        {showTrailer && trailerKey && (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              styles.playerLayer,
-              !isReady && styles.playerHidden,
-            ]}
-            pointerEvents="none"
-          >
+        {showPlayer && trailerKey && (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <YoutubeBackgroundPlayer
               videoId={trailerKey}
               width={width}
               height={backdropHeight}
               muted={isMuted}
+              playing={clear}
               onReady={() => setIsReady(true)}
+              onEnded={handleTrailerEnded}
             />
           </View>
         )}
@@ -96,7 +117,7 @@ export function ExpandedItem({
           </View>
         )}
 
-        {showTrailer && isReady && (
+        {showPlayer && isReady && (
           <Pressable onPress={onMuteToggle} hitSlop={10} style={styles.muteButton}>
             <Ionicons
               name={isMuted ? 'volume-mute' : 'volume-high'}
@@ -139,7 +160,7 @@ export function ExpandedItem({
             )}
           </View>
         </View>
-      </View>
+      </Animated.View>
 
       <View style={styles.bottomRow}>
         <Text style={styles.overview} numberOfLines={3}>
@@ -170,12 +191,6 @@ const styles = StyleSheet.create({
   },
   backdropFallback: {
     backgroundColor: '#1a1a1a',
-  },
-  playerLayer: {
-    backgroundColor: '#000',
-  },
-  playerHidden: {
-    opacity: 0,
   },
   rankBadge: {
     position: 'absolute',
