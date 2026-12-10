@@ -100,6 +100,26 @@ export const imageLanguageRestrictions = [
   },
 ];
 
+const YOUTUBE_EMBED_SOURCE = '/youtube(-nocookie)?\\.com.(embed|iframe_api)/';
+
+export const youtubeEmbedSourceRestrictions = [
+  {
+    selector: `Literal[value=${YOUTUBE_EMBED_SOURCE}], TemplateElement[value.raw=${YOUTUBE_EMBED_SOURCE}]`,
+    message:
+      "Build YouTube players only with buildBackgroundPlayerHtml() or buildTrailerPlayerHtml() from src/lib/youtube-embed.ts: their typed player parameters keep autoplaying players at controls=0, playsinline=1, rel=0, iv_load_policy=3, fs=0 and disablekb=1, and they identify the app to YouTube with YOUTUBE_EMBED_BASE_URL.",
+  },
+];
+
+const YOUTUBE_FORBIDDEN_PARAM = '(playlist|loop|modestbranding|showinfo|autohide|autoplay)';
+
+export const youtubePlayerParamRestrictions = [
+  {
+    selector: `Property:matches([key.name=/^${YOUTUBE_FORBIDDEN_PARAM}$/], [key.value=/^${YOUTUBE_FORBIDDEN_PARAM}$/]), Literal[value=/[?&]${YOUTUBE_FORBIDDEN_PARAM}=/], TemplateElement[value.raw=/[?&]${YOUTUBE_FORBIDDEN_PARAM}=/]`,
+    message:
+      'Never pass playlist, loop, modestbranding, showinfo, autohide or autoplay to a YouTube player: playlist and loop switch it to playlist mode, which adds previous/next buttons; YouTube ignores modestbranding, showinfo and autohide; and playback starts with the IFrame API (playVideo()) from src/lib/youtube-embed.ts. Set parameters only in its typed AutoplayPlayerVars and TrailerPlayerVars.',
+  },
+];
+
 export const commentRules = {
   'overture/no-jsdoc': 'error',
   'overture/no-banner-comments': 'error',

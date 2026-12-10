@@ -24,6 +24,8 @@ export {
   typescriptRules,
   uploadRestrictions,
   utcDateRestrictions,
+  youtubeEmbedSourceRestrictions,
+  youtubePlayerParamRestrictions,
 } from './shared.mjs';
 
 const plugin = {

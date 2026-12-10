@@ -1,0 +1,50 @@
+import { builtinRules } from 'eslint/use-at-your-own-risk';
+import { youtubeEmbedSourceRestrictions, youtubePlayerParamRestrictions } from '../shared.mjs';
+import { ruleTester } from './rule-tester.mjs';
+
+const noRestrictedSyntax = builtinRules.get('no-restricted-syntax');
+
+ruleTester.run('no-restricted-syntax (youtube embed source)', noRestrictedSyntax, {
+  valid: [
+    { code: 'const html = buildBackgroundPlayerHtml(videoId, width, height);', options: youtubeEmbedSourceRestrictions },
+    { code: "const watch = 'https://www.youtube.com/watch?v=abc';", options: youtubeEmbedSourceRestrictions },
+    { code: 'const thumb = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;', options: youtubeEmbedSourceRestrictions },
+  ],
+  invalid: [
+    {
+      code: "tag.src = 'https://www.youtube.com/iframe_api';",
+      options: youtubeEmbedSourceRestrictions,
+      errors: 1,
+    },
+    {
+      code: 'const src = `https://www.youtube-nocookie.com/embed/${id}?controls=0`;',
+      options: youtubeEmbedSourceRestrictions,
+      errors: 1,
+    },
+    {
+      code: `const html = '<iframe src="https://www.youtube.com/embed/abc"></iframe>';`,
+      options: youtubeEmbedSourceRestrictions,
+      errors: 1,
+    },
+  ],
+});
+
+ruleTester.run('no-restricted-syntax (youtube player parameters)', noRestrictedSyntax, {
+  valid: [
+    {
+      code: 'const vars = { controls: 0, playsinline: 1, rel: 0, iv_load_policy: 3, fs: 0, disablekb: 1 };',
+      options: youtubePlayerParamRestrictions,
+    },
+    { code: 'player.loop = false;', options: youtubePlayerParamRestrictions },
+    { code: 'const query = `${base}?controls=0&rel=0`;', options: youtubePlayerParamRestrictions },
+    { code: "const label = 'Autoplay trailers';", options: youtubePlayerParamRestrictions },
+  ],
+  invalid: [
+    { code: 'const vars = { playlist: videoId, loop: 1 };', options: youtubePlayerParamRestrictions, errors: 2 },
+    { code: "const vars = { 'modestbranding': 1 };", options: youtubePlayerParamRestrictions, errors: 1 },
+    { code: 'const vars = { showinfo: 0, autohide: 1 };', options: youtubePlayerParamRestrictions, errors: 2 },
+    { code: 'const vars = { controls: 0, autoplay: 1 };', options: youtubePlayerParamRestrictions, errors: 1 },
+    { code: "const params = 'playsinline=1&autoplay=1';", options: youtubePlayerParamRestrictions, errors: 1 },
+    { code: 'const src = `${base}?loop=1&playlist=${id}`;', options: youtubePlayerParamRestrictions, errors: 1 },
+  ],
+});

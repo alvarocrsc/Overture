@@ -12,6 +12,8 @@ import overture, {
   imageLanguageRestrictions,
   syntaxRestrictions,
   typescriptRules,
+  youtubeEmbedSourceRestrictions,
+  youtubePlayerParamRestrictions,
 } from '../tooling/eslint-plugin-overture/index.mjs';
 
 const nativeApiRestrictions = [
@@ -107,6 +109,8 @@ export default defineConfig([
         ...syntaxRestrictions,
         ...apiErrorMessageRestrictions,
         ...imageLanguageRestrictions,
+        ...youtubeEmbedSourceRestrictions,
+        ...youtubePlayerParamRestrictions,
       ],
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -143,7 +147,25 @@ export default defineConfig([
     files: ['src/lib/api.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: nativeApiRestrictions }],
-      'no-restricted-syntax': ['error', ...syntaxRestrictions, ...imageLanguageRestrictions],
+      'no-restricted-syntax': [
+        'error',
+        ...syntaxRestrictions,
+        ...imageLanguageRestrictions,
+        ...youtubeEmbedSourceRestrictions,
+        ...youtubePlayerParamRestrictions,
+      ],
+    },
+  },
+  {
+    files: ['src/lib/youtube-embed.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...syntaxRestrictions,
+        ...apiErrorMessageRestrictions,
+        ...imageLanguageRestrictions,
+        ...youtubePlayerParamRestrictions,
+      ],
     },
   },
   {
