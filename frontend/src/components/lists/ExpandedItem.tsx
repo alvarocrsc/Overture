@@ -102,7 +102,7 @@ export function ExpandedItem({
               width={width}
               height={backdropHeight}
               muted={isMuted}
-              playing={clear}
+              playback={clear ? 'playing' : 'paused'}
               onReady={() => setIsReady(true)}
               onEnded={handleTrailerEnded}
             />

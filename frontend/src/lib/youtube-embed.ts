@@ -114,7 +114,9 @@ export function buildBackgroundPlayerHtml(videoId: string, width: number, height
               post({ type: 'ready' });
             },
             onStateChange: function (e) {
-              if (e.data === YT.PlayerState.ENDED) {
+              if (e.data === YT.PlayerState.PLAYING) {
+                post({ type: 'playing' });
+              } else if (e.data === YT.PlayerState.ENDED) {
                 post({ type: 'ended' });
               }
             }
@@ -126,17 +128,29 @@ export function buildBackgroundPlayerHtml(videoId: string, width: number, height
 </html>`;
 }
 
-export function playerCommandScript(muted: boolean, playing: boolean): string {
-  const volume = muted ? 'mute' : 'unMute';
-  const playback = playing ? 'playVideo' : 'pauseVideo';
+export type PlayerPlayback = 'cued' | 'playing' | 'paused';
+
+const PLAYBACK_COMMANDS: Record<PlayerPlayback, (videoId: string) => string> = {
+  cued: (videoId) =>
+    `if (state !== YT.PlayerState.CUED) { player.cueVideoById(${JSON.stringify(videoId)}); }`,
+  playing: () => 'if (!started) { player.playVideo(); }',
+  paused: () => 'if (started) { player.pauseVideo(); }',
+};
+
+export function playerCommandScript(
+  videoId: string,
+  muted: boolean,
+  playback: PlayerPlayback,
+): string {
   return `(function () {
   var player = window.__player;
-  if (player && player.${volume} && player.${playback}) {
-    player.${volume}();
-    player.${playback}();
-  }
-  true;
-})();`;
+  if (!player || !player.getPlayerState) { return; }
+  var state = player.getPlayerState();
+  var started = state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING;
+  player.${muted ? 'mute' : 'unMute'}();
+  ${PLAYBACK_COMMANDS[playback](videoId)}
+})();
+true;`;
 }
 
 function toQueryString(vars: Readonly<Record<string, number>>): string {

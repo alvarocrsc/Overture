@@ -1,5 +1,9 @@
 import { builtinRules } from 'eslint/use-at-your-own-risk';
-import { youtubeEmbedSourceRestrictions, youtubePlayerParamRestrictions } from '../shared.mjs';
+import {
+  youtubeEmbedSourceRestrictions,
+  youtubePlaybackStartRestrictions,
+  youtubePlayerParamRestrictions,
+} from '../shared.mjs';
 import { ruleTester } from './rule-tester.mjs';
 
 const noRestrictedSyntax = builtinRules.get('no-restricted-syntax');
@@ -46,5 +50,22 @@ ruleTester.run('no-restricted-syntax (youtube player parameters)', noRestrictedS
     { code: 'const vars = { controls: 0, autoplay: 1 };', options: youtubePlayerParamRestrictions, errors: 1 },
     { code: "const params = 'playsinline=1&autoplay=1';", options: youtubePlayerParamRestrictions, errors: 1 },
     { code: 'const src = `${base}?loop=1&playlist=${id}`;', options: youtubePlayerParamRestrictions, errors: 1 },
+  ],
+});
+
+ruleTester.run('no-restricted-syntax (youtube playback start calls)', noRestrictedSyntax, {
+  valid: [
+    { code: 'player.cueVideoById(videoId);', options: youtubePlaybackStartRestrictions },
+    { code: 'player.playVideo();', options: youtubePlaybackStartRestrictions },
+    { code: "const command = 'if (!started) { player.playVideo(); }';", options: youtubePlaybackStartRestrictions },
+    { code: 'const reset = `player.cueVideoById(${JSON.stringify(id)});`;', options: youtubePlaybackStartRestrictions },
+    { code: "const label = 'Seek to the start';", options: youtubePlaybackStartRestrictions },
+  ],
+  invalid: [
+    { code: 'player.loadVideoById(videoId);', options: youtubePlaybackStartRestrictions, errors: 1 },
+    { code: 'player.seekTo(0, true);', options: youtubePlaybackStartRestrictions, errors: 1 },
+    { code: 'player.cuePlaylist([first, second]);', options: youtubePlaybackStartRestrictions, errors: 1 },
+    { code: "const next = 'player.nextVideo();';", options: youtubePlaybackStartRestrictions, errors: 1 },
+    { code: 'const load = `player.loadVideoById(${JSON.stringify(id)});`;', options: youtubePlaybackStartRestrictions, errors: 1 },
   ],
 });

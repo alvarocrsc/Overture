@@ -120,6 +120,17 @@ export const youtubePlayerParamRestrictions = [
   },
 ];
 
+const YOUTUBE_PLAYBACK_START_CALL =
+  '(loadVideoById|loadVideoByUrl|loadPlaylist|cuePlaylist|nextVideo|previousVideo|playVideoAt|seekTo)';
+
+export const youtubePlaybackStartRestrictions = [
+  {
+    selector: `MemberExpression[property.name=/^${YOUTUBE_PLAYBACK_START_CALL}$/], Literal[value=/\\b${YOUTUBE_PLAYBACK_START_CALL}\\b/], TemplateElement[value.raw=/\\b${YOUTUBE_PLAYBACK_START_CALL}\\b/]`,
+    message:
+      'Never call loadVideoById, loadVideoByUrl, loadPlaylist, cuePlaylist, nextVideo, previousVideo, playVideoAt or seekTo on a YouTube player: the load calls play as they load, seekTo plays a cued player, and the playlist calls switch to playlist mode. Prepare or reset a player with cueVideoById() (the constructor videoId cues too) and start it only with playVideo() through playerCommandScript() in src/lib/youtube-embed.ts, once useAutoplayClearance reports it clear.',
+  },
+];
+
 export const commentRules = {
   'overture/no-jsdoc': 'error',
   'overture/no-banner-comments': 'error',

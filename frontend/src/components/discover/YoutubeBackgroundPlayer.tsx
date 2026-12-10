@@ -6,6 +6,7 @@ import {
   playerCommandScript,
   YOUTUBE_EMBED_BASE_URL,
   YOUTUBE_EMBED_USER_AGENT,
+  type PlayerPlayback,
 } from '@/src/lib/youtube-embed';
 
 interface Props {
@@ -13,8 +14,9 @@ interface Props {
   width: number;
   height: number;
   muted: boolean;
-  playing: boolean;
+  playback: PlayerPlayback;
   onReady?: () => void;
+  onPlaying?: () => void;
   onEnded?: () => void;
 }
 
@@ -23,8 +25,9 @@ function YoutubeBackgroundPlayer({
   width,
   height,
   muted,
-  playing,
+  playback,
   onReady,
+  onPlaying,
   onEnded,
 }: Props): React.JSX.Element {
   const webViewRef = useRef<WebView>(null);
@@ -37,14 +40,16 @@ function YoutubeBackgroundPlayer({
 
   useEffect(() => {
     if (!webViewRef.current || !ready) return;
-    webViewRef.current.injectJavaScript(playerCommandScript(muted, playing));
-  }, [muted, playing, ready]);
+    webViewRef.current.injectJavaScript(playerCommandScript(videoId, muted, playback));
+  }, [videoId, muted, playback, ready]);
 
   const onMessage = (event: WebViewMessageEvent) => {
     const type = readMessageType(event.nativeEvent.data);
     if (type === 'ready' && !ready) {
       setReady(true);
       onReady?.();
+    } else if (type === 'playing') {
+      onPlaying?.();
     } else if (type === 'ended') {
       onEnded?.();
     }

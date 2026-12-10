@@ -13,6 +13,7 @@ import overture, {
   syntaxRestrictions,
   typescriptRules,
   youtubeEmbedSourceRestrictions,
+  youtubePlaybackStartRestrictions,
   youtubePlayerParamRestrictions,
 } from '../tooling/eslint-plugin-overture/index.mjs';
 
@@ -111,6 +112,7 @@ export default defineConfig([
         ...imageLanguageRestrictions,
         ...youtubeEmbedSourceRestrictions,
         ...youtubePlayerParamRestrictions,
+        ...youtubePlaybackStartRestrictions,
       ],
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -153,6 +155,7 @@ export default defineConfig([
         ...imageLanguageRestrictions,
         ...youtubeEmbedSourceRestrictions,
         ...youtubePlayerParamRestrictions,
+        ...youtubePlaybackStartRestrictions,
       ],
     },
   },
@@ -165,6 +168,7 @@ export default defineConfig([
         ...apiErrorMessageRestrictions,
         ...imageLanguageRestrictions,
         ...youtubePlayerParamRestrictions,
+        ...youtubePlaybackStartRestrictions,
       ],
     },
   },

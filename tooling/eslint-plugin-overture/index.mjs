@@ -25,6 +25,7 @@ export {
   uploadRestrictions,
   utcDateRestrictions,
   youtubeEmbedSourceRestrictions,
+  youtubePlaybackStartRestrictions,
   youtubePlayerParamRestrictions,
 } from './shared.mjs';
 
