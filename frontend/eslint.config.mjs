@@ -51,6 +51,12 @@ const nativeApiRestrictions = [
   },
 ];
 
+const youtubeBackgroundPlayerRestriction = {
+  group: ['**/YoutubeBackgroundPlayer'],
+  message:
+    'Render an autoplaying trailer with BackdropTrailer from src/components/shared/BackdropTrailer.tsx, which keeps the card backdrop over the player whenever YouTube is not PLAYING; only BackdropTrailer imports YoutubeBackgroundPlayer.',
+};
+
 const axiosRestriction = {
   name: 'axios',
   allowTypeImports: true,
@@ -116,7 +122,10 @@ export default defineConfig([
       ],
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { paths: [...nativeApiRestrictions, axiosRestriction] },
+        {
+          paths: [...nativeApiRestrictions, axiosRestriction],
+          patterns: [youtubeBackgroundPlayerRestriction],
+        },
       ],
       'no-restricted-globals': [
         'error',
@@ -148,7 +157,10 @@ export default defineConfig([
   {
     files: ['src/lib/api.ts'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: nativeApiRestrictions }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: nativeApiRestrictions, patterns: [youtubeBackgroundPlayerRestriction] },
+      ],
       'no-restricted-syntax': [
         'error',
         ...syntaxRestrictions,
@@ -169,6 +181,15 @@ export default defineConfig([
         ...imageLanguageRestrictions,
         ...youtubePlayerParamRestrictions,
         ...youtubePlaybackStartRestrictions,
+      ],
+    },
+  },
+  {
+    files: ['src/components/shared/BackdropTrailer.tsx'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: [...nativeApiRestrictions, axiosRestriction] },
       ],
     },
   },

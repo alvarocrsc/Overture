@@ -83,6 +83,8 @@ export const FLOATING_BACK_BUTTON_OFFSET = 6;
 
 export const LONG_PRESS_DELAY = 250;
 
+export const TRAILER_BACKDROP_FADE_MS = 150;
+
 export const Dimensions = {
   progressBarWidth: 100,
   progressBarHeight: 8,

@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 
@@ -12,7 +11,7 @@ import { useLatestRating } from '@/src/hooks/use-logged';
 import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
 import { useRatingFormat } from '@/src/hooks/use-rating-format';
 import { formatRating } from '@/src/utils/rating-format.utils';
-import YoutubeBackgroundPlayer from '@/src/components/discover/YoutubeBackgroundPlayer';
+import BackdropTrailer from '@/src/components/shared/BackdropTrailer';
 import type { NormalizedListItem } from '@/src/types/lists.types';
 
 const BACKDROP_ASPECT = 186 / 350;
@@ -72,10 +71,10 @@ export function ExpandedItem({
   const showPlayer = canPlay && playerStarted;
   const creditLabel = isFilm ? 'DIRECTED BY' : 'CREATED BY';
 
-  function handleTrailerEnded(): void {
+  const handleTrailerEnded = useCallback((): void => {
     setTrailerEnded(true);
     setIsReady(false);
-  }
+  }, []);
 
   return (
     <View style={styles.card}>
@@ -84,30 +83,16 @@ export function ExpandedItem({
         collapsable={false}
         style={[styles.backdropWrapper, { width, height: backdropHeight }]}
       >
-        {backdropUri ? (
-          <Image
-            source={{ uri: backdropUri }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            transition={0}
-          />
-        ) : (
-          <View style={[StyleSheet.absoluteFill, styles.backdropFallback]} />
-        )}
-
-        {showPlayer && trailerKey && (
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <YoutubeBackgroundPlayer
-              videoId={trailerKey}
-              width={width}
-              height={backdropHeight}
-              muted={isMuted}
-              playback={clear ? 'playing' : 'paused'}
-              onReady={() => setIsReady(true)}
-              onEnded={handleTrailerEnded}
-            />
-          </View>
-        )}
+        <BackdropTrailer
+          backdropUri={backdropUri}
+          videoId={showPlayer && trailerKey ? trailerKey : null}
+          width={width}
+          height={backdropHeight}
+          muted={isMuted}
+          playback={clear ? 'playing' : 'paused'}
+          onReady={() => setIsReady(true)}
+          onEnded={handleTrailerEnded}
+        />
 
         <Pressable onPress={onPress} style={StyleSheet.absoluteFill} />
 
@@ -187,9 +172,6 @@ const styles = StyleSheet.create({
   backdropWrapper: {
     borderRadius: 10,
     overflow: 'hidden',
-    backgroundColor: '#1a1a1a',
-  },
-  backdropFallback: {
     backgroundColor: '#1a1a1a',
   },
   rankBadge: {

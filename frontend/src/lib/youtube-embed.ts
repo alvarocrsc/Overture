@@ -118,6 +118,8 @@ export function buildBackgroundPlayerHtml(videoId: string, width: number, height
                 post({ type: 'playing' });
               } else if (e.data === YT.PlayerState.ENDED) {
                 post({ type: 'ended' });
+              } else {
+                post({ type: 'not-playing' });
               }
             }
           }

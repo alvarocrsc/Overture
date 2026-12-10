@@ -16,7 +16,7 @@ interface Props {
   muted: boolean;
   playback: PlayerPlayback;
   onReady?: () => void;
-  onPlaying?: () => void;
+  onPlayingChange?: (playing: boolean) => void;
   onEnded?: () => void;
 }
 
@@ -27,7 +27,7 @@ function YoutubeBackgroundPlayer({
   muted,
   playback,
   onReady,
-  onPlaying,
+  onPlayingChange,
   onEnded,
 }: Props): React.JSX.Element {
   const webViewRef = useRef<WebView>(null);
@@ -49,7 +49,9 @@ function YoutubeBackgroundPlayer({
       setReady(true);
       onReady?.();
     } else if (type === 'playing') {
-      onPlaying?.();
+      onPlayingChange?.(true);
+    } else if (type === 'not-playing') {
+      onPlayingChange?.(false);
     } else if (type === 'ended') {
       onEnded?.();
     }
