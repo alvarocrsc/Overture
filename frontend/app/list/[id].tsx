@@ -13,6 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import {
   Colors,
+  FLOATING_BACK_BUTTON_OFFSET,
+  FLOATING_BACK_BUTTON_SIZE,
   FontFamily,
   TAB_BAR_BOTTOM_OFFSET,
   TAB_BAR_HEIGHT,
@@ -112,6 +114,7 @@ export default function ListDetailScreen(): React.JSX.Element {
           onItemPress={handleItemPress}
           ListHeaderComponent={headerComponent}
           contentContainerStyle={contentPadding}
+          obstructedTop={insets.top + FLOATING_BACK_BUTTON_OFFSET + FLOATING_BACK_BUTTON_SIZE}
         />
       ) : (
         <PostersGrid
@@ -126,7 +129,7 @@ export default function ListDetailScreen(): React.JSX.Element {
       <Pressable
         onPress={handleBack}
         hitSlop={12}
-        style={[styles.backButton, { top: insets.top + 6 }]}
+        style={[styles.backButton, { top: insets.top + FLOATING_BACK_BUTTON_OFFSET }]}
       >
         <Ionicons name="chevron-back" size={26} color={Colors.white} />
       </Pressable>
@@ -156,8 +159,8 @@ const styles = StyleSheet.create({
   backButton: {
     position: 'absolute',
     left: 14,
-    width: 32,
-    height: 32,
+    width: FLOATING_BACK_BUTTON_SIZE,
+    height: FLOATING_BACK_BUTTON_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },

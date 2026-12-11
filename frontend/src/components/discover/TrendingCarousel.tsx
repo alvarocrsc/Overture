@@ -26,6 +26,7 @@ export default function TrendingCarousel({
   const cardWidth = fullCarouselCardWidth;
   const snapInterval = cardWidth + CARD_GAP;
   const [activeIndex, setActiveIndex] = useState(0);
+  const [activeTrailerPlaying, setActiveTrailerPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
 
   const showSkeletons = loading || films.length === 0;
@@ -36,12 +37,14 @@ export default function TrendingCarousel({
       const index = Math.round(x / snapInterval);
       if (index !== activeIndex) {
         setActiveIndex(index);
+        setActiveTrailerPlaying(false);
       }
     },
     [activeIndex, snapInterval],
   );
 
   const toggleMute = useCallback(() => setMuted((m) => !m), []);
+  const handleActiveTrailerPlaying = useCallback(() => setActiveTrailerPlaying(true), []);
 
   if (showSkeletons) {
     return (
@@ -91,9 +94,12 @@ export default function TrendingCarousel({
             film={film}
             cardWidth={cardWidth}
             active={i === activeIndex}
+            isNext={i === activeIndex + 1}
+            prepareWhenNext={activeTrailerPlaying}
             trailerEnabled={shouldFetchTrailer(i, activeIndex)}
             muted={muted}
             onToggleMute={toggleMute}
+            onTrailerPlaying={handleActiveTrailerPlaying}
             onPress={() => onCardPress(film)}
           />
         </View>

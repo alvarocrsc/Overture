@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import { Colors, FontFamily } from '@/src/lib/colors';
 import { backdropUrl } from '@/src/lib/tmdb';
+import { useAutoplayClearance } from '@/src/hooks/use-autoplay-clearance';
 import { useTitleTrailer } from '@/src/hooks/use-title-trailer';
 import { useWatchlistToggle } from '@/src/hooks/use-watchlist';
-import YoutubeBackgroundPlayer from './YoutubeBackgroundPlayer';
+import type { PlayerPlayback } from '@/src/lib/youtube-embed';
+import BackdropTrailer from '@/src/components/shared/BackdropTrailer';
 
 export interface TrendingFilm {
   tmdb_id: number;
@@ -23,31 +25,64 @@ interface Props {
   film: TrendingFilm | null;
   cardWidth: number;
   active?: boolean;
+  isNext?: boolean;
+  prepareWhenNext?: boolean;
   trailerEnabled?: boolean;
   muted?: boolean;
   onToggleMute?: () => void;
+  onTrailerPlaying?: () => void;
   onPress?: () => void;
 }
 
 const BACKDROP_ASPECT = 186 / 350;
 
+function cardPlayback(active: boolean, clear: boolean): PlayerPlayback {
+  if (!active) return 'cued';
+  return clear ? 'playing' : 'paused';
+}
+
 export default function TrendingCard({
   film,
   cardWidth,
   active = false,
+  isNext = false,
+  prepareWhenNext = false,
   trailerEnabled = false,
   muted = true,
   onToggleMute,
+  onTrailerPlaying,
   onPress,
 }: Props): React.JSX.Element {
   const backdropHeight = Math.round(cardWidth * BACKDROP_ASPECT);
+  const backdropRef = useAnimatedRef<Animated.View>();
   const [isReady, setIsReady] = useState(false);
+  const [playerMounted, setPlayerMounted] = useState(false);
+  const [trailerEnded, setTrailerEnded] = useState(false);
   const { data: trailerKey } = useTitleTrailer('film', film?.tmdb_id, trailerEnabled);
   const watchlist = useWatchlistToggle(film?.tmdb_id ?? 0, 'film');
+  const hasTrailer = Boolean(trailerKey);
+  const canPlay = active && hasTrailer && !trailerEnded;
+  const clear = useAutoplayClearance(backdropRef, { enabled: canPlay });
+  const keepsPlayer = canPlay || (isNext && hasTrailer);
+  const mountsPlayer = (canPlay && clear) || (isNext && prepareWhenNext && hasTrailer);
 
   useEffect(() => {
-    if (!active) setIsReady(false);
-  }, [active]);
+    if (!active) setTrailerEnded(false);
+    if (!active && !isNext) {
+      setPlayerMounted(false);
+      setIsReady(false);
+    }
+  }, [active, isNext]);
+
+  useEffect(() => {
+    if (mountsPlayer) setPlayerMounted(true);
+  }, [mountsPlayer]);
+
+  const handleTrailerEnded = useCallback((): void => {
+    setTrailerEnded(true);
+    setPlayerMounted(false);
+    setIsReady(false);
+  }, []);
 
   if (!film) {
     return (
@@ -63,44 +98,34 @@ export default function TrendingCard({
   const ratingDisplay =
     film.tmdb_rating != null ? (film.tmdb_rating / 2).toFixed(1) : null;
   const backdropUri = backdropUrl(film.backdrop_path, 'w780');
-  const showTrailer = active && Boolean(trailerKey);
+  const showPlayer = playerMounted && keepsPlayer;
+
+  function handleTrailerPlaying(): void {
+    if (active) onTrailerPlaying?.();
+  }
 
   return (
     <View style={[styles.card, { width: cardWidth }]}>
-      <View style={[styles.backdropWrapper, { width: cardWidth, height: backdropHeight }]}>
-        {backdropUri ? (
-          <Image
-            source={{ uri: backdropUri }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            transition={0}
-          />
-        ) : (
-          <View style={[StyleSheet.absoluteFill, styles.backdropFallback]} />
-        )}
-
-        {showTrailer && trailerKey && (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              styles.playerLayer,
-              !isReady && styles.playerHidden,
-            ]}
-            pointerEvents="none"
-          >
-            <YoutubeBackgroundPlayer
-              videoId={trailerKey}
-              width={cardWidth}
-              height={backdropHeight}
-              muted={muted}
-              onReady={() => setIsReady(true)}
-            />
-          </View>
-        )}
+      <Animated.View
+        ref={backdropRef}
+        collapsable={false}
+        style={[styles.backdropWrapper, { width: cardWidth, height: backdropHeight }]}
+      >
+        <BackdropTrailer
+          backdropUri={backdropUri}
+          videoId={showPlayer && trailerKey ? trailerKey : null}
+          width={cardWidth}
+          height={backdropHeight}
+          muted={muted}
+          playback={cardPlayback(active, clear)}
+          onReady={() => setIsReady(true)}
+          onPlaying={handleTrailerPlaying}
+          onEnded={handleTrailerEnded}
+        />
 
         <Pressable onPress={onPress} style={StyleSheet.absoluteFill} />
 
-        {showTrailer && isReady && onToggleMute && (
+        {active && showPlayer && isReady && onToggleMute && (
           <Pressable
             onPress={onToggleMute}
             hitSlop={10}
@@ -140,7 +165,7 @@ export default function TrendingCard({
             )}
           </View>
         </View>
-      </View>
+      </Animated.View>
 
       <View style={styles.bottomRow}>
         <Text style={styles.overview} numberOfLines={3}>
@@ -168,15 +193,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     overflow: 'hidden',
     backgroundColor: '#1a1a1a',
-  },
-  backdropFallback: {
-    backgroundColor: '#1a1a1a',
-  },
-  playerLayer: {
-    backgroundColor: '#000',
-  },
-  playerHidden: {
-    opacity: 0,
   },
   skeleton: {
     backgroundColor: '#1a1a1a',
