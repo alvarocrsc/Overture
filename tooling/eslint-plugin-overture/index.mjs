@@ -27,6 +27,7 @@ export {
   youtubeEmbedSourceRestrictions,
   youtubePlaybackStartRestrictions,
   youtubePlayerParamRestrictions,
+  youtubeWebViewNavigationRestrictions,
 } from './shared.mjs';
 
 const plugin = {

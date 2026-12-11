@@ -5,6 +5,7 @@ import {
   buildBackgroundPlayerHtml,
   playerCommandScript,
   YOUTUBE_EMBED_BASE_URL,
+  YOUTUBE_EMBED_NAVIGATION,
   YOUTUBE_EMBED_USER_AGENT,
   type PlayerPlayback,
 } from '@/src/lib/youtube-embed';
@@ -60,10 +61,10 @@ function YoutubeBackgroundPlayer({
   return (
     <View style={[styles.container, { width, height }]} pointerEvents="none">
       <WebView
+        {...YOUTUBE_EMBED_NAVIGATION}
         ref={webViewRef}
         source={{ html, baseUrl: YOUTUBE_EMBED_BASE_URL }}
         style={[styles.webview, { width, height }]}
-        originWhitelist={['*']}
         javaScriptEnabled
         domStorageEnabled
         allowsInlineMediaPlayback

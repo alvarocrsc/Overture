@@ -125,6 +125,21 @@ export const youtubePlayerParamRestrictions = [
   },
 ];
 
+const YOUTUBE_WEBVIEW = "JSXOpeningElement[name.name='WebView']:has(Identifier[name='YOUTUBE_EMBED_BASE_URL'])";
+
+export const youtubeWebViewNavigationRestrictions = [
+  {
+    selector: `${YOUTUBE_WEBVIEW}:not(:has(JSXSpreadAttribute > Identifier[name='YOUTUBE_EMBED_NAVIGATION']))`,
+    message:
+      'A YouTube WebView (one loading YOUTUBE_EMBED_BASE_URL) spreads {...YOUTUBE_EMBED_NAVIGATION} from src/lib/youtube-embed.ts: it loads only the embed page, the youtube-nocookie.com/embed/ player frame and about:blank in place, and opens every link the user taps and every new window outside the app with Linking.openURL, so YouTube is never browsed inside the player.',
+  },
+  {
+    selector: `${YOUTUBE_WEBVIEW} > JSXAttribute[name.name=/^(originWhitelist|onShouldStartLoadWithRequest|onOpenWindow)$/]`,
+    message:
+      'Do not set originWhitelist, onShouldStartLoadWithRequest or onOpenWindow on a YouTube WebView: YOUTUBE_EMBED_NAVIGATION from src/lib/youtube-embed.ts owns them, so every player follows one navigation rule. Change that rule there.',
+  },
+];
+
 const YOUTUBE_PLAYBACK_START_CALL =
   '(loadVideoById|loadVideoByUrl|loadPlaylist|cuePlaylist|nextVideo|previousVideo|playVideoAt|seekTo)';
 

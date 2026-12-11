@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import type { WebViewProps } from 'react-native-webview';
 
 interface AutoplayPlayerVars {
   controls: 0;
@@ -55,6 +56,47 @@ export const YOUTUBE_EMBED_BASE_URL = `https://${readAppId()}`;
 
 export const YOUTUBE_EMBED_USER_AGENT =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+type NavigationProps = Required<
+  Pick<WebViewProps, 'originWhitelist' | 'onShouldStartLoadWithRequest' | 'onOpenWindow'>
+>;
+type NavigationRequest = Pick<
+  Parameters<NavigationProps['onShouldStartLoadWithRequest']>[0],
+  'url' | 'isTopFrame' | 'navigationType'
+>;
+type OpenWindowEvent = Pick<Parameters<NavigationProps['onOpenWindow']>[0], 'nativeEvent'>;
+
+export type YoutubeNavigation = 'load' | 'open-outside' | 'block';
+
+// Android reports every navigation as top-frame (react-native-webview's TopShouldStartLoadWithRequestEvent),
+// so the player's own frames are recognised by URL, and a subframe leaves the app only when tapped.
+const PLAYER_FRAME_URL = /^(https:\/\/www\.youtube-nocookie\.com\/embed\/|about:(blank|srcdoc)$)/;
+const WEB_URL = /^https?:\/\//;
+
+function isEmbedPageUrl(url: string): boolean {
+  return url === YOUTUBE_EMBED_BASE_URL || url === `${YOUTUBE_EMBED_BASE_URL}/`;
+}
+
+export function youtubeNavigation({ url, isTopFrame, navigationType }: NavigationRequest): YoutubeNavigation {
+  if (isEmbedPageUrl(url) || PLAYER_FRAME_URL.test(url)) return 'load';
+  if (!WEB_URL.test(url)) return 'block';
+  if (!isTopFrame && navigationType !== 'click') return 'block';
+  return 'open-outside';
+}
+
+function openOutsideApp(url: string): void {
+  if (WEB_URL.test(url)) void Linking.openURL(url);
+}
+
+export const YOUTUBE_EMBED_NAVIGATION = {
+  originWhitelist: ['*'],
+  onShouldStartLoadWithRequest: (request: NavigationRequest): boolean => {
+    const navigation = youtubeNavigation(request);
+    if (navigation === 'open-outside') openOutsideApp(request.url);
+    return navigation === 'load';
+  },
+  onOpenWindow: ({ nativeEvent }: OpenWindowEvent): void => openOutsideApp(nativeEvent.targetUrl),
+} satisfies NavigationProps;
 
 const OVERSCAN = 1.4;
 

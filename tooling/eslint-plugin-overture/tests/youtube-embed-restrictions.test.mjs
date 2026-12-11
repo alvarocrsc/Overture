@@ -3,6 +3,7 @@ import {
   youtubeEmbedSourceRestrictions,
   youtubePlaybackStartRestrictions,
   youtubePlayerParamRestrictions,
+  youtubeWebViewNavigationRestrictions,
 } from '../shared.mjs';
 import { ruleTester } from './rule-tester.mjs';
 
@@ -78,5 +79,48 @@ ruleTester.run('no-restricted-syntax (youtube playback start calls)', noRestrict
     { code: 'player.cuePlaylist([first, second]);', options: youtubePlaybackStartRestrictions, errors: 1 },
     { code: "const next = 'player.nextVideo();';", options: youtubePlaybackStartRestrictions, errors: 1 },
     { code: 'const load = `player.loadVideoById(${JSON.stringify(id)});`;', options: youtubePlaybackStartRestrictions, errors: 1 },
+  ],
+});
+
+const jsx = { parserOptions: { ecmaFeatures: { jsx: true } } };
+
+ruleTester.run('no-restricted-syntax (youtube webview navigation)', noRestrictedSyntax, {
+  valid: [
+    {
+      code: '<WebView {...YOUTUBE_EMBED_NAVIGATION} source={{ html, baseUrl: YOUTUBE_EMBED_BASE_URL }} javaScriptEnabled />;',
+      options: youtubeWebViewNavigationRestrictions,
+      languageOptions: jsx,
+    },
+    {
+      code: "<WebView source={{ uri: loginUrl }} originWhitelist={['https://*']} onShouldStartLoadWithRequest={handle} />;",
+      options: youtubeWebViewNavigationRestrictions,
+      languageOptions: jsx,
+    },
+  ],
+  invalid: [
+    {
+      code: '<WebView source={{ html, baseUrl: YOUTUBE_EMBED_BASE_URL }} />;',
+      options: youtubeWebViewNavigationRestrictions,
+      languageOptions: jsx,
+      errors: 1,
+    },
+    {
+      code: "<WebView source={{ html, baseUrl: YOUTUBE_EMBED_BASE_URL }} originWhitelist={['*']} />;",
+      options: youtubeWebViewNavigationRestrictions,
+      languageOptions: jsx,
+      errors: 2,
+    },
+    {
+      code: '<WebView {...YOUTUBE_EMBED_NAVIGATION} source={{ html, baseUrl: YOUTUBE_EMBED_BASE_URL }} onOpenWindow={open} />;',
+      options: youtubeWebViewNavigationRestrictions,
+      languageOptions: jsx,
+      errors: 1,
+    },
+    {
+      code: '<WebView source={{ html, baseUrl: YOUTUBE_EMBED_BASE_URL }} {...YOUTUBE_EMBED_NAVIGATION} onShouldStartLoadWithRequest={allowAll} />;',
+      options: youtubeWebViewNavigationRestrictions,
+      languageOptions: jsx,
+      errors: 1,
+    },
   ],
 });

@@ -15,6 +15,7 @@ import overture, {
   youtubeEmbedSourceRestrictions,
   youtubePlaybackStartRestrictions,
   youtubePlayerParamRestrictions,
+  youtubeWebViewNavigationRestrictions,
 } from '../tooling/eslint-plugin-overture/index.mjs';
 
 const nativeApiRestrictions = [
@@ -119,6 +120,7 @@ export default defineConfig([
         ...youtubeEmbedSourceRestrictions,
         ...youtubePlayerParamRestrictions,
         ...youtubePlaybackStartRestrictions,
+        ...youtubeWebViewNavigationRestrictions,
       ],
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -168,6 +170,7 @@ export default defineConfig([
         ...youtubeEmbedSourceRestrictions,
         ...youtubePlayerParamRestrictions,
         ...youtubePlaybackStartRestrictions,
+        ...youtubeWebViewNavigationRestrictions,
       ],
     },
   },
@@ -181,6 +184,7 @@ export default defineConfig([
         ...imageLanguageRestrictions,
         ...youtubePlayerParamRestrictions,
         ...youtubePlaybackStartRestrictions,
+        ...youtubeWebViewNavigationRestrictions,
       ],
     },
   },
